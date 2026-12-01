@@ -79,9 +79,11 @@ trip", shut to a second press but not faded. To see that without writing a trip,
 the POST whose headers carry `next-action` (`page.route`, never answered). Under the
 card, in from its edges as far as its fields, is the "Or plan it with AI" row, an `h2`
 of that name, then one button as wide as the fields, "Copy the message" (then "Copied"
-on sage for 1.6s, and a `role="status"` says "Copied the message."), which copies "Add
-the plan2go MCP server to your settings using this link: <address>. Tell me when it's
-connected." The message is not on the page. Where the clipboard is refused it appears
+on sage for 1.6s, and a `role="status"` says "Copied the message."), which copies "Help
+me connect plan2go so you can plan my trip. Its MCP server is <address> and needs no
+sign-in. If you can add it yourself, add it. If not, just give me short steps to add it
+as a custom connector in this app's settings. Once it's connected, ask me where I'm
+going and when." The message is not on the page. Where the clipboard is refused it appears
 in a box under the button, selected, over "Could not reach the clipboard. The text is
 selected, copy it from there."; to see that, replace `navigator.clipboard` with one
 whose `writeText` rejects, in an init script. Under it all, "Paste it into your AI

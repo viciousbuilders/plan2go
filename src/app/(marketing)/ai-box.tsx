@@ -24,9 +24,17 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
  * once it has. The message is not shown: cut short on a line it gave a
  * reader nothing but "MCP server", and drawn in a pill it looked like a
  * field to type in. The reader sees all of it in their chat as they paste
- * it, before they send it. It is the deployment's own MCP address in a
- * sentence an agent that can change its own settings acts on, and one a
- * chat app answers with how to add it.
+ * it, before they send it.
+ *
+ * The message carries the deployment's own MCP address and asks the AI to
+ * add it if it can, which an agent that changes its own settings does, and
+ * if not to give short steps for adding it as a custom connector, which is
+ * all a chat app can do: none can add a connector from inside a chat. Asked
+ * only to add it, as the message first did, a chat app's every answer began
+ * with what it could not do. Then it asks the AI to ask the reader where and
+ * when they are going, so the chat goes on into the trip. The address is
+ * not at the end of a sentence, where an app can take the full stop into
+ * the link.
  *
  * Where the browser keeps the clipboard from the page, the message is shown
  * under the button after all, selected, for the keyboard to copy.
@@ -42,7 +50,7 @@ export function AiBox() {
   const [picked, setPicked] = useState<AppId | null>(null);
   const [open, setOpen] = useState(false);
   const app = picked ?? APP_GUIDES.find((one) => one.id === inAddress)?.id ?? "claude";
-  const sentence = `Add the plan2go MCP server to your settings using this link: ${address}. Tell me when it's connected.`;
+  const sentence = `Help me connect plan2go so you can plan my trip. Its MCP server is ${address} and needs no sign-in. If you can add it yourself, add it. If not, just give me short steps to add it as a custom connector in this app's settings. Once it's connected, ask me where I'm going and when.`;
   const shown = useRef<HTMLParagraphElement | null>(null);
   const { state, copy, said } = useCopy(sentence, shown, "the message");
   const copied = state === "copied";
