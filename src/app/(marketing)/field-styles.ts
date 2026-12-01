@@ -25,13 +25,5 @@ export const FIELD_GROUND = "bg-paper-raised";
 
 export const FIELD_LABEL = "text-[14px] leading-none font-semibold text-ink-muted";
 
-/**
- * A group's name over a list of choices, in the dialog with the steps for
- * each AI app: small capitals in the accent's text shade, so it reads as a
- * heading over the list rather than as one more name in it.
- */
-export const GROUP_LABEL =
-  "text-[12px] leading-none font-bold tracking-[0.05em] text-terracotta-700 uppercase";
-
 /** The label and its field, which are one thing and are spaced as one. */
 export const FIELD_STACK = "flex flex-col gap-2";

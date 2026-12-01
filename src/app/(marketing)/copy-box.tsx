@@ -13,11 +13,11 @@ interface CopyBoxProps {
 
 /**
  * Code to copy, in the dialog's steps: in the code face on the page's own
- * ground, broken wherever a line runs out, with a round button in its top
- * corner that copies it, drawn as a pair of sheets and as a tick for a moment
- * once it has. Where the browser keeps the clipboard from the page, the code
- * is selected instead, for the keyboard to copy, and a sentence under it says
- * so.
+ * ground inside a hairline, broken wherever a line runs out, with a round
+ * button in its top corner that copies it, drawn as a pair of sheets and as
+ * a tick for a moment once it has. Where the browser keeps the clipboard from
+ * the page, the code is selected instead, for the keyboard to copy, and a
+ * sentence under it says so.
  */
 export function CopyBox({ text, what }: CopyBoxProps) {
   const shown = useRef<HTMLPreElement | null>(null);
@@ -26,7 +26,7 @@ export function CopyBox({ text, what }: CopyBoxProps) {
 
   return (
     <div>
-      <div className="relative rounded-2xl bg-paper py-3.5 pr-14 pl-4">
+      <div className="relative rounded-chip border border-rule bg-paper py-2.5 pr-12 pl-3.5">
         <pre
           ref={shown}
           className="font-mono text-[13px] leading-normal font-medium break-all whitespace-pre-wrap text-ink"
@@ -40,14 +40,14 @@ export function CopyBox({ text, what }: CopyBoxProps) {
           onClick={() => {
             void copy();
           }}
-          className={`absolute top-1.5 right-1.5 grid size-10 place-items-center rounded-pill hover:bg-terracotta-100 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
+          className={`absolute top-1 right-1 grid size-8 place-items-center rounded-pill hover:bg-terracotta-100 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
             copied ? "text-sage-800" : "text-terracotta-700"
           }`}
         >
           {copied ? (
-            <CheckIcon size={18} strokeWidth={2.75} />
+            <CheckIcon size={16} strokeWidth={2.75} />
           ) : (
-            <CopyIcon size={18} strokeWidth={2.75} />
+            <CopyIcon size={16} strokeWidth={2.75} />
           )}
         </button>
       </div>

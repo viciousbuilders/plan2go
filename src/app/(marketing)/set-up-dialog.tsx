@@ -3,8 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import { CloseIcon } from "@/ui/icons";
 import type { AppId } from "./app-guides";
-import { APP_GROUPS, APP_GUIDES, AppSteps } from "./app-guides";
-import { GROUP_LABEL } from "./field-styles";
+import { APP_GUIDES, AppSteps } from "./app-guides";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
 
@@ -25,10 +24,13 @@ interface SetUpDialogProps {
  * of reach, closes on Escape, and gives the focus back to the button that
  * opened it. A press on the dimmed page around it closes it too.
  *
- * On a desk, a card over the page, dimmed and blurred, with the apps listed
- * down its side in their two groups. On a phone, a sheet up from the foot of
- * the window, the apps in one row that scrolls sideways and the steps under
- * them scrolling on their own.
+ * One card in the front page's own manner, its form card's corners and
+ * hairline on the fields' raised paper, with nothing in it said twice: its
+ * heading, the apps in one row of pills, and the chosen app's steps under
+ * them. The row says which app the steps are for, so they have no heading
+ * of their own. On a desk the card stands over the page, dimmed and blurred;
+ * on a phone it is a sheet up from the foot of the window, its row of apps
+ * scrolling sideways and the steps under it scrolling on their own.
  *
  * Every app's steps are drawn in the one place and all but the chosen one
  * hidden, so the card is as tall as the longest of them and keeps its height
@@ -50,8 +52,6 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
     }
   }, [open]);
 
-  const called = APP_GUIDES.find((one) => one.id === app)?.called ?? "your app";
-
   return (
     <dialog
       ref={dialog}
@@ -64,110 +64,82 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
           dialog.current?.close();
         }
       }}
-      className="m-auto h-fit max-h-[calc(100dvh-48px)] w-[calc(100%-48px)] max-w-[1120px] flex-col overflow-hidden rounded-[32px] bg-paper p-0 text-ink shadow-lg backdrop:bg-ink/22 backdrop:backdrop-blur-[10px] open:flex max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:rounded-t-[28px]"
+      className="m-auto h-fit max-h-[calc(100dvh-48px)] w-[calc(100%-48px)] max-w-[720px] flex-col overflow-hidden rounded-card border border-rule bg-paper-raised p-0 text-ink shadow-lg backdrop:bg-ink/22 backdrop:backdrop-blur-[10px] open:flex max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:border-b-0"
     >
-      <div className="relative flex min-h-0 flex-1 flex-col gap-6 p-[clamp(24px,4vw,44px)] max-sm:gap-4 max-sm:px-4 max-sm:pt-2 max-sm:pb-[max(34px,env(safe-area-inset-bottom))]">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 p-7 max-sm:gap-4 max-sm:px-5 max-sm:pt-2 max-sm:pb-[max(28px,env(safe-area-inset-bottom))]">
         {/* The sheet's handle, which says it came up from the foot of the window. */}
         <div
           aria-hidden="true"
           className="h-[5px] w-9 flex-none self-center rounded-pill bg-neutral-300 sm:hidden"
         />
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={() => {
-            dialog.current?.close();
-          }}
-          className={`absolute top-5 right-5 grid size-10 place-items-center rounded-pill bg-paper-raised text-ink hover:bg-terracotta-100 ${FOCUS} max-sm:top-[18px] max-sm:right-3 max-sm:size-11`}
-        >
-          <CloseIcon size={18} strokeWidth={2.75} />
-        </button>
 
-        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 pr-12 max-sm:flex-col max-sm:items-start max-sm:gap-1.5 max-sm:pt-1 max-sm:pr-[52px] max-sm:pl-1">
+        <div className="flex items-center justify-between gap-4">
           {/* In the display face and weight of the page's own headline. */}
           <h2
             id={titleId}
-            className="font-display text-[32px] leading-[1.14] font-semibold tracking-[-0.01em] max-sm:text-[24px]"
+            className="font-display text-[24px] leading-[1.14] font-semibold tracking-[-0.01em]"
           >
             Set it up manually
           </h2>
-          <p className="text-[16px] leading-normal text-ink-muted">
-            Pick your AI app and follow its steps to connect plan2go.
-          </p>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => {
+              dialog.current?.close();
+            }}
+            className={`-mr-2 grid size-9 flex-none place-items-center rounded-pill text-ink-muted hover:bg-terracotta-100 hover:text-ink ${FOCUS}`}
+          >
+            <CloseIcon size={16} strokeWidth={2.75} />
+          </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-[28px] bg-sheet shadow-[0_0_0_2px_var(--color-neutral-200)] max-sm:flex max-sm:flex-col">
-          <nav
-            aria-label="Your AI app"
-            className="scroll-quiet flex min-w-[190px] flex-col gap-4 overflow-auto bg-neutral-200 px-3.5 py-6 max-sm:min-w-0 max-sm:flex-none max-sm:flex-row max-sm:gap-1.5 max-sm:overflow-x-auto max-sm:p-2.5 max-sm:[scrollbar-width:none]"
-          >
-            {APP_GROUPS.map((group, index) => {
-              const groupId = `${titleId}-group-${String(index)}`;
-              // On a desk a hairline over every group but the first, with
-              // the room above it matched below, so the list stands as two
-              // groups rather than one run of names. Not in a phone's one
-              // row, where the groups' names are not shown either.
-              return (
-                <div
-                  key={group.name}
-                  role="group"
-                  aria-labelledby={groupId}
-                  className={`flex flex-col gap-1 max-sm:flex-none max-sm:flex-row max-sm:gap-1.5 ${
-                    index > 0 ? "border-t border-rule pt-4 max-sm:border-0 max-sm:pt-0" : ""
-                  }`}
-                >
-                  {/* Named on a desk, where the list stands in its two
-                      groups; on a phone's one row the names would only be
-                      in the way, so only a screen reader hears them. In
-                      small capitals as the form's labels are, and in the
-                      accent's text shade, as the heading of a group. */}
-                  <span id={groupId} className={`${GROUP_LABEL} px-3.5 pb-1.5 max-sm:sr-only`}>
-                    {group.name}
-                  </span>
-                  {group.apps.map((one) => {
-                    const chosen = one.id === app;
-                    // The apps in the ink at medium weight, under their
-                    // group's name in bold capitals in the accent, so a
-                    // name reads as a choice and a heading as a heading:
-                    // muted and bold like the headings, the apps read as
-                    // more of them. Which one is chosen is the pill it
-                    // stands on, at the same weight, so choosing one does
-                    // not widen its name and nudge the phone's row along.
-                    return (
-                      <button
-                        key={one.id}
-                        type="button"
-                        aria-pressed={chosen}
-                        onClick={() => {
-                          onPick(one.id);
-                        }}
-                        className={`flex h-10 items-center rounded-pill px-3.5 text-left text-[14px] leading-none font-medium text-ink ${FOCUS} max-sm:h-11 max-sm:flex-none max-sm:px-4 max-sm:whitespace-nowrap ${
-                          chosen ? "bg-sheet shadow-sm" : "hover:bg-terracotta-100"
-                        }`}
-                      >
-                        {one.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </nav>
+        {/* The apps as pills like the page's fields, the chosen one in the
+            accent's tint as the page's Copy the message is, at the same
+            weight, so choosing one does not widen its name and nudge the
+            row along. One row that wraps on a desk; on a phone one row that
+            scrolls sideways, run out to the sheet's edges, with room above
+            and below it for the keys' ring, which the scroll would cut. The
+            card is 720px wide at most so all seven fit on a desk's one row,
+            649px of them in its 662. */}
+        <div
+          role="group"
+          aria-label="Your AI app"
+          className="-my-1 flex flex-none gap-1.5 py-1 max-sm:-mx-5 max-sm:overflow-x-auto max-sm:px-5 max-sm:[scrollbar-width:none] sm:flex-wrap"
+        >
+          {APP_GUIDES.map((one) => {
+            const chosen = one.id === app;
+            return (
+              <button
+                key={one.id}
+                type="button"
+                aria-pressed={chosen}
+                onClick={() => {
+                  onPick(one.id);
+                }}
+                className={`flex h-9 flex-none items-center rounded-pill border px-3 text-[14px] leading-none font-medium whitespace-nowrap ${FOCUS} ${
+                  chosen
+                    ? "border-transparent bg-terracotta-200 text-terracotta-800"
+                    : "border-rule text-ink hover:border-rule-strong"
+                }`}
+              >
+                {one.label}
+              </button>
+            );
+          })}
+        </div>
 
-          <div className="scroll-quiet flex min-h-0 min-w-0 flex-col gap-[18px] overflow-auto p-7 max-sm:flex-1 max-sm:gap-4 max-sm:px-3.5 max-sm:py-[18px]">
-            <h3 className="font-body text-[18px] leading-[1.2] font-bold">Connect plan2go to {called}</h3>
-            <div className="grid">
-              {APP_GUIDES.map((one) => (
-                <div
-                  key={one.id}
-                  inert={one.id !== app}
-                  className={`min-w-0 [grid-area:1/1] ${one.id === app ? "" : "invisible"}`}
-                >
-                  <AppSteps guide={one} address={address} />
-                </div>
-              ))}
+        {/* Room round the steps for the keys' ring on what is at their
+            edges, an Add to link or a Copy, which the scroll would cut. */}
+        <div className="scroll-quiet -m-1 grid min-h-0 flex-1 overflow-auto p-1">
+          {APP_GUIDES.map((one) => (
+            <div
+              key={one.id}
+              inert={one.id !== app}
+              className={`min-w-0 [grid-area:1/1] ${one.id === app ? "" : "invisible"}`}
+            >
+              <AppSteps guide={one} address={address} />
             </div>
-          </div>
+          ))}
         </div>
       </div>
     </dialog>

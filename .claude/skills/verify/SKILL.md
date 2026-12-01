@@ -88,12 +88,16 @@ whose `writeText` rejects, in an init script. Under it all, "Paste it into your 
 chat, then describe the trip you want. Or set it up manually.", whose "set it up
 manually" button opens a native modal `dialog` named "Set it up manually". Tab goes
 city, dates, Start planning, Copy the message, set it up manually, then the credit,
-every stop ringed 2px in `terracotta`. In the dialog, a `nav` named "Your AI app" holds `aria-pressed` buttons in two
-groups, Chat apps (Claude, ChatGPT, Other apps) and Code tools (Claude Code, Codex,
-Cursor, VS Code); name Claude with `exact: true`, since "Claude" also matches "Claude
-Code". Every app's steps are drawn in one grid cell, the ones not chosen `invisible`
-and `inert`, under an `h3`, "Connect plan2go to <app>", so the dialog keeps one height,
-1120 by 611 at 1280 by 900. Each code box has a round Copy button named for what it
+every stop ringed 2px in `terracotta`. The dialog is one card (720px at most, 22px
+corners, a hairline, `paper-raised`): its 24px heading and a Close button, which has the
+focus as it opens, then a `role="group"` named "Your AI app" of `aria-pressed` pills in
+one row on a desk (Claude, ChatGPT, Claude Code, Codex, Cursor, VS Code, Other apps; the
+chosen one in `terracotta-200`), then the chosen app's steps, 14px, each app's ending
+"Then ask <app> in your own words to create the trip for you." and its notes and "Read
+more in <guide>." at 13px. Name Claude with `exact: true`, since "Claude" also matches
+"Claude Code". Every app's steps are drawn in one grid cell, the ones not chosen
+`invisible` and `inert`, so the dialog keeps one height, Cursor's, 720 by 486 at 1280 by
+900. Each code box has a round Copy button named for what it
 copies ("Copy the address", "Copy the Claude Code command", "Copy the Codex command",
 "Copy the Cursor settings", "Copy the command"), and Cursor and VS Code have links
 named "Add to Cursor" and "Add to VS Code", whose `cursor://` and `vscode:` hrefs carry

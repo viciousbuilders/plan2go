@@ -12,7 +12,7 @@ interface GuideProps {
 
 export interface AppGuide {
   readonly id: AppId;
-  /** The app's own name, as the list of apps says it. */
+  /** The app's own name, as the row of apps says it. */
   readonly label: string;
   /** What the steps call the app: its name, or "your app" for the catch-all. */
   readonly called: string;
@@ -27,9 +27,16 @@ export interface AppGuide {
   readonly help: { readonly name: string; readonly href: string } | null;
 }
 
+/*
+ * The steps keep to three sizes: 14px for what to do, 13px for code and for
+ * what is said beside the steps, and the dialog's own heading. A name on the
+ * app's screen is the steps' size in semibold, so it stands out from the
+ * words round it without a size of its own.
+ */
+
 /** A name on the app's own screen, set off so the reader can look for it there. */
 function Ui({ children }: { readonly children: ReactNode }) {
-  return <b className="font-bold text-ink">{children}</b>;
+  return <b className="font-semibold text-ink">{children}</b>;
 }
 
 /** A file's path, in the face and weight the code boxes are in. */
@@ -38,20 +45,22 @@ function Path({ children }: { readonly children: ReactNode }) {
 }
 
 function StepList({ children }: { readonly children: ReactNode }) {
-  return <ol className="flex flex-col gap-3">{children}</ol>;
+  return <ol className="flex flex-col gap-2.5">{children}</ol>;
 }
 
 /**
- * One step: its number, right aligned in a narrow column so the words of
- * every step start on one line, then the words and anything to copy under
- * them. Left without a number it is an aside, such as "Or add it yourself",
- * and runs the width of the list.
+ * One step: its number, in the muted ink and right aligned in a narrow column
+ * so the words of every step start on one line, then the words and anything
+ * to copy under them. Left without a number it is an aside, such as "Or add
+ * it yourself", and runs the width of the list.
  */
 function Step({ n, children }: { readonly n?: number; readonly children: ReactNode }) {
   return (
-    <li className="flex gap-2 text-[16px] leading-normal text-ink">
-      {n === undefined ? null : <span className="w-[18px] flex-none text-right">{n}.</span>}
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5">{children}</div>
+    <li className="flex gap-2 text-[14px] leading-normal text-ink">
+      {n === undefined ? null : (
+        <span className="w-4 flex-none text-right text-ink-muted tabular-nums">{n}.</span>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
     </li>
   );
 }
@@ -60,18 +69,23 @@ function Words({ children }: { readonly children: ReactNode }) {
   return <span className="text-pretty">{children}</span>;
 }
 
+/** What is said beside the steps rather than as one: small, muted, after an icon. */
+const ASIDE = "flex items-start gap-2 text-[13px] leading-normal font-medium text-ink-muted";
+const ASIDE_ICON = "mt-[3px] flex-none";
+
 /**
- * A link that opens the app on its own offer to add plan2go, in the
- * accent's lightest tint, with an arrow, as it goes somewhere.
+ * A link that opens the app on its own offer to add plan2go, drawn as the
+ * front page's Copy the message is, in the accent's tint, with an arrow, as
+ * it goes somewhere.
  */
 function AddTo({ app, href }: { readonly app: string; readonly href: string }) {
   return (
     <a
       href={href}
-      className="flex h-[34px] items-center gap-1.5 self-start rounded-pill bg-terracotta-100 px-3.5 text-[14px] leading-none font-bold text-terracotta-800 hover:bg-terracotta-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+      className="flex h-10 items-center gap-1.5 self-start rounded-pill bg-terracotta-200 px-5 text-[14px] leading-none font-semibold text-terracotta-800 hover:bg-terracotta-300 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
     >
       Add to {app}
-      <ArrowRightIcon size={14} strokeWidth={2.75} />
+      <ArrowRightIcon size={16} strokeWidth={2.75} />
     </a>
   );
 }
@@ -85,8 +99,7 @@ function ClaudeGuide({ address }: GuideProps) {
     <StepList>
       <Step n={1}>
         <Words>
-          In Claude on the web or the desktop app, open <Ui>Customize</Ui>, then{" "}
-          <Ui>Connectors</Ui>.
+          In Claude on the web or desktop, open <Ui>Customize</Ui>, then <Ui>Connectors</Ui>.
         </Words>
       </Step>
       <Step n={2}>
@@ -102,7 +115,7 @@ function ClaudeGuide({ address }: GuideProps) {
       </Step>
       <Step n={4}>
         <Words>
-          Under <Ui>Authentication</Ui>, choose <Ui>No sign in</Ui>, then select <Ui>Add</Ui>.
+          Under <Ui>Authentication</Ui>, choose <Ui>No sign in</Ui>, then <Ui>Add</Ui>.
         </Words>
       </Step>
       <Step n={5}>
@@ -117,14 +130,15 @@ function ClaudeGuide({ address }: GuideProps) {
 /**
  * ChatGPT on the web, which adds a server as a custom MCP server, and lets
  * one make changes, as opening and planning a trip does, only on the plans
- * for workplaces and schools, once developer mode is on.
+ * for workplaces and schools, once developer mode is on. Said before the
+ * steps, so nobody on another plan follows them for nothing.
  */
 function ChatGptGuide({ address }: GuideProps) {
   return (
     <>
-      <p className="text-[16px] leading-normal text-pretty text-ink-muted">
-        Planning a trip needs an app that can open and change trips, which ChatGPT allows on
-        Business, Enterprise and Edu plans, once an admin turns on developer mode.
+      <p className={ASIDE}>
+        <InfoIcon size={14} strokeWidth={2.75} className={ASIDE_ICON} />
+        <span>Only on Business, Enterprise and Edu plans, once an admin turns on developer mode.</span>
       </p>
       <StepList>
         <Step n={1}>
@@ -160,18 +174,16 @@ function OtherGuide({ address }: GuideProps) {
   return (
     <StepList>
       <Step n={1}>
-        <Words>
-          In your app, add a custom connector or MCP server in its settings, with this address:
-        </Words>
+        <Words>In your app’s settings, add a custom connector or MCP server with this address:</Words>
         <CopyBox text={address} what="the address" />
       </Step>
       <Step n={2}>
-        <Words>If the app asks how to sign in, choose no authentication.</Words>
+        <Words>If it asks how to sign in, choose no authentication.</Words>
       </Step>
       <Step n={3}>
         <Words>
-          If your app only runs MCP servers on your own computer, add plan2go with this command
-          instead, which needs Node.js:
+          If it only runs MCP servers on your computer, add this command instead. It needs
+          Node.js.
         </Words>
         <CopyBox text={`npx -y mcp-remote ${address}`} what="the command" />
       </Step>
@@ -192,8 +204,7 @@ function ClaudeCodeGuide({ address }: GuideProps) {
       </Step>
       <Step n={2}>
         <Words>
-          Start Claude Code and ask for a trip. Typing <Ui>/mcp</Ui> shows whether plan2go is
-          connected.
+          Start Claude Code. Typing <Ui>/mcp</Ui> shows whether plan2go is connected.
         </Words>
       </Step>
     </StepList>
@@ -210,9 +221,6 @@ function CodexGuide({ address }: GuideProps) {
       <Step n={1}>
         <Words>In a terminal, run:</Words>
         <CopyBox text={`codex mcp add plan2go --url ${address}`} what="the Codex command" />
-      </Step>
-      <Step n={2}>
-        <Words>Start Codex and ask for a trip.</Words>
       </Step>
     </StepList>
   );
@@ -234,7 +242,7 @@ function CursorGuide({ address }: GuideProps) {
       <StepList>
         <Step>
           <Words>
-            Or add it yourself, in <Path>~/.cursor/mcp.json</Path>:
+            Or add it to <Path>~/.cursor/mcp.json</Path>:
           </Words>
           <CopyBox text={file} what="the Cursor settings" />
         </Step>
@@ -278,55 +286,41 @@ function VsCodeGuide({ address }: GuideProps) {
   );
 }
 
-const ASIDE = "flex items-start gap-2 text-[13px] leading-normal font-medium text-ink-muted";
-
-/**
- * The one thing every way of connecting comes to once it is done: asking
- * for the trip, of whatever was connected, by the name the reader knows it
- * by.
- */
-function AskForTrip({ called }: { readonly called: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-[20px] bg-sage-100 px-4 py-3.5 text-sage-900">
-      <span className="grid size-8 flex-none place-items-center rounded-pill bg-sage text-sheet">
-        <ChatIcon size={18} strokeWidth={2.75} />
-      </span>
-      <span className="text-[16px] leading-normal font-semibold text-pretty">
-        Once it’s connected, ask {called} in your own words to create the trip for you.
-      </span>
-    </div>
-  );
-}
-
 /**
  * One app's way of connecting, as the steps show it: its own steps, then the
- * one thing every app comes to once they are done, asking for the trip, then
- * whatever is worth knowing and where its maker keeps the latest steps.
+ * one thing every app comes to once they are done, asking for the trip, of
+ * the app by the name the reader knows it by, and last whatever is worth
+ * knowing and where its maker keeps the latest steps. Asking is a line of the
+ * steps' own size after the app's chat mark in sage, rather than a box of its
+ * own, so it reads as the last thing to do and not as something else.
  */
 export function AppSteps({ guide, address }: { readonly guide: AppGuide; readonly address: string }) {
   const { Guide, called, notes, help } = guide;
   return (
     <div className="flex flex-col gap-4">
       <Guide address={address} />
-      <AskForTrip called={called} />
+      <p className="flex items-start gap-2 text-[14px] leading-normal font-medium text-pretty text-ink">
+        <ChatIcon size={16} strokeWidth={2.75} className="mt-[2px] flex-none text-sage-700" />
+        <span>Then ask {called} in your own words to create the trip for you.</span>
+      </p>
       {notes.length === 0 && help === null ? null : (
-        <div className="flex flex-col gap-2 px-1 pt-0.5">
+        <div className="flex flex-col gap-1.5">
           {notes.map((note) => (
             <p key={note} className={ASIDE}>
-              <InfoIcon size={15} strokeWidth={2.75} className="mt-0.5 flex-none" />
+              <InfoIcon size={14} strokeWidth={2.75} className={ASIDE_ICON} />
               <span>{note}</span>
             </p>
           ))}
           {help === null ? null : (
             <p className={ASIDE}>
-              <BookIcon size={15} strokeWidth={2.75} className="mt-0.5 flex-none" />
+              <BookIcon size={14} strokeWidth={2.75} className={ASIDE_ICON} />
               <span>
                 Read more in{" "}
                 <a
                   href={help.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-bold text-terracotta-800 underline hover:text-terracotta-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+                  className="font-bold text-terracotta-800 underline underline-offset-[3px] hover:text-terracotta-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
                 >
                   {help.name}
                 </a>
@@ -341,81 +335,67 @@ export function AppSteps({ guide, address }: { readonly guide: AppGuide; readonl
 }
 
 /**
- * The apps in their two groups, as the list beside the steps stands: the
- * chat apps most people meet an assistant in, Claude first since every plan
- * there can add plan2go, with the catch-all for every other app after them,
- * then the coding tools.
+ * Every app, in the one row the dialog shows them in: the chat apps most
+ * people meet an assistant in, Claude first since every plan there can add
+ * plan2go, then the coding tools, and last the catch-all for every other app.
  */
-export const APP_GROUPS: readonly { readonly name: string; readonly apps: readonly AppGuide[] }[] = [
+export const APP_GUIDES: readonly AppGuide[] = [
   {
-    name: "Chat apps",
-    apps: [
-      {
-        id: "claude",
-        label: "Claude",
-        called: "Claude",
-        Guide: ClaudeGuide,
-        notes: ["On the Free plan, Claude allows one custom connector."],
-        help: {
-          name: "Claude's guide",
-          href: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
-        },
-      },
-      {
-        id: "chatgpt",
-        label: "ChatGPT",
-        called: "ChatGPT",
-        Guide: ChatGptGuide,
-        notes: [],
-        help: {
-          name: "OpenAI's guide",
-          href: "https://developers.openai.com/plugins/deploy/connect-chatgpt",
-        },
-      },
-      { id: "other", label: "Other apps", called: "your app", Guide: OtherGuide, notes: [], help: null },
-    ],
+    id: "claude",
+    label: "Claude",
+    called: "Claude",
+    Guide: ClaudeGuide,
+    notes: ["On the Free plan, Claude allows one custom connector."],
+    help: {
+      name: "Claude's guide",
+      href: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
+    },
   },
   {
-    name: "Code tools",
-    apps: [
-      {
-        id: "claude-code",
-        label: "Claude Code",
-        called: "Claude Code",
-        Guide: ClaudeCodeGuide,
-        notes: [],
-        help: { name: "the Claude Code guide", href: "https://code.claude.com/docs/en/mcp" },
-      },
-      {
-        id: "codex",
-        label: "Codex",
-        called: "Codex",
-        Guide: CodexGuide,
-        notes: ["The ChatGPT desktop app and Codex in your code editor share this setup."],
-        help: { name: "the Codex guide", href: "https://developers.openai.com/codex/mcp" },
-      },
-      {
-        id: "cursor",
-        label: "Cursor",
-        called: "Cursor",
-        Guide: CursorGuide,
-        notes: [],
-        help: { name: "the Cursor guide", href: "https://cursor.com/docs/mcp" },
-      },
-      {
-        id: "vscode",
-        label: "VS Code",
-        called: "VS Code",
-        Guide: VsCodeGuide,
-        notes: [],
-        help: {
-          name: "the VS Code guide",
-          href: "https://code.visualstudio.com/docs/agent-customization/mcp-servers",
-        },
-      },
-    ],
+    id: "chatgpt",
+    label: "ChatGPT",
+    called: "ChatGPT",
+    Guide: ChatGptGuide,
+    notes: [],
+    help: {
+      name: "OpenAI's guide",
+      href: "https://developers.openai.com/plugins/deploy/connect-chatgpt",
+    },
   },
+  {
+    id: "claude-code",
+    label: "Claude Code",
+    called: "Claude Code",
+    Guide: ClaudeCodeGuide,
+    notes: [],
+    help: { name: "the Claude Code guide", href: "https://code.claude.com/docs/en/mcp" },
+  },
+  {
+    id: "codex",
+    label: "Codex",
+    called: "Codex",
+    Guide: CodexGuide,
+    notes: ["The ChatGPT desktop app and Codex in your code editor share this setup."],
+    help: { name: "the Codex guide", href: "https://developers.openai.com/codex/mcp" },
+  },
+  {
+    id: "cursor",
+    label: "Cursor",
+    called: "Cursor",
+    Guide: CursorGuide,
+    notes: [],
+    help: { name: "the Cursor guide", href: "https://cursor.com/docs/mcp" },
+  },
+  {
+    id: "vscode",
+    label: "VS Code",
+    called: "VS Code",
+    Guide: VsCodeGuide,
+    notes: [],
+    help: {
+      name: "the VS Code guide",
+      href: "https://code.visualstudio.com/docs/agent-customization/mcp-servers",
+    },
+  },
+  { id: "other", label: "Other apps", called: "your app", Guide: OtherGuide, notes: [], help: null },
 ];
-
-/** Every app, in the order the list stands. */
-export const APP_GUIDES: readonly AppGuide[] = APP_GROUPS.flatMap((group) => group.apps);
