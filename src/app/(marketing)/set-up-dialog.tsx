@@ -5,7 +5,6 @@ import { CloseIcon } from "@/ui/icons";
 import type { AppId } from "./app-guides";
 import { APP_GROUPS, APP_GUIDES, AppSteps } from "./app-guides";
 import { GROUP_LABEL } from "./field-styles";
-import { headlineFont } from "./headline-font";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
 
@@ -85,9 +84,10 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
         </button>
 
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 pr-12 max-sm:flex-col max-sm:items-start max-sm:gap-1.5 max-sm:pt-1 max-sm:pr-[52px] max-sm:pl-1">
+          {/* In the display face and weight of the page's own headline. */}
           <h2
             id={titleId}
-            className={`${headlineFont.className} text-[32px] leading-[1.08] max-sm:text-[24px]`}
+            className="font-display text-[32px] leading-[1.14] font-semibold tracking-[-0.01em] max-sm:text-[24px]"
           >
             Set it up manually
           </h2>

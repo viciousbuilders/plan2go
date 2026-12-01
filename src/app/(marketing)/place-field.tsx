@@ -35,16 +35,12 @@ export interface ChosenPlace {
 }
 
 /**
- * The first question on the page, in a field 48px tall as the dates and the
- * button are, which the input inside fills whatever the text in it, its
- * words 18px, as large as the sentence under the headline, for the one
- * answer the page needs most. In 18px at its start and 10px at its end, so a
- * long city has nearly the whole width to run in. Ringed in the accent while
- * it has the cursor, as the dates are when the keys reach them: an edge has
- * to stand 3:1 from what is round it to be seen, and the accent's palest
- * ring stood under 1.5:1 from the card.
+ * The first question on the page, in the pill every field on it is drawn in,
+ * as tall as the input inside makes it. Its edge turns the accent while it
+ * has the cursor, which stands 3.3:1 from the pill, over the 3:1 an edge
+ * needs to be seen.
  */
-const FIELD = `${FIELD_SHELL} flex h-12 items-center gap-3 pr-2.5 pl-[18px] focus-within:border-terracotta`;
+const FIELD = `${FIELD_SHELL} flex items-center gap-3 px-5 focus-within:border-terracotta`;
 
 /**
  * What the panel says while it is looking and when it finds nothing. Both name
@@ -311,7 +307,7 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
       <input type="hidden" name={name} value={chosen?.providerPlaceId ?? ""} />
 
       <div className={`${FIELD} ${FIELD_GROUND}`}>
-        <SearchIcon size={18} strokeWidth={2.75} className="shrink-0 text-terracotta-700" />
+        <SearchIcon size={18} strokeWidth={2.75} className="shrink-0 text-ink-faint" />
         <input
           id={id}
           type="text"
@@ -335,10 +331,11 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
           }}
           onPointerEnter={lookUpWorld}
           onKeyDown={onKeyDown}
-          // The placeholder in the muted ink, which stands 5.3:1 from the
-          // well. The faint one stood 3.6:1, under the 4.5:1 words this size
-          // need, on the one question the page cannot do without.
-          className="h-full min-w-0 flex-1 bg-transparent text-[18px] leading-none font-medium text-ink caret-terracotta outline-none placeholder:text-ink-muted"
+          // The placeholder in the muted ink, which stands 5.5:1 from the
+          // pill. The faint one the page was first drawn with stood 3.7:1,
+          // under the 4.5:1 words this size need, on the one question the
+          // page cannot do without.
+          className="min-w-0 flex-1 bg-transparent py-[17px] text-[16px] leading-[1.2] text-ink caret-terracotta outline-none placeholder:text-ink-muted"
         />
       </div>
 

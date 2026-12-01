@@ -81,10 +81,10 @@ const TRIGGER = `${PILL} border-rule bg-paper-raised hover:border-rule-strong`;
  * The starter page's numbers are those of the fields beside it, from
  * field-styles, rather than the type scale that governs the planner. DESIGN.md
  * says as much: it owns src/app/t, src/features and src/ui, and the marketing
- * page answers to the skill instead. So do its colours, those of the dates in
- * the "plan2go First Page v3" canvas: a well of the page's own ground in the
- * lighter card, with no edge, an arrow in the accent, and the accent's
- * lightest tint under the pointer and while the calendar is open.
+ * page answers to the skill instead. So do its colours, those of the city
+ * field above it as the front page was drawn on 30 September 2026: the raised
+ * paper inside a hairline that darkens under the pointer, and an arrow in the
+ * faint ink.
  *
  * Each size carries the whole of its pill, the shape and its own colours, so
  * no colour of one size is laid over another's for the stylesheet's order to
@@ -100,17 +100,15 @@ const SIZES = {
     face: "font-display",
   },
   large: {
-    // A control on two lines, 48px, on the starter page's scale. Roomier on a
-    // desk, from a width well past the ones the day's formats change at, so
-    // those still hold where they were measured.
-    trigger: `${PILL} h-12 gap-2 border-transparent bg-paper px-5 enabled:hover:bg-terracotta-100 aria-expanded:bg-terracotta-100 @min-[400px]:px-6`,
+    // The city field's pill, as tall as its two lines and the room round them.
+    trigger: `${TRIGGER} gap-2 px-5 py-[14px]`,
     change: "sr-only",
     // The container the day's format is measured against. Not the pill itself:
     // a button cannot be a size container, and the wrapper is exactly as wide.
     stack: "@container flex flex-col",
-    // The starter page's body face, so the page keeps to the two faces it
-    // has, its headline's and its body's, with the calendar open as well.
-    face: "font-body",
+    // The display face, as the planner's calendar has it, and as the starter
+    // page's headline and button are set.
+    face: "font-display",
   },
 } as const;
 
@@ -196,9 +194,9 @@ interface DateRangeFieldProps {
 function End({ name, date }: { readonly name: string; readonly date: IsoDate | null }) {
   const day = date === null ? null : isoDateAsUtc(date);
   return (
-    <span className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="text-[12px] leading-none font-semibold text-ink-muted">{name}</span>
-      <span className="truncate text-[14px] leading-5 tabular-nums @min-[400px]:text-[16px]">
+    <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
+      <span className="text-[13px] leading-none font-semibold text-ink-muted">{name}</span>
+      <span className="truncate text-[14px] leading-[1.2] tabular-nums">
         {day === null ? (
           // Written as its escape because it is invisible: a space that does
           // not collapse, so the empty line keeps the height of a day.
@@ -238,7 +236,7 @@ export function DateRangeWaiting({ id, label }: { readonly id: string; readonly 
       </label>
       <button id={id} type="button" disabled aria-busy="true" className={dressed.trigger}>
         <End name="First day" date={null} />
-        <ArrowRightIcon size={18} strokeWidth={2.75} className="shrink-0 text-terracotta-700" />
+        <ArrowRightIcon size={18} strokeWidth={1.75} className="shrink-0 text-ink-faint" />
         <End name="Last day" date={null} />
         <span className={dressed.change}>Change</span>
       </button>
@@ -636,7 +634,7 @@ export function DateRangeField({
         {size === "large" ? (
           <>
             <End name="First day" date={open ? shownStart : start} />
-            <ArrowRightIcon size={18} strokeWidth={2.75} className="shrink-0 text-terracotta-700" />
+            <ArrowRightIcon size={18} strokeWidth={1.75} className="shrink-0 text-ink-faint" />
             <End name="Last day" date={open ? shownEnd : end} />
           </>
         ) : (

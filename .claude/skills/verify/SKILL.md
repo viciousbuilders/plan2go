@@ -34,7 +34,7 @@ Every dev run writes to the one shared Neon database, so open a fresh trip rathe
 touching one that exists. Front door at `/`:
 
 1. `#cityPlaceId` is a Google backed search over cities anywhere; fill it, wait for
-   `[role="listbox"][aria-label="First city"] [role="option"]` and click one.
+   `[role="listbox"][aria-label="City"] [role="option"]` and click one.
    Focused while empty, it offers eight cities from around the world instead, as
    `[role="listbox"][aria-label="Suggested cities"]` under a "Suggested cities"
    heading, asked once per page from `/api/places/cities/world` as the pointer comes
@@ -53,47 +53,47 @@ has no search field.
 Every trip opened this way is a row in the shared database. Delete them when done with
 `db.trip.deleteMany({ where: { slug: { in: [...] } } })`, which cascades.
 
-The page is drawn to `storage/plan2go First Page v5.dc.html`: two panels the height of
-the window, the form in the middle of the right one, in `neutral-200`, the lockup in its
-top right corner, its middle level with the middle of the headline's first line
-(`--lockup-top`; 160px wide, up to 192 on a tall window), and in
-the left the headline, a day in Sydney drawn for the eye (`aria-hidden`) and the AI box at
-its foot. Past 1440px wide all of it holds to a 1440 stage in the middle of the window,
-the two panels' grounds running on to the window's edges (`--stage`, `--inset` in
-`first-page.css`), the lockup and the credit in the stage's corners. The headline is one
-line on a desk from about 1260px wide, sized to its column (36 to 48px), and two lines
-under that. Under 860px it is one column, the lockup at the left over the words, the form in
-its panel, then the AI box, as the v3 Mobile canvas had it, and no Sydney day. On a desk
-600px tall or more the page is the window's height and never scrolls: from 980px tall
-down to 700 the room, lockup and form spacing come down (`first-page.css`), and the Sydney
-card takes the height left and is scaled to fit, gone under 0.6 of its 280px, or at its own
-size stands in the middle of that height, as much room above it as below. Check a size by
-`document.documentElement.scrollHeight` against the window's, with the calendar open as
+The page is drawn as it was on 30 September 2026 (commit 88a0335, the Vercel preview
+the user pointed to on 1 December): two columns, 300px at least or the window's width
+where there is less, which split when there is room for both and stack when there is
+not (auto-fit, no breakpoint). On the left the lockup, the headline "Plan it, sort it,
+share it." and a sentence; on the right the form's card (`paper-sunken`, a hairline, 22px
+corners) and under it the way with AI. The columns are aligned along their tops and
+centred in the window as a pair, and "Made with ♥ by viciousbuilders" is centred in a
+`paper-sunken` band at the foot, the heart and the linked name in `terracotta-700`.
+Baloo 2 sets the headline, the button, the dialog's heading and the open calendar's
+months and days (the dates field's "large" size, as the planner's "inline" one);
+everything else is Be Vietnam Pro. On a desk the page never scrolls, and nothing goes
+sideways from 320px wide up. Check a size by `document.documentElement.scrollHeight`
+against the window's and `scrollWidth` against `clientWidth`, with the calendar open as
 well: it always opens under the dates and ends at least 16px over the window's foot, its
 weeks drawn from 36px down to 28 to fit (`calendar-fit.ts`, the panel's `--week`), and
 under that cut to the room (`--calendar-room`) with its weeks scrolling inside it. Launch
 Chrome with `ignoreDefaultArgs: ["--hide-scrollbars"]` to see the scrollbar a page that
-overflows is given, and what it moves. "Made with ♥ by
-viciousbuilders", the heart and the linked name in `terracotta-700`, sits in the bottom
-right corner, over the form's panel on a desk and last on a phone, on one baseline with
-"Set it up manually" (both on a 19.5px line; read a baseline from a probe set inside the
-words, since a probe set in a flex box lands at its middle). The form comes
-straight after the words in the markup, so Tab goes city, dates, Start planning (once it
-can be pressed), the AI box's Copy and Set it up manually, then the credit, on a desk as
-on a phone, every stop ringed 2px in `terracotta`. The
-form's "Start planning" (20px bold) is disabled until a city is chosen, drawn till then
-in `neutral-300` with its words in the muted ink rather than faded, with a line under it saying
-what comes next, and the "Dates" row over the dates field has a `role="status"` pill,
-"5 days" as the form opens. Beside the form on a desk, under it below 860px, is the
-"Or build it with AI" box, an `h2` of that name: its "Copy the sentence" button copies
-"Add the plan2go MCP server to your settings using this link: <address>. Tell me when
-it's connected.", and its "Set it up manually" button opens a native modal `dialog` of
-that name. In it, a `nav` named "Your AI app" holds `aria-pressed` buttons in two
+overflows is given, and what it moves.
+
+The form's "Start planning" (20px bold) can be pressed once the dates are known.
+Pressed without a city it comes back with "The city is missing. Choose where you are
+going." in a `role="alert"` notice; while the trip is being made it says "Making the
+trip", shut to a second press but not faded. To see that without writing a trip, hold
+the POST whose headers carry `next-action` (`page.route`, never answered). Under the
+card, in from its edges as far as its fields, is the "Or plan it with AI" row, an `h2`
+of that name, then one button as wide as the fields, "Copy the message" (then "Copied"
+on sage for 1.6s, and a `role="status"` says "Copied the message."), which copies "Add
+the plan2go MCP server to your settings using this link: <address>. Tell me when it's
+connected." The message is not on the page. Where the clipboard is refused it appears
+in a box under the button, selected, over "Could not reach the clipboard. The text is
+selected, copy it from there."; to see that, replace `navigator.clipboard` with one
+whose `writeText` rejects, in an init script. Under it all, "Paste it into your AI
+chat, then describe the trip you want. Or set it up manually.", whose "set it up
+manually" button opens a native modal `dialog` named "Set it up manually". Tab goes
+city, dates, Start planning, Copy the message, set it up manually, then the credit,
+every stop ringed 2px in `terracotta`. In the dialog, a `nav` named "Your AI app" holds `aria-pressed` buttons in two
 groups, Chat apps (Claude, ChatGPT, Other apps) and Code tools (Claude Code, Codex,
 Cursor, VS Code); name Claude with `exact: true`, since "Claude" also matches "Claude
 Code". Every app's steps are drawn in one grid cell, the ones not chosen `invisible`
 and `inert`, under an `h3`, "Connect plan2go to <app>", so the dialog keeps one height,
-1120 by 609 at 1280 by 900. Each code box has a round Copy button named for what it
+1120 by 611 at 1280 by 900. Each code box has a round Copy button named for what it
 copies ("Copy the address", "Copy the Claude Code command", "Copy the Codex command",
 "Copy the Cursor settings", "Copy the command"), and Cursor and VS Code have links
 named "Add to Cursor" and "Add to VS Code", whose `cursor://` and `vscode:` hrefs carry
@@ -104,12 +104,9 @@ it is a sheet up from the foot of the window, the apps one row that scrolls side
 Grant `clipboard-read` and `clipboard-write` to read back what was copied. The address
 is the browser's own origin plus `/api/mcp`, so a dev run shows
 `http://localhost:3000/api/mcp`. The built HTML carries the live site's address
-instead: load the page with `javaScriptEnabled: false` to see how that one wraps. The
-headline and the dialog's heading are Caprasimo, loaded by `headline-font.ts` for this
-page alone, and everything else is Be Vietnam Pro, the open calendar's months and days
-included (the dates field's "large" size sets them in the body face; the planner's
-"inline" size keeps Baloo 2). Wait for `load`, not `networkidle`: the dev server keeps a connection open,
-so the network never goes quiet.
+instead: load the page with `javaScriptEnabled: false` to see how that one wraps. Wait
+for `load`, not `networkidle`: the dev server keeps a connection open, so the network
+never goes quiet.
 
 ## The search field
 

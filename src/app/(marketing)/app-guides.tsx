@@ -98,7 +98,7 @@ function ClaudeGuide({ address }: GuideProps) {
         <Words>
           Paste this address and select <Ui>Continue</Ui>:
         </Words>
-        <CopyBox text={address} what="the address" kind="code" />
+        <CopyBox text={address} what="the address" />
       </Step>
       <Step n={4}>
         <Words>
@@ -135,7 +135,7 @@ function ChatGptGuide({ address }: GuideProps) {
         </Step>
         <Step n={2}>
           <Words>Paste this address:</Words>
-          <CopyBox text={address} what="the address" kind="code" />
+          <CopyBox text={address} what="the address" />
         </Step>
         <Step n={3}>
           <Words>
@@ -163,7 +163,7 @@ function OtherGuide({ address }: GuideProps) {
         <Words>
           In your app, add a custom connector or MCP server in its settings, with this address:
         </Words>
-        <CopyBox text={address} what="the address" kind="code" />
+        <CopyBox text={address} what="the address" />
       </Step>
       <Step n={2}>
         <Words>If the app asks how to sign in, choose no authentication.</Words>
@@ -173,7 +173,7 @@ function OtherGuide({ address }: GuideProps) {
           If your app only runs MCP servers on your own computer, add plan2go with this command
           instead, which needs Node.js:
         </Words>
-        <CopyBox text={`npx -y mcp-remote ${address}`} what="the command" kind="code" />
+        <CopyBox text={`npx -y mcp-remote ${address}`} what="the command" />
       </Step>
     </StepList>
   );
@@ -188,7 +188,6 @@ function ClaudeCodeGuide({ address }: GuideProps) {
         <CopyBox
           text={`claude mcp add --transport http plan2go ${address}`}
           what="the Claude Code command"
-          kind="code"
         />
       </Step>
       <Step n={2}>
@@ -210,11 +209,7 @@ function CodexGuide({ address }: GuideProps) {
     <StepList>
       <Step n={1}>
         <Words>In a terminal, run:</Words>
-        <CopyBox
-          text={`codex mcp add plan2go --url ${address}`}
-          what="the Codex command"
-          kind="code"
-        />
+        <CopyBox text={`codex mcp add plan2go --url ${address}`} what="the Codex command" />
       </Step>
       <Step n={2}>
         <Words>Start Codex and ask for a trip.</Words>
@@ -241,7 +236,7 @@ function CursorGuide({ address }: GuideProps) {
           <Words>
             Or add it yourself, in <Path>~/.cursor/mcp.json</Path>:
           </Words>
-          <CopyBox text={file} what="the Cursor settings" kind="code" />
+          <CopyBox text={file} what="the Cursor settings" />
         </Step>
       </StepList>
     </>
@@ -271,7 +266,7 @@ function VsCodeGuide({ address }: GuideProps) {
           <Words>
             Choose <Ui>HTTP</Ui> and paste this address:
           </Words>
-          <CopyBox text={address} what="the address" kind="code" />
+          <CopyBox text={address} what="the address" />
         </Step>
         <Step n={3}>
           <Words>
@@ -288,30 +283,15 @@ const ASIDE = "flex items-start gap-2 text-[13px] leading-normal font-medium tex
 /**
  * The one thing every way of connecting comes to once it is done: asking
  * for the trip, of whatever was connected, by the name the reader knows it
- * by. One sentence for the dialog's steps and for the AI box beside the form,
- * which shows it smaller, so the two say it alike.
+ * by.
  */
-export function AskForTrip({
-  called,
-  compact = false,
-}: {
-  readonly called: string;
-  readonly compact?: boolean;
-}) {
+function AskForTrip({ called }: { readonly called: string }) {
   return (
-    <div
-      className={`flex items-center rounded-[20px] bg-sage-100 px-4 text-sage-900 ${
-        compact ? "gap-2.5 py-3" : "gap-3 py-3.5"
-      }`}
-    >
-      <span
-        className={`grid flex-none place-items-center rounded-pill bg-sage text-sheet ${compact ? "size-6" : "size-8"}`}
-      >
-        <ChatIcon size={compact ? 14 : 18} strokeWidth={2.75} />
+    <div className="flex items-center gap-3 rounded-[20px] bg-sage-100 px-4 py-3.5 text-sage-900">
+      <span className="grid size-8 flex-none place-items-center rounded-pill bg-sage text-sheet">
+        <ChatIcon size={18} strokeWidth={2.75} />
       </span>
-      <span
-        className={`leading-normal font-semibold text-pretty ${compact ? "text-[13px]" : "text-[16px]"}`}
-      >
+      <span className="text-[16px] leading-normal font-semibold text-pretty">
         Once it’s connected, ask {called} in your own words to create the trip for you.
       </span>
     </div>

@@ -1,19 +1,16 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useState } from "react";
 import type { IsoDate } from "@/core/model/day";
-import { addDays, daysBetween } from "@/core/time/zoned";
+import { addDays } from "@/core/time/zoned";
 import { DateRangeField, DateRangeWaiting } from "@/features/trip-settings/date-range-field";
-import { PlaneIcon } from "@/ui/icons";
 import { useLocalToday } from "@/ui/use-local-today";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import type { ChosenPlace } from "./place-field";
 import { PlaceField } from "./place-field";
 import { createTripAction } from "./create-trip-action";
 import type { CreateTripFormState } from "./create-trip-action";
-import { FIELD_LABEL } from "./field-styles";
 import { Notice } from "@/ui/notice";
-import "./create-trip-form.css";
 
 // Lives here, not beside the action: a "use server" file may export only async
 // functions, so the starting state cannot sit next to it.
@@ -58,46 +55,24 @@ export function CreateTripForm() {
     setCityChangedUnder(state);
   };
   const error = state.field === "city" && cityChangedUnder === state ? null : state.error;
-  /** How many days the trip runs, both ends counted, as the pill over the dates says it. */
-  const days = chosen === null ? OPENING_SPAN_DAYS + 1 : daysBetween(chosen.start, chosen.end) + 1;
-  const helperId = useId();
 
   return (
-    // The room round it and between its questions are the page's on a desk,
-    // where they come down in a shorter window, and the same at their most
-    // otherwise. Wide and low: 500px, with every control 48px tall and its
-    // words a step under v5's, where at v5's 540 by 400 it stood tall enough
-    // to be the largest thing on the page after the headline, and at the
-    // left column's 560 it read too wide. At 500 its fields keep the 400px
-    // the dates need for 16px, which a card under 456 would not.
     <form
       action={submit}
-      className="flex w-full max-w-[500px] flex-col gap-[var(--form-step,20px)] rounded-[28px] bg-paper-raised p-[var(--form-room,clamp(24px,4vw,28px))] shadow-md"
+      className="flex flex-col gap-5 rounded-card border border-rule bg-paper-sunken p-7 shadow-md"
     >
       <div>
         <PlaceField
           id="cityPlaceId"
           name="cityPlaceId"
-          label="First city"
+          label="City"
           placeholder="Type the city"
           chosen={city}
           onChange={changeCity}
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          {/* For the eye: the field names itself to a screen reader. */}
-          <span aria-hidden="true" className={FIELD_LABEL}>
-            Dates
-          </span>
-          <span
-            role="status"
-            className="flex h-6 items-center rounded-pill bg-sage-100 px-2.5 text-[12px] leading-none font-bold text-sage-800"
-          >
-            {`${String(days)} ${days === 1 ? "day" : "days"}`}
-          </span>
-        </div>
+      <div>
         {today === null ? (
           <DateRangeWaiting id="tripDates" label="Dates" />
         ) : (
@@ -118,64 +93,32 @@ export function CreateTripForm() {
       </div>
 
       {error === null ? null : (
-        <Notice role="alert" size="small">
+        <Notice role="alert" size="meta">
           {error}
         </Notice>
       )}
 
-      {/* Not open to a press until there is a city and the dates are there
-          to send, with the line under it saying which is still to come. The
-          page is served without the dates, and a form sent before the
-          browser has said what today is would come back saying the first day
-          is missing, with nowhere yet to enter one. Until then it stands in
-          the warm grey a control that is not ready takes, its words in the
-          muted ink, 4.9:1 from it, so it reads as waiting and is still read:
-          faded, its words stood 1.7:1. Making the trip, it is shut to a
-          second press without that grey, as it is busy, not out of reach.
+      {/* Not open to a press until the dates are there to send. The page is
+          served without them, and a form sent before the browser has said
+          what today is would come back saying the first day is missing, with
+          nowhere yet to enter one. Pressed without a city, it comes back
+          saying the city is missing.
+
           Its words are 20px and bold, which is large type by WCAG's count,
           from 18.67px: light words on the accent stand 3.5:1 from it, enough
-          for large type, which DESIGN.md tunes the accent for, and short of
-          the 4.5:1 smaller words would need. How its plane moves, under the
-          pointer and while the trip is being made, is in
-          create-trip-form.css. */}
-      <div className="flex flex-col gap-3 pt-1">
-        <button
-          type="submit"
-          disabled={pending || today === null || city === null}
-          data-pending={pending || undefined}
-          aria-describedby={helperId}
-          className={`start-go flex h-12 w-full items-center justify-center rounded-pill bg-terracotta px-6 font-body text-[20px] leading-none font-bold text-sheet enabled:hover:bg-terracotta-600 enabled:active:bg-terracotta-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
-            pending ? "cursor-progress" : "disabled:bg-neutral-300 disabled:text-ink-muted"
-          }`}
-        >
-          {/* Laid out as Start planning whichever words are showing, so the
-              plane flies off from where it stood rather than jumping as the
-              words change. Making the trip is the wider, and is laid over
-              the same place from its right-hand end. On one line always: on
-              the narrowest phone the words and the plane come to more than
-              the room inside the button, and run on into its sides rather
-              than breaking, which stood Making the trip at the button's top. */}
-          <span className="relative whitespace-nowrap">
-            <span className={pending ? "invisible" : undefined}>Start planning</span>
-            {pending ? (
-              <span className="absolute top-0 right-0 whitespace-nowrap">Making the trip</span>
-            ) : null}
-          </span>
-          {/* The one plane either way, so a press sends it off from where it
-              stood rather than putting another in its place. */}
-          <span aria-hidden="true" className="start-go-runway">
-            <PlaneIcon size={16} strokeWidth={2.75} className="start-go-plane" />
-          </span>
-        </button>
-        <p
-          id={helperId}
-          className="text-center text-[13px] leading-normal font-medium text-balance text-ink-muted"
-        >
-          {city === null
-            ? "Type your first city to begin. You can add more cities next."
-            : "Next, add more cities and fill each day."}
-        </p>
-      </div>
+          for large type and short of the 4.5:1 smaller words need, which the
+          16px semibold it was first drawn with did not have. Making the trip
+          it is shut to a second press but not faded, as it is busy rather
+          than out of reach, so its words are still read. */}
+      <button
+        type="submit"
+        disabled={pending || today === null}
+        className={`mt-1 w-full rounded-pill bg-terracotta px-6 py-[14px] font-display text-[20px] leading-[1.2] font-bold text-sheet enabled:hover:bg-terracotta-600 enabled:active:bg-terracotta-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
+          pending ? "cursor-progress" : "disabled:opacity-45"
+        }`}
+      >
+        {pending ? "Making the trip" : "Start planning"}
+      </button>
     </form>
   );
 }

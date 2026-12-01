@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Credit } from "@/ui/credit";
-import "./first-page.css";
 
 /**
  * The public face of the site: everything a person sees before they have a
@@ -24,32 +23,18 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-/**
- * The whole width of the window, since the page's panels run to its edges,
- * and at least its height, so they run to its foot as well. How far in the
- * words sit is the frame's, first-page.css, which the shell carries so the
- * credit keeps to it as the page does.
- */
-const MAIN = "flex grow flex-col";
+const COLUMN = "mx-auto w-full max-w-[1060px] px-8";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="first-page relative flex min-h-dvh flex-col">
-      <main className={MAIN}>{children}</main>
-      {/* Who made this, small in the bottom corner where "plan2go First
-          Page v5" puts it, in the frame's corner as the lockup is in its top
-          one: over the foot of the form's panel on a desk, which keeps that
-          room clear for it, level with the foot of the words on the left,
-          and after everything on a phone, where the panel is in the middle
-          of the page. Said as the band at the foot of the page said it
-          before, heart and all: the words in the muted ink, the heart and
-          the name a shade darker than the accent. Past 1440px wide, in by
-          the stage's inset as well, so it keeps to the stage's corner as the
-          lockup does. Its line as tall as the AI box's last, 19.5px, 13px
-          at 1.5, so with the two lines' feet on one line their words stand
-          on one baseline: on a line of its own size it stood 6.5px lower. */}
-      <footer className="px-[var(--across)] pb-[var(--room)] text-right text-[12px] leading-[19.5px] text-ink-muted min-[860px]:absolute min-[860px]:right-[calc(var(--inset)_+_var(--across))] min-[860px]:bottom-[var(--room)] min-[860px]:p-0">
-        <Credit />
+    <div className="flex min-h-dvh flex-col">
+      <main className={`${COLUMN} flex grow flex-col justify-center pt-12 pb-16`}>{children}</main>
+      <footer className="border-t border-rule bg-paper-sunken">
+        <div className={`${COLUMN} py-6 text-meta text-ink-muted`}>
+          <p className="text-center">
+            <Credit />
+          </p>
+        </div>
       </footer>
     </div>
   );
