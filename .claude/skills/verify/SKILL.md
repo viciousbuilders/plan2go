@@ -106,7 +106,8 @@ focus as it opens, then a `role="group"` named "Your AI app" of `aria-pressed` p
 one row on a desk from a 792px window up (Claude, ChatGPT, Claude Code, Codex, Grok
 Build, VS Code, Other apps; the chosen one in `terracotta-200`), then the chosen app's
 steps, 14px, each app's ending "Then ask <app> in your own words to create the trip for
-you." and its notes and "Read more in <guide>." at 13px. Name Claude with `exact:
+you." (14px and 400, as the steps are, after a 14px sage chat mark; heavier, the user
+found it too large) and its notes and "Read more in <guide>." at 13px. Name Claude with `exact:
 true`, since "Claude" also matches "Claude Code". Every app's steps are drawn in one
 grid cell, the ones not chosen `invisible` and `inert`, so the dialog keeps one height,
 Claude's, 744 by 548 at 1280 by 900; read the hidden ones by `textContent`, since their

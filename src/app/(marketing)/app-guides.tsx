@@ -361,16 +361,18 @@ function VsCodeGuide({ address }: GuideProps) {
  * one thing every app comes to once they are done, asking for the trip, of
  * the app by the name the reader knows it by, and last whatever is worth
  * knowing and where its maker keeps the latest steps. Asking is a line of the
- * steps' own size after the app's chat mark in sage, rather than a box of its
- * own, so it reads as the last thing to do and not as something else.
+ * steps' own size and weight after the app's chat mark in sage, as large as
+ * the notes' marks, rather than a box of its own, so it reads as the last
+ * thing to do and not as something else. Set heavier, it stood out from the
+ * steps as larger than them.
  */
 export function AppSteps({ guide, address }: { readonly guide: AppGuide; readonly address: string }) {
   const { Guide, called, notes, help } = guide;
   return (
     <div className="flex flex-col gap-4">
       <Guide address={address} />
-      <p className="flex items-start gap-2 text-[14px] leading-normal font-medium text-pretty text-ink">
-        <ChatIcon size={16} strokeWidth={2.75} className="mt-[2px] flex-none text-sage-700" />
+      <p className="flex items-start gap-2 text-[14px] leading-normal text-pretty text-ink">
+        <ChatIcon size={14} strokeWidth={2.75} className="mt-[3.5px] flex-none text-sage-700" />
         <span>Then ask {called} in your own words to create the trip for you.</span>
       </p>
       {notes.length === 0 && help === null ? null : (
