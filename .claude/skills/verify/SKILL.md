@@ -50,7 +50,8 @@ It lands on `/t/<slug>/edit/<key>`. The key in the URL is the whole of the edit
 authority, there is no cookie. `/t/<slug>` on its own is the read only share view and
 has no search field.
 
-Every trip opened this way is a row in the shared database. Delete them when done with
+Every trip opened this way is a row in development's database, the one `.env` names,
+not the live site's. Delete them when done with
 `db.trip.deleteMany({ where: { slug: { in: [...] } } })`, which cascades.
 
 The page is drawn as it was on 30 September 2026 (commit 88a0335, the Vercel preview

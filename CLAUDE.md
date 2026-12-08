@@ -94,18 +94,22 @@ not into a sibling feature, because features do not import from each other.
 
 ## State of the repo
 
-Postgres is hosted on Neon and there is no local database. Development, the tests and
-anything deployed all read the one Neon database, so a schema change or a stray write
-lands everywhere at once. Credentials live in `.env`, which the Prisma CLI reads and
-Next.js reads as well, so one file serves both. `DATABASE_URL` is the pooled connection
-and `DIRECT_URL` is the direct one that schema changes need.
+Postgres is hosted on Neon and there is no local database. Development and the live
+site read different databases: development the one `.env` names, and a deployment the
+one in its Vercel environment variables. A trip on the live site is not in
+development's, and a write in development stays there, so check a change against a
+trip opened locally, not a live link. The tests read neither, since nothing in them
+touches a database. Credentials live in `.env`, which the Prisma CLI reads and Next.js
+reads as well, so one file serves both. `DATABASE_URL` is the pooled connection and
+`DIRECT_URL` is the direct one that schema changes need.
 
 Do not create a local database and do not switch the provider to sqlite. Development
 and production run the same dialect.
 
 The schema is pushed rather than migrated. `pnpm db:push` syncs `prisma/schema.prisma`
-straight to the database and there is no migrations folder. That is the prototyping
-workflow, and its cost is that a change dropping or renaming a column takes the data in
+straight to the database `.env` names and there is no migrations folder, so a schema
+change reaches the live site only when it is pushed there too, in the order the
+README's "Changing the schema" gives. That is the prototyping workflow, and its cost is that a change dropping or renaming a column takes the data in
 it, with Prisma offering to reset the database rather than carrying anything across.
 Anything that has to keep existing rows is a migration, and the first deployment with
 real users is the point to baseline one.
