@@ -82,19 +82,26 @@ going." in a `role="alert"` notice; while the trip is being made it says "Making
 trip", shut to a second press but not faded. To see that without writing a trip, hold
 the POST whose headers carry `next-action` (`page.route`, never answered). Under the
 card, in from its edges as far as its fields, is the "Or plan it with AI" row, an `h2`
-of that name, then one button as wide as the fields, "Copy the message" (then "Copied"
-on sage for 1.6s, and a `role="status"` says "Copied the message."), which copies "Help
-me connect plan2go so you can plan my trip. Its MCP server is <address> and needs no
-sign-in. If you can add it yourself, add it. If not, just give me short steps to add it
-as a custom connector in this app's settings. Once it's connected, ask me where I'm
-going and when." The message is not on the page. Where the clipboard is refused it appears
-in a box under the button, selected, over "Could not reach the clipboard. The text is
-selected, copy it from there."; to see that, replace `navigator.clipboard` with one
-whose `writeText` rejects, in an init script. Under it all, "Paste it into your AI
-chat, then describe the trip you want. Or set it up manually.", whose "set it up
-manually" button opens a native modal `dialog` named "Set it up manually". Tab goes
-city, dates, Start planning, Copy the message, set it up manually, then the credit,
-every stop ringed 2px in `terracotta`. The dialog is one card (720px at most, 22px
+of that name, then a link as wide as the fields, "Add to Claude", which opens
+`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=plan2go&connectorUrl=<address, percent-encoded>`
+in a new tab: Claude's own Add custom connector form, filled in (it needs a Claude
+sign-in, so a script stops at the href). Under it "In Claude, select Continue, then Add
+(no sign-in needed). Then turn plan2go on in a chat and ask for your trip.", then
+"Using another AI? Copy the message, or set it up manually." Its "Copy the message" is
+a link-styled button (then "Copied" on sage for 1.6s, and a `role="status"` says
+"Copied the message.") that copies "Help me connect plan2go so you can plan my trip.
+Its MCP server is <address> and needs no sign-in. If you can add it yourself, add it.
+If not, just give me short steps to add it as a custom connector in this app's
+settings. Once it's connected, ask me where I'm going and when." The message is not on
+the page. Where the clipboard is refused it appears in a box under the lines, selected,
+over "Could not reach the clipboard. The text is selected, copy it from there."; to see
+that, replace `navigator.clipboard` with one whose `writeText` rejects, in an init
+script. "set it up manually" opens a native modal `dialog` named "Set it up manually".
+Tab goes city, dates, Start planning, Add to Claude, Copy the message, set it up
+manually, then the credit, every stop ringed 2px in `terracotta`. Tabbing through the
+city field opens its suggestions, which stay up until a press elsewhere or Escape in the
+field, over what is under it; press elsewhere before clicking further down. The dialog
+is one card (720px at most, 22px
 corners, a hairline, `paper-raised`): its 24px heading and a Close button, which has the
 focus as it opens, then a `role="group"` named "Your AI app" of `aria-pressed` pills in
 one row on a desk (Claude, ChatGPT, Claude Code, Codex, Cursor, VS Code, Other apps; the
@@ -102,12 +109,14 @@ chosen one in `terracotta-200`), then the chosen app's steps, 14px, each app's e
 "Then ask <app> in your own words to create the trip for you." and its notes and "Read
 more in <guide>." at 13px. Name Claude with `exact: true`, since "Claude" also matches
 "Claude Code". Every app's steps are drawn in one grid cell, the ones not chosen
-`invisible` and `inert`, so the dialog keeps one height, Cursor's, 720 by 486 at 1280 by
-900. Each code box has a round Copy button named for what it
-copies ("Copy the address", "Copy the Claude Code command", "Copy the Codex command",
-"Copy the Cursor settings", "Copy the command"), and Cursor and VS Code have links
-named "Add to Cursor" and "Add to VS Code", whose `cursor://` and `vscode:` hrefs carry
-the address in their settings. Choosing an app writes `?client=<id>` into the address,
+`invisible` and `inert`, so the dialog keeps one height, Claude's, 720 by 499 at 1280 by
+900. Claude's are three steps: its "Add to Claude" link (the same href as the row's) or
+the way by hand with the address to copy, then "Select Continue, choose No sign-in under
+Sign-in method, then select Add.", then turning it on in a chat. Each code box has a
+round Copy button named for what it copies ("Copy the address", "Copy the Claude Code
+command", "Copy the Codex command", "Copy the Cursor settings", "Copy the command"), and
+Cursor and VS Code have links named "Add to Cursor" and "Add to VS Code", whose
+`cursor://` and `vscode:` hrefs carry the address in their settings and open no tab. Choosing an app writes `?client=<id>` into the address,
 and a page opened with one opens the steps on that app. Escape, Close or a press on the
 dimmed page closes it, and the page behind does not scroll while it is up. Under 640px
 it is a sheet up from the foot of the window, the apps one row that scrolls sideways.

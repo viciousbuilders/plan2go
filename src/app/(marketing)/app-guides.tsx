@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowRightIcon, BookIcon, ChatIcon, InfoIcon } from "@/ui/icons";
+import { ArrowUpRightIcon, BookIcon, ChatIcon, InfoIcon } from "@/ui/icons";
 import { CopyBox } from "./copy-box";
 
 /** Every app the steps for connecting have a page for. */
@@ -74,51 +74,82 @@ const ASIDE = "flex items-start gap-2 text-[13px] leading-normal font-medium tex
 const ASIDE_ICON = "mt-[3px] flex-none";
 
 /**
- * A link that opens the app on its own offer to add plan2go, drawn as the
- * front page's Copy the message is, in the accent's tint, with an arrow, as
- * it goes somewhere.
+ * A link that opens the app on its own offer to add plan2go: Claude's form
+ * with plan2go filled in, or Cursor's and VS Code's own prompts. In the
+ * accent's tint, as the front page's second way in, with the arrow that says
+ * a link leaves this product for another. Claude's is a web page, opened in
+ * a tab of its own so this page stays where it was; the others are an app's
+ * own links, which open the app and no tab. Wide, it runs the width of the
+ * fields, as it does under the front page's form.
  */
-function AddTo({ app, href }: { readonly app: string; readonly href: string }) {
+export function AddTo({
+  app,
+  href,
+  newTab = false,
+  wide = false,
+}: {
+  readonly app: string;
+  readonly href: string;
+  readonly newTab?: boolean;
+  readonly wide?: boolean;
+}) {
   return (
     <a
       href={href}
-      className="flex h-10 items-center gap-1.5 self-start rounded-pill bg-terracotta-200 px-5 text-[14px] leading-none font-semibold text-terracotta-800 hover:bg-terracotta-300 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+      target={newTab ? "_blank" : undefined}
+      rel={newTab ? "noopener noreferrer" : undefined}
+      className={`flex h-10 items-center gap-1.5 rounded-pill bg-terracotta-200 px-5 text-[14px] leading-none font-semibold text-terracotta-800 hover:bg-terracotta-300 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
+        wide ? "w-full justify-center" : "self-start"
+      }`}
     >
       Add to {app}
-      <ArrowRightIcon size={16} strokeWidth={2.75} />
+      <ArrowUpRightIcon size={16} strokeWidth={2.75} />
     </a>
   );
 }
 
 /**
+ * Claude's own link to its Add custom connector form with plan2go's name and
+ * address filled in, for the reader to confirm there: the install link
+ * Anthropic gives for a connector outside its directory, in "Directory
+ * connectors vs custom connectors", checked 8 December 2026. The address goes
+ * in percent-encoded, as a query value.
+ */
+export function claudeAddLink(address: string): string {
+  const query = new URLSearchParams({
+    modal: "add-custom-connector",
+    connectorName: "plan2go",
+    connectorUrl: address,
+  });
+  return `https://claude.ai/customize/connectors?${query.toString()}`;
+}
+
+/**
  * Claude, on the web or in the desktop app, which adds a server as a custom
- * connector, asks how to sign in to it, and has it turned on chat by chat.
+ * connector on a form of two screens, the address and then how to sign in,
+ * and has it turned on chat by chat: the steps of Claude's help page, checked
+ * 8 December 2026. Its install link opens that form with plan2go already in
+ * it, and the way by hand comes to the same form, so both go on from step 2.
  */
 function ClaudeGuide({ address }: GuideProps) {
   return (
     <StepList>
       <Step n={1}>
+        <Words>Open Claude’s form with plan2go filled in:</Words>
+        <AddTo app="Claude" href={claudeAddLink(address)} newTab />
         <Words>
-          In Claude on the web or desktop, open <Ui>Customize</Ui>, then <Ui>Connectors</Ui>.
-        </Words>
-      </Step>
-      <Step n={2}>
-        <Words>
-          Select <Ui>+ Add</Ui>, then <Ui>Add custom connector</Ui>, and name it plan2go.
-        </Words>
-      </Step>
-      <Step n={3}>
-        <Words>
-          Paste this address and select <Ui>Continue</Ui>:
+          Or in Claude on the web or desktop, open <Ui>Customize</Ui>, then <Ui>Connectors</Ui>,
+          select <Ui>+ Add</Ui>, then <Ui>Add custom connector</Ui>, and paste this address:
         </Words>
         <CopyBox text={address} what="the address" />
       </Step>
-      <Step n={4}>
+      <Step n={2}>
         <Words>
-          Under <Ui>Authentication</Ui>, choose <Ui>No sign in</Ui>, then <Ui>Add</Ui>.
+          Select <Ui>Continue</Ui>, choose <Ui>No sign-in</Ui> under <Ui>Sign-in method</Ui>, then
+          select <Ui>Add</Ui>.
         </Words>
       </Step>
-      <Step n={5}>
+      <Step n={3}>
         <Words>
           In a chat, select <Ui>+</Ui>, then <Ui>Connectors</Ui>, and turn plan2go on.
         </Words>
