@@ -127,9 +127,16 @@ function claudeAddLink(address: string): string {
 /**
  * Claude, on the web or in the desktop app, which adds a server as a custom
  * connector on a form of two screens, the address and then how to sign in,
- * and has it turned on chat by chat: the steps of Claude's help page, checked
- * 8 December 2026. Its install link opens that form with plan2go already in
- * it, and the way by hand comes to the same form, so both go on from step 2.
+ * and has it turned on chat by chat. Its install link opens that form with
+ * plan2go already in it, and the way by hand comes to the same form, so both
+ * go on from step 2. By hand it starts from Plugins in the sidebar, which was
+ * Customize, with connectors on a page of their own, until November 2026:
+ * Claude's help page "Manage plugins, skills, and connectors from one Plugins
+ * page" has it on every plan for one person, and on Team and Enterprise, where
+ * only an Owner adds a connector, in the weeks after. Its Add menu, as Claude
+ * showed it on 8 December 2026, holds Add custom connector. The form's own
+ * steps are those of Claude's help page on custom connectors, checked the
+ * same day.
  */
 function ClaudeGuide({ address }: GuideProps) {
   return (
@@ -138,8 +145,8 @@ function ClaudeGuide({ address }: GuideProps) {
         <Words>Open Claude’s form with plan2go filled in:</Words>
         <AddTo app="Claude" href={claudeAddLink(address)} newTab />
         <Words>
-          Or in Claude on the web or desktop, open <Ui>Customize</Ui>, then <Ui>Connectors</Ui>,
-          select <Ui>+ Add</Ui>, then <Ui>Add custom connector</Ui>, and paste this address:
+          Or in Claude on the web or desktop, open <Ui>Plugins</Ui>, select <Ui>Add</Ui>, then{" "}
+          <Ui>Add custom connector</Ui>, and paste this address:
         </Words>
         <CopyBox text={address} what="the address" />
       </Step>
