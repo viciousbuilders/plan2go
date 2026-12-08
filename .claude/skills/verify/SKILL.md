@@ -115,9 +115,10 @@ Claude's, 744 by 524 at 1280 by 900; read the hidden ones by `textContent`, sinc
 in a new tab (Claude's own Add custom connector form, filled in; it needs a Claude
 sign-in, so a script stops at the href), or the way by hand with the address to copy,
 then "Select Continue, choose No sign-in under Sign-in method, then select Add.", then
-turning it on in a chat. ChatGPT's say first that only Business, Enterprise and Edu
-plans can add it, then four steps from its Plugins page, the last "Install the plugin.
-In a new chat, type @ and choose plan2go." Grok Build is the app called Cursor until
+turning it on in a chat. ChatGPT's are four steps from its Plugins page, open to every
+plan, the last "Install the plugin. In a new chat, type @ and choose plan2go.", and a
+note that on Business, Enterprise and Edu plans an admin decides who can add it. Grok
+Build is the app called Cursor until
 November 2026, and its steps are still `?client=cursor`. Each code box has a round Copy
 button named for what it copies ("Copy the address", "Copy the Claude Code command",
 "Copy the Codex command", "Copy the Grok Build settings", "Copy the command"), and Grok

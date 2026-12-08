@@ -160,50 +160,42 @@ function ClaudeGuide({ address }: GuideProps) {
 
 /**
  * ChatGPT on the web, which adds a server as a plugin of the reader's own,
- * from its Plugins page, and lets one make changes, as opening and planning
- * a trip does, only on its plans for workplaces and schools, where an admin
- * decides who may add one. Developer mode is no longer needed. Pro adds only
- * servers whose tools read and change nothing, which plan2go's do not, so it
- * is not named. The steps of OpenAI's help page "Connecting custom MCP
- * servers in ChatGPT" and of its page for developers, checked 8 December
+ * from its Plugins page, on every plan, Free included, with no developer mode
+ * to turn on first. OpenAI's help page "Connecting custom MCP servers in
+ * ChatGPT" is written for its plans for workplaces and schools alone, where
+ * an admin decides who may add one, which is the one note; it says nothing
+ * of the plans for one person, so it is no reason to keep them out. The
+ * steps of that page and of OpenAI's page for developers, checked 8 December
  * 2026. Neither names the form's choices for signing in, so the step says
- * which to choose in plain words rather than as a name on the screen. Who
- * can add it is said before the steps, so nobody on another plan follows
- * them for nothing.
+ * which to choose in plain words rather than as a name on the screen.
  */
 function ChatGptGuide({ address }: GuideProps) {
   return (
-    <>
-      <p className={ASIDE}>
-        <InfoIcon size={14} strokeWidth={2.75} className={ASIDE_ICON} />
-        <span>Only on Business, Enterprise and Edu plans, where an admin decides who can add it.</span>
-      </p>
-      <StepList>
-        <Step n={1}>
-          <Words>
-            In ChatGPT on the web, open <Ui>Plugins</Ui>, select <Ui>+</Ui>, then{" "}
-            <Ui>Add custom MCP server</Ui>.
-          </Words>
-        </Step>
-        <Step n={2}>
-          <Words>
-            Name it plan2go, and under <Ui>Connection</Ui> paste this address:
-          </Words>
-          <CopyBox text={address} what="the address" />
-        </Step>
-        <Step n={3}>
-          <Words>
-            Choose no authentication, select <Ui>I understand and want to continue</Ui>, then{" "}
-            <Ui>Create as a plugin</Ui>.
-          </Words>
-        </Step>
-        <Step n={4}>
-          <Words>
-            Install the plugin. In a new chat, type <Ui>@</Ui> and choose plan2go.
-          </Words>
-        </Step>
-      </StepList>
-    </>
+    <StepList>
+      <Step n={1}>
+        <Words>
+          In ChatGPT on the web, open <Ui>Plugins</Ui>, select <Ui>+</Ui>, then{" "}
+          <Ui>Add custom MCP server</Ui>.
+        </Words>
+      </Step>
+      <Step n={2}>
+        <Words>
+          Name it plan2go, and under <Ui>Connection</Ui> paste this address:
+        </Words>
+        <CopyBox text={address} what="the address" />
+      </Step>
+      <Step n={3}>
+        <Words>
+          Choose no authentication, select <Ui>I understand and want to continue</Ui>, then{" "}
+          <Ui>Create as a plugin</Ui>.
+        </Words>
+      </Step>
+      <Step n={4}>
+        <Words>
+          Install the plugin. In a new chat, type <Ui>@</Ui> and choose plan2go.
+        </Words>
+      </Step>
+    </StepList>
   );
 }
 
@@ -417,7 +409,7 @@ export const APP_GUIDES: readonly AppGuide[] = [
     label: "ChatGPT",
     called: "ChatGPT",
     Guide: ChatGptGuide,
-    notes: [],
+    notes: ["On Business, Enterprise and Edu plans, an admin decides who can add it."],
     help: {
       name: "OpenAI's guide",
       href: "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt",
