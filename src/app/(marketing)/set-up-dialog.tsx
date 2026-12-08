@@ -72,6 +72,34 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
    * dialog still open until it is out of it. Nothing on it answers then.
    */
   const [leaving, setLeaving] = useState(false);
+  /**
+   * On a phone, the steps of the app just left while they slide out as the
+   * chosen app's slide in (see set-up-dialog.css): which app, and which way,
+   * on to a later app or back to an earlier one.
+   */
+  const [stepsLeaving, setStepsLeaving] = useState<{
+    readonly from: AppId;
+    readonly way: "on" | "back";
+  } | null>(null);
+
+  /**
+   * Another app chosen from the row: its steps slide in on a phone, from the
+   * right for an app further along the row and from the left for one before
+   * it, at once on a desk's card and for a reader who asked for less motion,
+   * and the row brings the app to its middle.
+   */
+  const choose = (next: AppId, pressed: HTMLElement): void => {
+    if (next !== app) {
+      const from = APP_GUIDES.findIndex((one) => one.id === app);
+      const to = APP_GUIDES.findIndex((one) => one.id === next);
+      const slides =
+        !window.matchMedia(CARD_WINDOW).matches &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setStepsLeaving(slides ? { from: app, way: to > from ? "on" : "back" } : null);
+      onPick(next);
+    }
+    centreInRow(pressed, true);
+  };
 
   /** Closes it: on a phone by sending the sheet down first, on a desk at once. */
   const putAway = (): void => {
@@ -193,8 +221,7 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
                 type="button"
                 aria-pressed={chosen}
                 onClick={(event) => {
-                  onPick(one.id);
-                  centreInRow(event.currentTarget, true);
+                  choose(one.id, event.currentTarget);
                 }}
                 // Over the sliding pill, which a button not positioned would
                 // be drawn under.
@@ -211,17 +238,39 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
         </div>
 
         {/* Room round the steps for the keys' ring on what is at their
-            edges, an Add to link or a Copy, which the scroll would cut. */}
-        <div className="scroll-quiet -m-1 grid min-h-0 flex-1 overflow-auto p-1">
-          {APP_GUIDES.map((one) => (
-            <div
-              key={one.id}
-              inert={one.id !== app}
-              className={`min-w-0 [grid-area:1/1] ${one.id === app ? "" : "invisible"}`}
-            >
-              <AppSteps guide={one} address={address} />
-            </div>
-          ))}
+            edges, an Add to link or a Copy, which the scroll would cut.
+            Never scrolled sideways: on a phone the steps slide across it as
+            another app is chosen, the app left's going out on one side as
+            the chosen app's come in on the other, cut to it as they go. */}
+        <div className="scroll-quiet -m-1 grid min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1">
+          {APP_GUIDES.map((one) => {
+            const chosen = one.id === app;
+            const going = stepsLeaving !== null && one.id === stepsLeaving.from && !chosen;
+            const sliding =
+              stepsLeaving === null
+                ? ""
+                : chosen
+                  ? `set-up-steps-in-${stepsLeaving.way}`
+                  : going
+                    ? `set-up-steps-out-${stepsLeaving.way}`
+                    : "";
+            return (
+              <div
+                key={one.id}
+                inert={!chosen}
+                onAnimationEnd={(event) => {
+                  // The chosen app's steps in place, not something moving
+                  // inside them: the app left's are let go of.
+                  if (chosen && event.target === event.currentTarget) {
+                    setStepsLeaving(null);
+                  }
+                }}
+                className={`min-w-0 [grid-area:1/1] ${chosen || going ? "" : "invisible"} ${sliding}`}
+              >
+                <AppSteps guide={one} address={address} />
+              </div>
+            );
+          })}
         </div>
       </div>
     </dialog>

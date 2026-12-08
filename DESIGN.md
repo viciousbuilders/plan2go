@@ -1358,7 +1358,10 @@ it, both readable on the tint and off it, so they turn from one to the other ove
 same 250ms rather than being drawn twice; the outlines change at once, as a hover
 changes one. On a phone the row scrolls the app chosen to its middle as it slides, as
 far as the row goes, so an app half off the sheet's edge comes wholly into sight with
-the next beside it. Glass, the other way a row like this is dressed now, is on the
+the next beside it, and the steps under the row slide across with the pill, the app
+left's going out on one side as the chosen app's come in on the other, a later app's
+from the right and an earlier's from the left, their own width and 24px apart, cut to
+the box they scroll in. A desk's card changes its steps at once. Glass, the other way a row like this is dressed now, is on the
 banned list below.
 
 A phone's views, chosen in the bar or left from the export by Escape, slide from one to

@@ -34,6 +34,56 @@
 }
 
 /*
+ * Another app chosen on a phone: the steps slide across under the row as its
+ * pill slides along it, over the pill's 250ms on its curve, the app left's
+ * going out on one side as the chosen app's come in on the other, a later
+ * app's from the right and an earlier's from the left, as days and months
+ * do. Their own width and the 24px a desk keeps between two months apart, so
+ * the two pass as neighbours and never stand on each other. Only begun on a
+ * phone, which set-up-dialog.tsx asks as the app is chosen; a desk's card
+ * changes its steps at once.
+ */
+@keyframes set-up-steps-from-right {
+  from {
+    transform: translateX(calc(100% + 24px));
+  }
+}
+
+@keyframes set-up-steps-to-left {
+  to {
+    transform: translateX(calc(-100% - 24px));
+  }
+}
+
+@keyframes set-up-steps-from-left {
+  from {
+    transform: translateX(calc(-100% - 24px));
+  }
+}
+
+@keyframes set-up-steps-to-right {
+  to {
+    transform: translateX(calc(100% + 24px));
+  }
+}
+
+.set-up-steps-in-on {
+  animation: set-up-steps-from-right 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.set-up-steps-out-on {
+  animation: set-up-steps-to-left 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.set-up-steps-in-back {
+  animation: set-up-steps-from-left 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.set-up-steps-out-back {
+  animation: set-up-steps-to-right 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/*
  * Near enough to at once. Not none: the dialog is closed when its going ends,
  * and an animation that never ran never ends.
  */
