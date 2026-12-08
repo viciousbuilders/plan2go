@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { CloseIcon } from "@/ui/icons";
 import "@/ui/phone-sheet.css";
+import { useSlidingPill } from "@/ui/use-sliding-pill";
 import type { AppId } from "./app-guides";
 import { APP_GUIDES, AppSteps } from "./app-guides";
 import "./set-up-dialog.css";
@@ -11,6 +12,24 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 
 /** Tailwind's sm, from which the steps are a card over the page rather than a sheet. */
 const CARD_WINDOW = "(min-width: 40rem)";
+
+/**
+ * Scrolls a phone's row of apps so the app stands in its middle, as far as
+ * the row goes: gliding there as it is chosen, at once as the dialog opens on
+ * it, and at once for a reader who asked for less motion. A desk's row does
+ * not scroll, and this does nothing there.
+ */
+function centreInRow(app: HTMLElement, glide: boolean): void {
+  const row = app.parentElement;
+  if (row === null) {
+    return;
+  }
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  row.scrollTo({
+    left: app.offsetLeft - (row.clientWidth - app.offsetWidth) / 2,
+    behavior: glide && !still ? "smooth" : "auto",
+  });
+}
 
 interface SetUpDialogProps {
   /** Whether the dialog is up over the page. */
@@ -47,6 +66,7 @@ interface SetUpDialogProps {
 export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialogProps) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
+  const appRow = useSlidingPill<HTMLDivElement>(APP_GUIDES.findIndex((one) => one.id === app));
   /**
    * The sheet put away on a phone and on its way back down the window, the
    * dialog still open until it is out of it. Nothing on it answers then.
@@ -73,10 +93,15 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
     }
     if (open && !box.open) {
       box.showModal();
+      // The app chosen in sight from the start, wherever the row was left.
+      const chosen = appRow.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (chosen !== null && chosen !== undefined) {
+        centreInRow(chosen, false);
+      }
     } else if (!open && box.open) {
       box.close();
     }
-  }, [open]);
+  }, [open, appRow]);
 
   return (
     <dialog
@@ -144,12 +169,22 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
             scrolls sideways, run out to the sheet's edges, with room above
             and below it for the keys' ring, which the scroll would cut. The
             card is 744px wide at most so all seven fit on a desk's one row,
-            674px of them in its 686, since Cursor became Grok Build. */}
+            674px of them in its 686, since Cursor became Grok Build.
+
+            On a phone the tint is one pill for the row, slid along to the
+            app chosen as the bar of views' is (see use-sliding-pill), the
+            outline and the words going from one colour to the other over
+            the same 250ms, and the row scrolls the app chosen to its middle,
+            so one half off the sheet's edge comes wholly into sight with the
+            next beside it. A desk's row stands still, the chosen app painting
+            its own tint (see set-up-dialog.css). */}
         <div
+          ref={appRow}
           role="group"
           aria-label="Your AI app"
-          className="-my-1 flex flex-none gap-1.5 py-1 max-sm:-mx-5 max-sm:overflow-x-auto max-sm:px-5 max-sm:[scrollbar-width:none] sm:flex-wrap"
+          className="set-up-apps group/apps relative -my-1 flex flex-none gap-1.5 py-1 max-sm:-mx-5 max-sm:overflow-x-auto max-sm:px-5 max-sm:[scrollbar-width:none] sm:flex-wrap"
         >
+          <span aria-hidden="true" className="sliding-pill rounded-pill bg-terracotta-200" />
           {APP_GUIDES.map((one) => {
             const chosen = one.id === app;
             return (
@@ -157,12 +192,15 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
                 key={one.id}
                 type="button"
                 aria-pressed={chosen}
-                onClick={() => {
+                onClick={(event) => {
                   onPick(one.id);
+                  centreInRow(event.currentTarget, true);
                 }}
-                className={`flex h-9 flex-none items-center rounded-pill border px-3 text-[14px] leading-none font-medium whitespace-nowrap ${FOCUS} ${
+                // Over the sliding pill, which a button not positioned would
+                // be drawn under.
+                className={`relative flex h-9 flex-none items-center rounded-pill border px-3 text-[14px] leading-none font-medium whitespace-nowrap max-sm:transition-colors max-sm:duration-[250ms] max-sm:ease-[cubic-bezier(0.22,1,0.36,1)] max-sm:motion-reduce:transition-none ${FOCUS} ${
                   chosen
-                    ? "border-transparent bg-terracotta-200 text-terracotta-800"
+                    ? "border-transparent bg-terracotta-200 text-terracotta-800 max-sm:group-data-[placed]/apps:bg-transparent"
                     : "border-rule text-ink hover:border-rule-strong"
                 }`}
               >

@@ -1344,6 +1344,16 @@ same 250ms: whatever a pill is under reads in its colour as it goes, a choice it
 past included. Turning the words over as the pill set off left them the pill's own
 colour on it until it arrived.
 
+The apps in the starter page's steps for setting plan2go up by hand, on a phone, have
+one such pill too, the accent's 200 tint slid to the app chosen over the same 250ms on
+the same curve. Their words are `terracotta-800` on it and `ink` beside it, both
+readable on the tint and off it, so they turn from one to the other over the same 250ms
+with the outline going, rather than being drawn twice. The row scrolls the app chosen
+to its middle as it slides, as far as the row goes, so an app half off the sheet's edge
+comes wholly into sight with the next beside it. A desk's row stands still, as it
+always has. Glass, the other way a row like this is dressed now, is on the banned list
+below.
+
 A phone's views, chosen in the bar or left from the export by Escape, slide from one to
 the next: they stand side by side in the bar's order, Plan, Map and Export, and the view
 on show goes out of the window on one side as the view chosen comes in on the other,

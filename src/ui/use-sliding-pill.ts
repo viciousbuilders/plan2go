@@ -29,7 +29,10 @@ export function useSlidingPill<T extends HTMLElement>(chosen: number): RefObject
     }
     const place = (): void => {
       const on = element.querySelectorAll<HTMLElement>(":scope > button")[chosen];
-      if (on === undefined) {
+      // Nor while the row is not drawn, as in a dialog that is shut: placed
+      // there, at nothing, the pill slid out of the row's corner each time
+      // the row was drawn again.
+      if (on === undefined || on.offsetWidth === 0) {
         return;
       }
       element.style.setProperty("--pill-x", `${String(on.offsetLeft)}px`);
