@@ -109,7 +109,7 @@ steps, 14px, each app's ending "Then ask <app> in your own words to create the t
 you." and its notes and "Read more in <guide>." at 13px. Name Claude with `exact:
 true`, since "Claude" also matches "Claude Code". Every app's steps are drawn in one
 grid cell, the ones not chosen `invisible` and `inert`, so the dialog keeps one height,
-Claude's, 744 by 524 at 1280 by 900; read the hidden ones by `textContent`, since their
+Claude's, 744 by 548 at 1280 by 900; read the hidden ones by `textContent`, since their
 `innerText` is empty. Claude's are two steps. The first is "Open Claude's form with
 plan2go filled in, then select Confirm and add:" over its "Add to Claude" link, which
 opens
@@ -118,7 +118,8 @@ in a new tab (Claude's own Add custom connector form on its last screen, filled 
 needs a Claude sign-in, so a script stops at the href), or the way by hand with the
 address to copy and "Select Continue, set Name to plan2go, then select Add." (by hand,
 Claude names it after the domain, "Vietbrosinaus MCP" on the live site). The second
-turns it on in a chat.
+turns it on in a chat. Its first note is "To stop Claude asking each time, open plan2go
+in Plugins, then Permissions, and allow its tools."
 ChatGPT's are four steps from its Plugins page, open to every
 plan, the last "Install the plugin. In a new chat, type @ and choose plan2go.", and a
 note that on Business, Enterprise and Edu plans an admin decides who can add it. Grok

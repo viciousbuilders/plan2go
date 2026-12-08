@@ -141,6 +141,11 @@ function claudeAddLink(address: string): string {
  * "Manage plugins, skills, and connectors from one Plugins page" has it on
  * every plan for one person, and on Team and Enterprise, where only an Owner
  * adds a connector, in the weeks after.
+ *
+ * Once added, every tool waits for the reader's approval each time Claude
+ * reaches for it, until they allow it on the connector's Permissions tab,
+ * which the first note says. The tab's way of allowing is a choice per group
+ * of tools and per tool, drawn as marks, so the note says it in plain words.
  */
 function ClaudeGuide({ address }: GuideProps) {
   return (
@@ -406,6 +411,7 @@ export const APP_GUIDES: readonly AppGuide[] = [
     called: "Claude",
     Guide: ClaudeGuide,
     notes: [
+      "To stop Claude asking each time, open plan2go in Plugins, then Permissions, and allow its tools.",
       "On the Free plan, Claude allows one custom connector.",
       "On Team and Enterprise plans, only an Owner can add it.",
     ],
