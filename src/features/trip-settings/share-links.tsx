@@ -31,8 +31,11 @@ const LINK_PILL = "mt-[5px] flex items-center gap-1 rounded-pill bg-paper-sunken
  * copy button beside it makes the pill, so the whole pill is the target and
  * nothing grew to make it one.
  */
+// `outline-none` sets the outline's style to none for every state, the
+// keyboard's included, so the ring says solid again for itself; without it
+// the ring had its width, offset and colour and was never drawn.
 const LINK_FIELD =
-  "min-w-0 flex-1 self-stretch truncate bg-transparent text-small/none text-ink-muted outline-none focus-visible:rounded-[4px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terracotta";
+  "min-w-0 flex-1 self-stretch truncate bg-transparent text-small/none text-ink-muted outline-none focus-visible:rounded-[4px] focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-terracotta";
 
 /**
  * Which link, over its pill: the interface's own tier, in bold, as a label

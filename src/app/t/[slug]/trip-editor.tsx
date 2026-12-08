@@ -372,7 +372,31 @@ export function TripEditor({
    * said the same way, in the one region.
    */
   const [announced, setAnnounced] = useState("");
+  /**
+   * What had the focus when the sheet opened, a stop's card or an end's row,
+   * to hand the keys back to when it goes: Escape closed the sheet with the
+   * focus in it, and the focus went with it, out of the page. The first
+   * place it opened from only, as the sheet goes from one place to another.
+   */
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (opened !== null) {
+      return;
+    }
+    const back = opener.current;
+    opener.current = null;
+    // Only where the focus went with the sheet: moved on to something else,
+    // by a press or by the keys, it stays there.
+    const now = document.activeElement;
+    if (back?.isConnected === true && (now === null || now === document.body)) {
+      back.focus();
+    }
+  }, [opened]);
   const open = (what: Opened): void => {
+    if (opened === null) {
+      const active = document.activeElement;
+      opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    }
     setOpened(what);
     // Wanted, whatever it was doing: on its way out it stays, and put aside
     // it comes back. Set with the ask rather than after it, so a sheet on its

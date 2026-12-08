@@ -68,6 +68,12 @@ interface ColumnPickerProps {
  *
  * Rendered only while open, so opening is mounting, and mounting is when
  * each column scrolls to the row it is set to.
+ *
+ * To the keys each column is one stop, on its chosen row, as a set of radio
+ * buttons is: the arrow keys, Home and End pick another row and the focus
+ * goes with them, and Tab goes on to the next column and then out of the
+ * picker, which closes it. With a stop on every row, getting past a picker
+ * of hours and minutes took thirty six presses of Tab.
  */
 export function ColumnPicker({
   label,
@@ -110,16 +116,46 @@ export function ColumnPicker({
           <p className="pt-[3px] pb-[5px] text-center text-label font-semibold text-ink-muted">
             {column.unit}
           </p>
-          <div className={LIST}>
-            {column.values.map((value) => {
+          <div className={LIST} data-column={index}>
+            {column.values.map((value, at) => {
               const chosen = value === column.chosen;
               return (
                 <button
                   key={value}
                   type="button"
                   data-chosen={chosen}
+                  tabIndex={chosen ? 0 : -1}
                   onClick={() => {
                     column.onPick(value);
+                  }}
+                  onKeyDown={(event) => {
+                    const last = column.values.length - 1;
+                    const to =
+                      event.key === "ArrowDown"
+                        ? Math.min(at + 1, last)
+                        : event.key === "ArrowUp"
+                          ? Math.max(at - 1, 0)
+                          : event.key === "Home"
+                            ? 0
+                            : event.key === "End"
+                              ? last
+                              : null;
+                    if (to === null) {
+                      return;
+                    }
+                    const next = column.values[to];
+                    if (next === undefined) {
+                      return;
+                    }
+                    // Kept from the list, which would scroll a row's height
+                    // on its own as well.
+                    event.preventDefault();
+                    column.onPick(next);
+                    panel.current
+                      ?.querySelector<HTMLElement>(
+                        `[data-column="${String(index)}"] > :nth-child(${String(to + 1)})`,
+                      )
+                      ?.focus();
                   }}
                   className={`${ROW} ${chosen ? TONES[tone].chosen : TONES[tone].row}`}
                 >

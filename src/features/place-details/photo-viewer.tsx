@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlacePhoto } from "@/core/model/place";
 import { CloseIcon } from "@/ui/icons";
+import { keepTabInside } from "@/ui/keep-tab-inside";
 
 /** A pill on the dark ground, in the paper the sheet is made of. */
 const STEP =
@@ -172,6 +173,10 @@ export function PhotoViewer({
         } else if (event.key === "ArrowRight" && at < count - 1) {
           event.preventDefault();
           onStep(at + 1);
+        } else {
+          // Over the whole page, so the keys go round it rather than on
+          // into the sheet and the map behind it.
+          keepTabInside(event);
         }
       }}
       className="fixed inset-0 z-[60] flex flex-col bg-ink/90"

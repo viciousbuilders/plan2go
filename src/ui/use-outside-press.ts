@@ -5,15 +5,31 @@ import { useEffect, useRef } from "react";
 let openPanels = 0;
 
 /**
- * Closes a panel when anything outside it is pressed: a menu, a picker, the
- * results under a search field. `container` is everything that counts as
- * inside it, the button that opened the panel as well as the panel, so a
- * press on that button is left to the button.
+ * Closes a panel when anything outside it is pressed, or when the focus goes
+ * outside it: a menu, a picker, the results under a search field. `container`
+ * is everything that counts as inside it, the button that opened the panel as
+ * well as the panel, so a press on that button is left to the button, and the
+ * keys can go between the two.
  *
  * The press is the mouse going down, not the click it ends in, so the panel
- * is already going as whatever was pressed starts to answer. Handed the
- * newest `onOutside` each render, since closing often writes down whatever
- * was chosen in the panel, and that changes as the reader chooses.
+ * is already going as whatever was pressed starts to answer. The focus going
+ * out is Tab or Shift and Tab past either end of the panel, or anything else
+ * that moves the focus on: the reader has moved on, as a press elsewhere
+ * says, and a panel left up stood over whatever the keys came to next, the
+ * front page's cities over its dates. Handed the newest `onOutside` each
+ * render, since closing often writes down whatever was chosen in the panel,
+ * and that changes as the reader chooses.
+ *
+ * Closed once for each time it opens. A press outside moves the focus too,
+ * and both come before the panel has gone, so closing on each would have
+ * written a choice down twice.
+ *
+ * A question over the whole page, a modal dialog, is never outside: one
+ * asked from the panel, as the trip's menu asks before deleting the trip, is
+ * put at the root of the document, outside the panel, and takes the focus as
+ * it opens. Counted as outside, it closed the panel it was asked from and
+ * went with it, before it could be answered. Answered or put away, the focus
+ * comes back to the panel, or goes on from it, and that closes it.
  *
  * An open panel is counted as well, which is how something else that answers
  * a press can tell the press was the panel's: pressing beside an open menu is
@@ -35,17 +51,25 @@ export function useOutsidePress(
       return;
     }
     openPanels += 1;
-    const dismiss = (event: MouseEvent): void => {
+    let closed = false;
+    const leave = (event: Event): void => {
       const target = event.target;
-      if (target instanceof Node && container.current?.contains(target) === true) {
+      const inside =
+        target instanceof Node &&
+        (container.current?.contains(target) === true ||
+          (target instanceof Element && target.closest('[aria-modal="true"]') !== null));
+      if (closed || inside) {
         return;
       }
+      closed = true;
       latest.current();
     };
-    document.addEventListener("mousedown", dismiss);
+    document.addEventListener("mousedown", leave);
+    document.addEventListener("focusin", leave);
     return () => {
       openPanels -= 1;
-      document.removeEventListener("mousedown", dismiss);
+      document.removeEventListener("mousedown", leave);
+      document.removeEventListener("focusin", leave);
     };
   }, [open, container]);
 }

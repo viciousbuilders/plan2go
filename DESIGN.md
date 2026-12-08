@@ -1469,6 +1469,21 @@ interaction, and no other transition on hover. Those changes are instant.
 Focus is a 2px `terracotta` ring at 2px offset, visible immediately, on every
 interactive element.
 
+The keys move through the page as the pointer does. A panel opened from a control, a
+menu, a picker, a calendar or a list under a field, closes when the focus goes on out
+of it, by Tab or Shift and Tab, as it closes for a press outside it, and a choice made
+in it is written once. A question or a panel over the whole page, with the page
+dimmed behind it, keeps Tab going round inside it until it is answered or put away,
+and Escape hands the focus back to what opened it; so does Escape in the place sheet,
+in a leg's ways, which fold, and in the search for a day's end, which, put away by
+the focus going on with nothing typed, is put away as an empty note is. Rows that the
+arrow keys pick, a list under a field and a column of a picker, are not stops of Tab
+each: a list's field is the one stop, and a column's chosen row, with the arrow keys,
+Home and End picking another. Reached by Tab, the search over the map waits for
+typing or the down arrow before opening its panel, whose quick searches and places
+are then stops of Tab as before, so going through the page is not twenty two stops
+longer for passing it.
+
 Under `prefers-reduced-motion: reduce`, reordering, the sheet, the export's preview, a
 phone's sheets up from its foot, the
 day's pill, a phone's card and the map's row of days with the day under them, the bar of views' pill and the

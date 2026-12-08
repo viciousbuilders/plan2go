@@ -183,6 +183,8 @@ export function LegRow({
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const row = useRef<HTMLDivElement | null>(null);
+  /** The pill that opens the ways, which Escape hands the focus back to. */
+  const toggleButton = useRef<HTMLButtonElement | null>(null);
   /** The panel of ways, which stays in the page folded, so the pill can name it. */
   const panelId = useId();
 
@@ -252,6 +254,7 @@ export function LegRow({
     onChange === null ? null : (
       <button
         type="button"
+        ref={toggleButton}
         onClick={() => {
           setOpen(!open);
           setError(null);
@@ -296,6 +299,20 @@ export function LegRow({
      */
     <div
       ref={row}
+      // Escape folds the ways back into the line, from the pill or from
+      // anywhere in them, and hands the focus to the pill: one layer per
+      // press, as the questions over the page take it. The panel stays open
+      // as the keys go on past it, as it does for a press elsewhere, since
+      // it opens in the day rather than over it.
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        toggleButton.current?.focus();
+      }}
       onMouseEnter={() => {
         onHover(leg.index);
       }}

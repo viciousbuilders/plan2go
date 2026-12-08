@@ -376,9 +376,24 @@ function EndpointSlot({
 }) {
   const { picking, setPicking, saving, error, write } = useEndEdit(which, actions);
   const words = ENDS[which];
+  /**
+   * The search for this end, put away by Cancel or Escape, hands the focus
+   * back to the row it was opened from, the offer to add the end or the end
+   * itself, once that row is back: it went with the field it was in, and was
+   * left nowhere. Put away by the focus going on, it stays where it went.
+   */
+  const section = useRef<HTMLDivElement | null>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (picking || !refocus.current) {
+      return;
+    }
+    refocus.current = false;
+    section.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+  }, [picking]);
 
   return (
-    <div>
+    <div ref={section}>
       {endpoint === null ? null : (
         <Anchor
           which={which}
@@ -417,6 +432,10 @@ function EndpointSlot({
             near={nearestPoint(day)}
             onChoose={write}
             onCancel={() => {
+              refocus.current = true;
+              setPicking(false);
+            }}
+            onLeave={() => {
               setPicking(false);
             }}
           />

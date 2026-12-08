@@ -477,7 +477,10 @@ export function CityPicker({
             </div>
           </div>
 
-          <div ref={watchList} className="search-list scroll-line">
+          {/* Out of the Tab order: its rows are out of it, so the browser
+              would make the box that scrolls them a stop of its own, and the
+              arrow keys already scroll it from the field. */}
+          <div ref={watchList} tabIndex={-1} className="search-list scroll-line">
             {line === null ? null : <p className="search-line">{line}</p>}
 
             {listed ? (

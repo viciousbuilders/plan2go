@@ -32,7 +32,10 @@ interface EndpointPickerProps {
   /** Where to look first, usually somewhere the day already goes. */
   readonly near: LatLng | null;
   readonly onChoose: (providerPlaceId: string) => void;
+  /** Put away by the reader's own hand, Cancel or Escape, with the focus to go back where it came from. */
   readonly onCancel: () => void;
+  /** Put away because the focus went on to something else with nothing typed, where the focus stays. */
+  readonly onLeave: () => void;
 }
 
 /**
@@ -49,6 +52,7 @@ export function EndpointPicker({
   near,
   onChoose,
   onCancel,
+  onLeave,
 }: EndpointPickerProps) {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<readonly Suggestion[]>([]);
@@ -140,7 +144,21 @@ export function EndpointPicker({
   };
 
   return (
-    <div className="rounded-panel border border-rule bg-paper-raised p-[7px] shadow-sm">
+    /* Tabbed away from with nothing typed, it is put away, as an empty note
+       is, rather than left standing in the day asking where the day starts.
+       Only for the focus going on to something else: a press on nothing in
+       particular, the picker's own edge among it, leaves it where it is. With
+       something typed it stays, so the words are there to come back to. */
+    <div
+      onBlur={(event) => {
+        const to = event.relatedTarget;
+        if (to === null || event.currentTarget.contains(to) || query.trim() !== "") {
+          return;
+        }
+        onLeave();
+      }}
+      className="rounded-panel border border-rule bg-paper-raised p-[7px] shadow-sm"
+    >
       <div className="flex items-center gap-[9px] rounded-pill border border-rule bg-paper px-[13px] focus-within:border-terracotta">
         <SearchIcon size={15} strokeWidth={2.75} className="shrink-0 text-ink-muted" />
         <input

@@ -98,9 +98,10 @@ over "Could not reach the clipboard. The text is selected, copy it from there.";
 that, replace `navigator.clipboard` with one whose `writeText` rejects, in an init
 script. "set it up manually" opens a native modal `dialog` named "Set it up manually".
 Tab goes city, dates, Start planning, Add to Claude, Copy the message, set it up
-manually, then the credit, every stop ringed 2px in `terracotta`. Tabbing through the
-city field opens its suggestions, which stay up until a press elsewhere or Escape in the
-field, over what is under it; press elsewhere before clicking further down. The dialog
+manually, then the credit, every stop ringed 2px in `terracotta`. The city field opens
+its suggestions as it takes the focus; its rows and the box that scrolls them are out of
+the Tab order (the arrow keys pick, read out through `aria-activedescendant`), so Tab
+goes from the field to the dates and the list closes behind it. The dialog
 is one card (720px at most, 22px
 corners, a hairline, `paper-raised`): its 24px heading and a Close button, which has the
 focus as it opens, then a `role="group"` named "Your AI app" of `aria-pressed` pills in
@@ -132,7 +133,10 @@ never goes quiet.
 The bar is `.place-search .search-bar`; its field is `input[aria-keyshortcuts="/"]`,
 which has no placeholder attribute (the empty field's words are an overlay,
 `.search-words`). The bar carries `data-active` while it is in use, and
-`.search-scrim` covers the page then. Both panels are `.search-panel` inside
+`.search-scrim` covers the page then. Reached by Tab the field opens nothing until
+something is typed or the down arrow is pressed; clicked, focused by "/" or by Find a
+place, it opens as before, so a script that wants the panel clicks or presses Down.
+Both panels are `.search-panel` inside
 `.search-bar`, mounted only while open, with no transition, so wait for them to exist;
 a row is `.search-row`, with `data-active` on the one picked out. The place panel sits
 in `.search-under` under the quick search row, and is mounted only while it has a
@@ -176,6 +180,14 @@ edit key gets no such button.
 
 - After Escape the field keeps focus, so clicking it again fires no focus event and the
   panel does not reopen. Blur first (click the map) before refocusing in a script.
+- Keyboard checks on a desk: every panel that closes on a press outside it
+  (`useOutsidePress`) closes as the focus leaves it too, but not for focus going into a
+  modal question (`aria-modal="true"`) asked from it, as Delete trip asks from the menu.
+  The modal ones (the questions, Export, the photo viewer) go round with Tab
+  (`keepTabInside`). A picker's column is one stop, on its `data-chosen` row; the arrow
+  keys pick. Walk a page by pressing Tab from a fresh load and logging
+  `document.activeElement` with its computed outline: Google's map controls come first in
+  the planner, nine stops, before the search.
 - Choosing a place closes the panel and opens the sheet; the field is cleared. Refocus
   it to see the list again.
 

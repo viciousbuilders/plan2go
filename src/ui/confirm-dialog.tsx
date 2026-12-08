@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { keepTabInside } from "./keep-tab-inside";
 
 /**
  * An answer to the question, the height of the menu's own button: the question
@@ -47,7 +48,10 @@ interface ConfirmDialogProps {
  * a printed guide. Rendered only while it is being asked.
  *
  * The way out takes the focus as it opens, so a keyboard arriving at the
- * question lands on the answer that changes nothing.
+ * question lands on the answer that changes nothing, and the keys stay with
+ * the question until it is answered or put away: Tab and Shift and Tab go
+ * round its answers. Let out, they went on into the map behind the dimming,
+ * where Escape no longer reached the question still standing over it.
  *
  * Put at the root of the document rather than where it was asked from, so it
  * lies over a menu it was asked from too: inside it, the dimming could only
@@ -96,7 +100,9 @@ export function ConfirmDialog({
             event.preventDefault();
             event.stopPropagation();
             onClose();
+            return;
           }
+          keepTabInside(event);
         }}
         className="relative w-[min(360px,calc(100vw-2rem))] rounded-panel border border-rule bg-paper-raised p-[18px] text-left shadow-lg"
       >

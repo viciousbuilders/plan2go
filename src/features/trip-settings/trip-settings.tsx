@@ -41,8 +41,11 @@ const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * changed under Edit trip in the trip's menu. The field stays in the form
  * there, out of sight, so the form still carries the name.
  */
+// `outline-none` sets the outline's style to none for every state, the
+// keyboard's included, so the ring says solid again for itself; without it
+// the ring had its width, offset and colour and was never drawn.
 const NAME_FIELD =
-  "h-[30px] min-w-0 flex-1 border-0 bg-transparent px-0 py-0 font-display text-title tracking-[-0.01em] text-ink caret-terracotta outline-none placeholder:text-ink-faint aria-invalid:text-terracotta-700 focus-visible:rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-[4px] focus-visible:outline-terracotta max-lg:hidden";
+  "h-[30px] min-w-0 flex-1 border-0 bg-transparent px-0 py-0 font-display text-title tracking-[-0.01em] text-ink caret-terracotta outline-none placeholder:text-ink-faint aria-invalid:text-terracotta-700 focus-visible:rounded-[6px] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[4px] focus-visible:outline-terracotta max-lg:hidden";
 
 interface TripSettingsProps {
   readonly slug: string;

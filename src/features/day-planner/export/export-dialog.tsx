@@ -21,6 +21,7 @@ import {
   RouteIcon,
 } from "@/ui/icons";
 import { FINGER_ROOM } from "@/ui/finger-room";
+import { keepTabInside } from "@/ui/keep-tab-inside";
 import { Notice } from "@/ui/notice";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import { useSlidingPill } from "@/ui/use-sliding-pill";
@@ -1328,7 +1329,11 @@ export function ExportDialog({
         if (event.key === "Escape") {
           event.preventDefault();
           onClose();
+          return;
         }
+        // Over the whole page, so the keys go round it rather than on into
+        // the map behind it.
+        keepTabInside(event);
       }}
       className="export-dialog fixed inset-0 z-50 flex items-stretch justify-center lg:p-7"
     >

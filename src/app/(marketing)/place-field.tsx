@@ -316,6 +316,13 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
           aria-expanded={listed}
           aria-controls={listId}
           aria-autocomplete="list"
+          // The row the arrow keys are on, read out as they move, as the
+          // trip's own city picker does: the rows are kept out of the Tab
+          // order, so Tab goes from here on to the dates, and the list,
+          // left behind, closes.
+          aria-activedescendant={
+            listed && active < rows.length ? `${listId}-option-${String(active)}` : undefined
+          }
           value={query}
           placeholder={placeholder}
           onChange={(event) => {
@@ -359,6 +366,10 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
               last rows stand where they do at rest. */}
           <div
             ref={watchList}
+            // Out of the Tab order: with its rows out of it, the browser
+            // would make the box that scrolls them a stop of its own, and
+            // the arrow keys already scroll it from the field.
+            tabIndex={-1}
             className={`scroll-line max-h-[min(calc(5.5*56px),45dvh)] overflow-y-auto overscroll-contain px-2 pb-2 scroll-pb-2 ${
               headed ? "" : "pt-2 scroll-pt-2"
             }`}
@@ -373,6 +384,7 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
                 {rows.map((place, index) => (
                   <li
                     key={place.providerPlaceId}
+                    id={`${listId}-option-${String(index)}`}
                     role="option"
                     aria-selected={place.providerPlaceId === chosen?.providerPlaceId}
                   >
@@ -382,6 +394,7 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
                         take the pick back from them. */}
                     <button
                       type="button"
+                      tabIndex={-1}
                       onMouseMove={() => {
                         setActive(index);
                       }}

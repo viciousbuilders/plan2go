@@ -40,6 +40,13 @@ const HINTS = ["for a place", "cafés", "museums", "hotels"] as const;
 /** How long each of those stays before the next. */
 const HINT_EVERY_MS = 2600;
 
+/**
+ * How soon after Tab is pressed the field taking the focus counts as reached
+ * by it. The focus moves within the same task as the key, a few milliseconds
+ * at most; a person's own press of the field never comes this close behind.
+ */
+const TAB_ARRIVAL_MS = 100;
+
 /** Where a chosen place is and what it is called, as the preview answers. */
 const previewSchema = object({
   place: object({
@@ -302,6 +309,26 @@ export function PlaceSearch({
    * caret where the click landed and undo the selection focus just made.
    */
   const keepWhole = useRef(false);
+  /**
+   * When Tab was last pressed, from anywhere in the page, so the field can
+   * tell it was reached by the keys on their way through the page: then it
+   * waits to be asked, by typing or the down arrow, rather than opening its
+   * panel, whose quick searches and places were twenty two more stops of Tab
+   * between the map and the day. Reached any other way, a press, "/", or
+   * Find a place on an empty day, it opens as it always has.
+   */
+  const tabbedAt = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    const note = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === "Tab") {
+        tabbedAt.current = performance.now();
+      }
+    };
+    document.addEventListener("keydown", note, true);
+    return () => {
+      document.removeEventListener("keydown", note, true);
+    };
+  }, []);
 
   // Given a name to hold, the field takes it, and given none it lets go of
   // the one it had, unless something else has been typed over it since.
@@ -646,6 +673,12 @@ export function PlaceSearch({
   const activeIndex = active < visible.length ? active : 0;
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    // The way a field reached by Tab is asked to show what it has.
+    if (!placesOpen && event.key === "ArrowDown") {
+      event.preventDefault();
+      setPanel("places");
+      return;
+    }
     if (visible.length === 0 || !placesOpen) {
       return;
     }
@@ -788,7 +821,10 @@ export function PlaceSearch({
                 event.currentTarget.select();
                 keepWhole.current = true;
               }
-              setPanel("places");
+              // The focus arrives in the same moment as the key that sent it.
+              if (performance.now() - tabbedAt.current > TAB_ARRIVAL_MS) {
+                setPanel("places");
+              }
             }}
             onMouseUp={(event) => {
               if (keepWhole.current) {
