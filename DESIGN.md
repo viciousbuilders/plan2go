@@ -1264,8 +1264,10 @@ The map's own geometry is styled onto the warm ramp: cream ground, raised roads,
 parks, and water in neutral 300 rather than a blue. Photography was tried in its place
 and taken out again. It is somebody else's palette, it dictates the page from
 underneath, and a product whose whole surface is one warm ramp cannot have its largest
-element opt out of it. Every one of Google's controls is off and ours are drawn over the
-map instead: the search in the top left, the route key in the bottom left, and in the
+element opt out of it. Every one of Google's controls is off, its keys on the map too,
+which takes the "Keyboard shortcuts" button out of the line along the map's foot; the
+logo, "Map data", "Terms" and "Report a map error" stay, as Google's terms ask. Ours are
+drawn over the map instead: the search in the top left, the route key in the bottom left, and in the
 bottom right the button that fills the screen with the zoom pair under it, where a thumb
 reaches first. That button is two arrows out to opposite corners, turned back in once
 the map fills the screen. Each of those three is a glyph alone, so each is titled with

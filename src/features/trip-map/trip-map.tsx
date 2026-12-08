@@ -497,6 +497,13 @@ export function TripMap({
           // this product's palette, in one corner rather than scattered around
           // the frame the way a default map puts them.
           disableDefaultUI: true,
+          // Google's keys on the map off too, and with them the "Keyboard
+          // shortcuts" button they put in the line of terms along the map's
+          // foot, which the user wanted gone: Google's attribution and its
+          // links have to stay, this does not. Moving the map by the arrow
+          // keys goes with it; zooming stays, on our own buttons, which the
+          // keys reach.
+          keyboardShortcuts: false,
           // Google's place cards open Google's own interface over ours, and the
           // stops for the day are already listed beside the map.
           clickableIcons: false,

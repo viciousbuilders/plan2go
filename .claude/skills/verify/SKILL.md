@@ -188,7 +188,10 @@ edit key gets no such button.
   keys pick. Walk a page by pressing Tab from a fresh load and logging
   `document.activeElement` with its computed outline: in the planner the city pill and
   the search come first (the search's block is before the map's section in the page, on
-  layer 50 on a desk), then Google's map controls, nine stops, then the day's list.
+  layer 50 on a desk), then the map's six (Google's logo link, Terms and Report a map
+  error, then our Full screen, Zoom in and Zoom out), then the day's list. The map's own
+  keys are off (`keyboardShortcuts: false`), so it has no "Keyboard shortcuts" button and
+  the map itself is not a stop.
 - Choosing a place closes the panel and opens the sheet; the field is cleared. Refocus
   it to see the list again.
 
