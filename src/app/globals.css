@@ -369,42 +369,25 @@
   }
 
   /*
-   * On a desktop the planner is a screen rather than a document: two panes the
-   * height of the window, each scrolling its own contents. The window itself
-   * must not scroll at all, so it is stopped here rather than by hoping every
-   * box inside it stays within its bounds. Anything that does overflow is a
-   * bug to fix in that box, not a reason to move the whole page.
+   * The planner is a screen rather than a document: on a desk two panes the
+   * height of the window, each scrolling its own contents, and on a phone
+   * each view the height of the window, scrolling in a box of its own. The
+   * window itself must not scroll at all, so it is stopped here rather than
+   * by hoping every box inside it stays within its bounds. Anything that does
+   * overflow is a bug to fix in that box, not a reason to move the whole page.
+   *
+   * On a phone that is also what holds the browser's own bars still: they
+   * shrink and grow only as the window itself scrolls, and on the Plan view
+   * alone they did, the day sliding under a see-through bar of the browser's
+   * while the map and the export stood still.
    *
    * Only where the planner is on the page: the front page is an ordinary
-   * document and has to be able to scroll. Below this width the planner is one
-   * column under a strip of map and scrolls as a document too.
+   * document and has to be able to scroll.
    */
-  @media (min-width: 1024px) {
-    html:has(.planner-shell),
-    body:has(.planner-shell) {
-      height: 100%;
-      overflow: hidden;
-    }
-  }
-
-  /*
-   * Below that width the planner is the page, and nothing is stuck over the
-   * top of it; what floats is the bar of views at its foot. So whatever the
-   * page brings into view, a field the keyboard moves to or a row it opens,
-   * is brought to clear of that bar rather than under it, where it cannot be
-   * seen or pressed.
-   *
-   * Scroll anchoring off, as it is on the day's own list on a desk and for the
-   * same reason: the browser holds whatever it picked still when something
-   * above it changes, so a stop moved down the day was moved out of sight to
-   * keep the row it passed where it was. Off, the page stays where it is.
-   */
-  @media (width < 1024px) {
-    html:has(.planner-shell) {
-      scroll-padding-top: 16px;
-      scroll-padding-bottom: 104px;
-      overflow-anchor: none;
-    }
+  html:has(.planner-shell),
+  body:has(.planner-shell) {
+    height: 100%;
+    overflow: hidden;
   }
 
   /*

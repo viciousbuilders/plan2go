@@ -478,8 +478,10 @@ export. Nothing else floats over the page: the word that says a change is saved 
 in the window's bottom right corner, 12px over the bar and 20px in from the right, where
 the day's cards end.
 
-Plan is the page itself, on `paper`, and scrolls as a document. Nothing on it is stuck
-to the top of the window. It keeps 20px at either side, is no wider than 640px on a
+Plan is the page itself, on `paper`, and scrolls in a box the window's height, as
+Export does, rather than as a document: the window itself never scrolls, so a phone's
+browser keeps its own bars still on every view instead of shrinking them on one and
+letting the day slide under them. Nothing on it is stuck to the top of the window. It keeps 20px at either side, is no wider than 640px on a
 tablet held upright, and keeps room at its foot for the bar, so scrolled to its end its
 last line stands 16px clear of it.
 

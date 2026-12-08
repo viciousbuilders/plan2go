@@ -791,10 +791,25 @@ export function TripEditor({
      *
      * The list's column is --pane where the handle on its edge has set one,
      * and the width it was laid out with otherwise.
+     *
+     * On a phone this is the box the Plan view scrolls in, the window's
+     * height, as the Export view scrolls in its page and the map stands still:
+     * the window itself never scrolls (see globals.css), so the browser holds
+     * its bars still on every view. A box that scrolls rather than one fixed
+     * to the window, which would hold the sheets drawn from the day, the
+     * trip's menu and a leg's ways, under the bar of views. Kept from
+     * scrolling the page behind it at either end, as the export's is.
+     *
+     * Whatever it brings into view, a field the keyboard moves to or a row it
+     * opens, is brought to clear of the bar of views floating over its foot.
+     * Scroll anchoring off, as it is on the day's own list on a desk and for
+     * the same reason: the browser holds whatever it picked still when
+     * something above it changes, so a stop moved down the day was moved out
+     * of sight to keep the row it passed where it was.
      */
     <main
       ref={shell}
-      className="planner-shell relative lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_var(--pane,clamp(460px,38%,600px))] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"
+      className="planner-shell relative h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_var(--pane,clamp(460px,38%,600px))] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden max-lg:scroll-pt-4 max-lg:scroll-pb-[104px] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:[overflow-anchor:none]"
     >
       {/* The search. On a desk it sits in the corner of the map, where a map
           search belongs, 24px in and 28px down, and over the sheet as well as
@@ -980,9 +995,9 @@ export function TripEditor({
 
       {/* Sunken paper: the ground the trip's pill, the day's card and the
           stops are laid on, each a step or two up from it. On a phone it is
-          the page itself, on the page's own paper, no wider than reads well
-          on a tablet held upright, and not seen while another view is over
-          it. */}
+          the Plan view, on the page's own paper, scrolling in the planner's
+          box, no wider than reads well on a tablet held upright, and not seen
+          while another view is over it. */}
       <section
         className={`relative flex min-h-0 flex-col border-rule bg-paper-sunken lg:h-full lg:min-h-0 lg:border-l max-lg:mx-auto max-lg:w-full max-lg:max-w-[640px] max-lg:bg-transparent ${
           view !== "plan" ? "max-lg:invisible" : ""
