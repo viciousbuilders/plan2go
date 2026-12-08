@@ -186,8 +186,9 @@ edit key gets no such button.
   The modal ones (the questions, Export, the photo viewer) go round with Tab
   (`keepTabInside`). A picker's column is one stop, on its `data-chosen` row; the arrow
   keys pick. Walk a page by pressing Tab from a fresh load and logging
-  `document.activeElement` with its computed outline: Google's map controls come first in
-  the planner, nine stops, before the search.
+  `document.activeElement` with its computed outline: in the planner the city pill and
+  the search come first (the search's block is before the map's section in the page, on
+  layer 50 on a desk), then Google's map controls, nine stops, then the day's list.
 - Choosing a place closes the panel and opens the sheet; the field is cleared. Refocus
   it to see the list again.
 

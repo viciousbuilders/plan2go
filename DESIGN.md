@@ -1479,10 +1479,11 @@ in a leg's ways, which fold, and in the search for a day's end, which, put away 
 the focus going on with nothing typed, is put away as an empty note is. Rows that the
 arrow keys pick, a list under a field and a column of a picker, are not stops of Tab
 each: a list's field is the one stop, and a column's chosen row, with the arrow keys,
-Home and End picking another. Reached by Tab, the search over the map waits for
-typing or the down arrow before opening its panel, whose quick searches and places
-are then stops of Tab as before, so going through the page is not twenty two stops
-longer for passing it.
+Home and End picking another. The search over the map is the page's first stop, before
+the map's own controls, as it is the first thing the eye finds there. Reached by Tab,
+it waits for typing or the down arrow before opening its panel, whose quick searches
+and places are then stops of Tab as before, so going through the page is not twenty
+two stops longer for passing it.
 
 Under `prefers-reduced-motion: reduce`, reordering, the sheet, the export's preview, a
 phone's sheets up from its foot, the

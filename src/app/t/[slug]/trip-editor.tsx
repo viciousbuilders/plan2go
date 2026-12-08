@@ -796,78 +796,6 @@ export function TripEditor({
       ref={shell}
       className="planner-shell relative lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_var(--pane,clamp(460px,38%,600px))] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"
     >
-      <section
-        aria-label="Map of this day"
-        className={
-          // Opened on a desk, the map covers the planner beside it rather
-          // than the window: the browser keeps its own chrome, and getting
-          // back is the same button rather than a key nobody was told about.
-          //
-          // On a phone the map is a view of its own over the whole window,
-          // under the bar of views. It is kept in the page at that size
-          // while the day's list is shown, only not seen, so the day is
-          // framed for the window it will be seen in whenever the map view
-          // is chosen.
-          //
-          // On a desk the section has no z-index: a grid item with one is a
-          // stacking context of its own, and the search field in the map's
-          // corner has to be able to float over the sheet, which is laid
-          // over the map from outside it.
-          `bg-paper-sunken max-lg:fixed max-lg:inset-0 max-lg:z-20 ${
-            view === "map" ? "" : "max-lg:invisible"
-          } ${expanded ? "lg:fixed lg:inset-0 lg:z-40" : "lg:static lg:h-full lg:min-h-0"}`
-        }
-      >
-        <div className="relative h-full w-full">
-          {selected === undefined ? null : (
-            <TripMap
-              hoveredStopId={hoveredStopId ?? (picked?.kind === "stop" ? picked.stopId : null)}
-              onHoverStop={setHoveredStopId}
-              openedStopId={opened?.kind === "stop" ? opened.stopId : null}
-              onOpenStop={pressStop}
-              // The map says which end was pressed; which day, and what stands
-              // there, is known here.
-              onOpenEndpoint={pressEnd}
-              hoveredLegIndex={hoveredLegIndex ?? (picked?.kind === "leg" ? picked.index : null)}
-              onHoverLeg={setHoveredLegIndex}
-              hoveredEndpointId={hoveredEndpointId ?? pickedEndPlaceId}
-              onHoverEndpoint={setHoveredEndpointId}
-              // By its place, which is how the map knows an end; and only on
-              // the day being shown, since the same place can end another.
-              openedEndpointId={
-                opened?.kind === "endpoint" && opened.dayId === selected.plan.id
-                  ? opened.placeId
-                  : null
-              }
-              // A press on the map, anywhere but a marker, also lets go of
-              // whatever a phone's rows have picked out, as a press beside
-              // anything picked does. Moving nothing, it is not said to have
-              // closed anything, so the next framing of the day goes ahead.
-              onPressMap={() => {
-                setPicked(null);
-                return dismissFromMap();
-              }}
-              candidate={candidate}
-              covered={covered}
-              expanded={expanded}
-              onToggleExpanded={() => {
-                setExpanded(!expanded);
-              }}
-              start={selected.plan.start}
-              end={selected.plan.end}
-              stops={selected.plan.stops}
-              endTravelMode={selected.plan.endTravelMode}
-              legPaths={legPaths}
-              centre={selected.plan.city?.position ?? centre}
-              searchOnTop={editKey !== null}
-            />
-          )}
-          {/* For a reader, who has no search over the map; for someone who may
-              edit they are laid with the search, below. */}
-          {editKey === null ? mapDay : null}
-        </div>
-      </section>
-
       {/* The search. On a desk it sits in the corner of the map, where a map
           search belongs, 24px in and 28px down, and over the sheet as well as
           the map, the way a map search floats over the panel it opened: the
@@ -891,10 +819,19 @@ export function TripEditor({
           list: a finger still scrolls them sideways with the search open, and
           a press on them closes it as a press on the map does. Laid in the
           map, the clear page was over them, and they could not be moved
-          until the search was put away. */}
+          until the search was put away.
+
+          First in the page, before the map it floats over, so the keys come
+          to it as the eye does, before the map's own controls: after the map,
+          it was nine stops of Tab behind Google's. On a desk that puts it a
+          layer up, 50, over the map opened to the whole window, which stands
+          on 40 and comes after it now; every panel over the whole page, the
+          questions, the export, a picture, comes after it still and stays
+          over it. On a phone the order changes nothing: it and the map stand
+          on layers of their own, 30 and 20. */}
       {editKey !== null && selected !== undefined ? (
         <div
-          className={`print:hidden lg:absolute lg:top-[28px] lg:left-[24px] lg:z-40 lg:w-[376px] ${
+          className={`print:hidden lg:absolute lg:top-[28px] lg:left-[24px] lg:z-50 lg:w-[376px] ${
             view === "map"
               ? "max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-30 max-lg:px-[14px] max-lg:pt-[max(12px,env(safe-area-inset-top))]"
               : "max-lg:hidden"
@@ -968,6 +905,78 @@ export function TripEditor({
           <div className="relative z-0 lg:hidden">{mapDay}</div>
         </div>
       ) : null}
+
+      <section
+        aria-label="Map of this day"
+        className={
+          // Opened on a desk, the map covers the planner beside it rather
+          // than the window: the browser keeps its own chrome, and getting
+          // back is the same button rather than a key nobody was told about.
+          //
+          // On a phone the map is a view of its own over the whole window,
+          // under the bar of views. It is kept in the page at that size
+          // while the day's list is shown, only not seen, so the day is
+          // framed for the window it will be seen in whenever the map view
+          // is chosen.
+          //
+          // On a desk the section has no z-index: a grid item with one is a
+          // stacking context of its own, and the search field in the map's
+          // corner has to be able to float over the sheet, which is laid
+          // over the map from outside it.
+          `bg-paper-sunken max-lg:fixed max-lg:inset-0 max-lg:z-20 ${
+            view === "map" ? "" : "max-lg:invisible"
+          } ${expanded ? "lg:fixed lg:inset-0 lg:z-40" : "lg:static lg:h-full lg:min-h-0"}`
+        }
+      >
+        <div className="relative h-full w-full">
+          {selected === undefined ? null : (
+            <TripMap
+              hoveredStopId={hoveredStopId ?? (picked?.kind === "stop" ? picked.stopId : null)}
+              onHoverStop={setHoveredStopId}
+              openedStopId={opened?.kind === "stop" ? opened.stopId : null}
+              onOpenStop={pressStop}
+              // The map says which end was pressed; which day, and what stands
+              // there, is known here.
+              onOpenEndpoint={pressEnd}
+              hoveredLegIndex={hoveredLegIndex ?? (picked?.kind === "leg" ? picked.index : null)}
+              onHoverLeg={setHoveredLegIndex}
+              hoveredEndpointId={hoveredEndpointId ?? pickedEndPlaceId}
+              onHoverEndpoint={setHoveredEndpointId}
+              // By its place, which is how the map knows an end; and only on
+              // the day being shown, since the same place can end another.
+              openedEndpointId={
+                opened?.kind === "endpoint" && opened.dayId === selected.plan.id
+                  ? opened.placeId
+                  : null
+              }
+              // A press on the map, anywhere but a marker, also lets go of
+              // whatever a phone's rows have picked out, as a press beside
+              // anything picked does. Moving nothing, it is not said to have
+              // closed anything, so the next framing of the day goes ahead.
+              onPressMap={() => {
+                setPicked(null);
+                return dismissFromMap();
+              }}
+              candidate={candidate}
+              covered={covered}
+              expanded={expanded}
+              onToggleExpanded={() => {
+                setExpanded(!expanded);
+              }}
+              start={selected.plan.start}
+              end={selected.plan.end}
+              stops={selected.plan.stops}
+              endTravelMode={selected.plan.endTravelMode}
+              legPaths={legPaths}
+              centre={selected.plan.city?.position ?? centre}
+              searchOnTop={editKey !== null}
+            />
+          )}
+          {/* For a reader, who has no search over the map; for someone who may
+              edit they are laid with the search, below. */}
+          {editKey === null ? mapDay : null}
+        </div>
+      </section>
 
       {/* Sunken paper: the ground the trip's pill, the day's card and the
           stops are laid on, each a step or two up from it. On a phone it is
