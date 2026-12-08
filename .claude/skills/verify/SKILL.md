@@ -56,9 +56,13 @@ Every trip opened this way is a row in the shared database. Delete them when don
 The page is drawn as it was on 30 September 2026 (commit 88a0335, the Vercel preview
 the user pointed to on 1 December): two columns, 300px at least or the window's width
 where there is less, which split when there is room for both and stack when there is
-not (auto-fit, no breakpoint). On the left the lockup, the headline "Plan it, sort it,
-share it." and a sentence; on the right the form's card (`paper-sunken`, a hairline, 22px
-corners) and under it the way with AI. The columns are aligned along their tops and
+not (auto-fit, no breakpoint). On the left the lockup, the headline "Plan it, map it,
+share it." (each "it" held to its word by a no-break space, so match it by text with
+those or by role) and "Add your cities, fill each day with places, see real travel times,
+and share it as a link or PDF."; on the right the form's card (`paper-sunken`, a
+hairline, 22px corners), its city field labelled "City", and under it the way
+with AI. These are the words of `opengraph-image.png` too. The columns are aligned
+along their tops and
 centred in the window as a pair, and "Made with ♥ by viciousbuilders" is centred in a
 `paper-sunken` band at the foot, the heart and the linked name in `terracotta-700`.
 Baloo 2 sets the headline, the button, the dialog's heading and the open calendar's
