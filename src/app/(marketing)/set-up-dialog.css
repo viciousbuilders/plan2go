@@ -1,0 +1,47 @@
+/*
+ * The steps for setting plan2go up by hand, which on a phone are a sheet up
+ * from the foot of the window, come up and go back down as every sheet up
+ * from a phone's foot does, by the keyframes in src/ui/phone-sheet.css: up
+ * from under the window's foot over 200ms easing out, back down over 160ms
+ * easing in, the page dimmed behind coming and going with it. On a wider
+ * window the card stands over the page and appears and goes at once.
+ *
+ * The browser's own dialog, so its coming up is keyed to its being open, and
+ * its dimmed page is its backdrop.
+ */
+@media (width < 40rem) {
+  .set-up-sheet[open] {
+    animation: phone-sheet-in 200ms ease-out both;
+  }
+
+  .set-up-sheet[open]::backdrop {
+    animation: phone-dim-in 200ms ease-out both;
+  }
+}
+
+/*
+ * Going back down at any width. It is only begun on a phone, which
+ * set-up-dialog.tsx asks as the sheet is put away, and the dialog is closed
+ * when its going ends: held to a phone's width, a window widened while it ran
+ * would stop it short, and the dialog would never close.
+ */
+.set-up-sheet.set-up-leaving {
+  animation: phone-sheet-out 160ms ease-in both;
+}
+
+.set-up-sheet.set-up-leaving::backdrop {
+  animation: phone-dim-out 160ms ease-in both;
+}
+
+/*
+ * Near enough to at once. Not none: the dialog is closed when its going ends,
+ * and an animation that never ran never ends.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .set-up-sheet[open],
+  .set-up-sheet[open]::backdrop,
+  .set-up-sheet.set-up-leaving,
+  .set-up-sheet.set-up-leaving::backdrop {
+    animation-duration: 0.01ms;
+  }
+}

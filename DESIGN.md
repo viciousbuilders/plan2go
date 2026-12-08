@@ -1441,7 +1441,8 @@ coming in from the right and going back the way it came; appearing in one frame,
 read as the export being swapped for something else. Nothing under it moves, and no
 opacity.
 
-A phone's sheets up from the foot of the window, the trip's menu and a leg's ways:
+A phone's sheets up from the foot of the window, every one of them: the trip's menu, a
+leg's ways, the starter page's calendar and its steps for setting plan2go up by hand.
 `transform` from wholly under the window's foot to its place, 200ms `ease-out`, and back
 down the same way, 160ms `ease-in`, however it is put away, at the place's sheet's
 timing. Appearing in one frame, a sheet read as the page under it having changed, where
@@ -1449,8 +1450,9 @@ one rising over it reads as laid on top, and going back down is how it says wher
 went. The page dimmed under it comes and goes with it, its `opacity` over the same
 times, so the page is not darkened before the sheet has come up or lit again after it
 has gone. The sheet itself has no opacity, nothing on it moves, and on its way down
-nothing on it answers. On a desk the trip's menu is a panel under its button and
-appears at once.
+nothing on it answers. On a desk the trip's menu is a panel under its button, the
+calendar a panel under its field and the steps a card over the page, and each appears
+at once.
 
 The trip's menu on a desk, turning to a page, **Share**, and back: the panel grows from
 its corner under the button to the page's size, or shrinks back to the rows', its

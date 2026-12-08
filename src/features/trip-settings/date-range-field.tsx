@@ -7,6 +7,7 @@ import type { IsoDate } from "@/core/model/day";
 import { addDays, isoDateAsUtc, parseIsoDate } from "@/core/time/zoned";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/ui/icons";
 import { useOutsidePress } from "@/ui/use-outside-press";
+import { phoneSheetsSlide } from "@/ui/use-phone-sheet";
 import { formatDateRange } from "@/core/time/date-range";
 import {
   DAYS_IN_WEEK,
@@ -252,6 +253,10 @@ interface CalendarFrameProps {
   /** The panel under the field, measured as it opens to fit it to the window. */
   readonly frame: RefObject<HTMLDivElement | null>;
   readonly onClose: () => void;
+  /** A phone's sheet put away and on its way back down the window. */
+  readonly leaving: boolean;
+  /** Told once a phone's sheet on its way down is out of the window. */
+  readonly onGone: () => void;
   readonly children: ReactNode;
 }
 
@@ -269,9 +274,21 @@ interface CalendarFrameProps {
  * The sheet is the whole width of a phone held upright and no wider than
  * 480px on one held sideways, centred. Too short for its month, as a phone
  * held sideways is, it scrolls inside itself, and the line with the steps
- * stays at its top.
+ * stays at its top. It rises from under the window's foot as it opens and
+ * goes back down as it is put away, the dimming coming and going with it, as
+ * every sheet up from a phone's foot does (see phone-sheet.css); on its way
+ * down nothing on it answers.
  */
-function CalendarFrame({ wide, label, shift, frame, onClose, children }: CalendarFrameProps) {
+function CalendarFrame({
+  wide,
+  label,
+  shift,
+  frame,
+  onClose,
+  leaving,
+  onGone,
+  children,
+}: CalendarFrameProps) {
   if (wide) {
     // No room over the line with the steps: it carries its own, so whatever
     // scrolls under it goes out of sight under its ground.
@@ -290,11 +307,22 @@ function CalendarFrame({ wide, label, shift, frame, onClose, children }: Calenda
   return createPortal(
     <div className="fixed inset-0 z-50">
       {/* The page behind, dimmed, and putting the sheet away when pressed. */}
-      <div aria-hidden="true" onClick={onClose} className="absolute inset-0 touch-none bg-ink/32" />
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`absolute inset-0 touch-none bg-ink/32 ${leaving ? "phone-dim-leaving" : "phone-dim-arriving"}`}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        inert={leaving}
+        onAnimationEnd={(event) => {
+          // Only its own going, not something moving inside it.
+          if (leaving && event.target === event.currentTarget) {
+            onGone();
+          }
+        }}
         onKeyDown={(event) => {
           // The days answer Escape themselves; this is for the steps over them.
           if (event.key === "Escape" && !event.defaultPrevented) {
@@ -307,7 +335,7 @@ function CalendarFrame({ wide, label, shift, frame, onClose, children }: Calenda
         // a phone's own edge where that is more. No padding over
         // the handle: the line held at the top holds to the padding's inner
         // edge, and anything scrolled past would show through above it.
-        className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[85dvh] w-full max-w-[480px] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-paper-raised px-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-[0_-12px_32px_color-mix(in_srgb,var(--color-terracotta-900)_18%,transparent)]"
+        className={`absolute inset-x-0 bottom-0 mx-auto flex max-h-[85dvh] w-full max-w-[480px] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-paper-raised px-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-[0_-12px_32px_color-mix(in_srgb,var(--color-terracotta-900)_18%,transparent)] ${leaving ? "phone-sheet-leaving" : "phone-sheet-arriving"}`}
       >
         <span aria-hidden="true" className="mt-3 mb-4 h-[5px] w-10 flex-none self-center rounded-pill bg-ink/18" />
         {children}
@@ -378,6 +406,13 @@ export function DateRangeField({
   const monthsShown = wide ? MONTHS_SHOWN : 1;
   const targets = wide ? TARGETS.desk : TARGETS.phone;
   const [open, setOpen] = useState(false);
+  /**
+   * A phone's sheet put away and on its way back down the window, drawn as it
+   * was until it is out of it. The field says it is shut from the moment it
+   * is put away.
+   */
+  const [leaving, setLeaving] = useState(false);
+  const up = open && !leaving;
   /** The left of the two months on show. */
   const [leftMonth, setLeftMonth] = useState<IsoDate>(firstOfMonth(start));
   /**
@@ -500,10 +535,25 @@ export function DateRangeField({
     return earliest < afterShown && offered(earliest) ? earliest : null;
   })();
 
-  const close = (): void => {
+  /** Taken down, and a range half drawn on it let go of. */
+  const putAway = (): void => {
     setOpen(false);
+    setLeaving(false);
     setDrawingFrom(null);
     onClose?.();
+  };
+
+  /**
+   * Put away, the keyboard going back to the field. A phone's sheet goes back
+   * down the window first and is taken down once it is out of it; the panel
+   * under the field on a desk goes at once.
+   */
+  const close = (): void => {
+    if (!wide && phoneSheetsSlide()) {
+      setLeaving(true);
+    } else {
+      putAway();
+    }
     trigger.current?.focus();
   };
 
@@ -610,10 +660,10 @@ export function DateRangeField({
         ref={trigger}
         type="button"
         aria-haspopup="dialog"
-        aria-expanded={open}
-        title={open ? undefined : hint}
+        aria-expanded={up}
+        title={up ? undefined : hint}
         onClick={() => {
-          if (open) {
+          if (up) {
             close();
             return;
           }
@@ -627,20 +677,21 @@ export function DateRangeField({
           setLeftMonth(firstOfMonth(start));
           setFocused(start);
           setDrawingFrom(null);
+          setLeaving(false);
           setOpen(true);
         }}
         className={dressed.trigger}
       >
         {size === "large" ? (
           <>
-            <End name="First day" date={open ? shownStart : start} />
+            <End name="First day" date={up ? shownStart : start} />
             <ArrowRightIcon size={18} strokeWidth={1.75} className="shrink-0 text-ink-faint" />
-            <End name="Last day" date={open ? shownEnd : end} />
+            <End name="Last day" date={up ? shownEnd : end} />
           </>
         ) : (
           <span className="truncate tabular-nums">{formatDateRange(start, end)}</span>
         )}
-        <span className={dressed.change}>{open ? "Close" : "Change"}</span>
+        <span className={dressed.change}>{up ? "Close" : "Change"}</span>
       </button>
 
       {open ? (
@@ -650,6 +701,8 @@ export function DateRangeField({
           shift={shift}
           frame={frame}
           onClose={close}
+          leaving={leaving}
+          onGone={putAway}
         >
           {/* The line over the months: which click comes next, and a step of
               one month at either end of it. Held at the top of a calendar too

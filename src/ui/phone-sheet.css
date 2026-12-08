@@ -1,6 +1,9 @@
 /*
- * A phone's sheet up from the foot of the window, the trip's menu and a leg's
- * ways: it comes up from under the window's foot and goes back down under it.
+ * A phone's sheet up from the foot of the window, the trip's menu, a leg's
+ * ways and the starter page's calendar: it comes up from under the window's
+ * foot and goes back down under it. The starter page's steps for setting
+ * plan2go up by hand, a browser's own dialog, move by these keyframes too
+ * (see set-up-dialog.css).
  *
  * Put up in one frame, a sheet read as the page under it having changed,
  * where one that rises over it reads as something laid on top, which is what

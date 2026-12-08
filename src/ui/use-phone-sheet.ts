@@ -5,6 +5,15 @@ import "./phone-sheet.css";
 /** Tailwind's lg, from which a panel is a desk's and goes at once. */
 const WIDE_WINDOW = "(min-width: 1024px)";
 
+/**
+ * Whether a sheet up from the foot of the window slides as it comes and goes:
+ * on a window narrower than a desk's, as phone-sheet.css has its coming up.
+ * Asked at the moment a sheet is put away; a desk's panel goes at once.
+ */
+export function phoneSheetsSlide(): boolean {
+  return !window.matchMedia(WIDE_WINDOW).matches;
+}
+
 /** Put away, up, or on its way back down the window. */
 type Shown = "closed" | "open" | "closing";
 
@@ -58,7 +67,7 @@ export function usePhoneSheet(onGone?: () => void): PhoneSheet {
       setShown("open");
     },
     close: () => {
-      if (window.matchMedia(WIDE_WINDOW).matches) {
+      if (!phoneSheetsSlide()) {
         takeDown();
         return;
       }
