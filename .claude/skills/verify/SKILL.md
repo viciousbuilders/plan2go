@@ -119,7 +119,8 @@ in a new tab (Claude's own Add custom connector form on its last screen, filled 
 needs a Claude sign-in, so a script stops at the href), or the way by hand with the
 address to copy and "Select Continue, set Name to plan2go, then select Add." (by hand,
 Claude names it after the domain, "Vietbrosinaus MCP" on the live site). The second
-turns it on in a chat. Its first note is "To stop Claude asking each time, open plan2go
+turns it on in a chat: "In a chat, select +, then Plugins, then Connectors, and turn
+plan2go on." Its first note is "To stop Claude asking each time, open plan2go
 in Plugins, then Permissions, and allow its tools."
 ChatGPT's are four steps from its Plugins page, open to every
 plan, the last "Install the plugin. In a new chat, type @ and choose plan2go.", and a

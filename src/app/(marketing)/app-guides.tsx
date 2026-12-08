@@ -141,7 +141,9 @@ function claudeAddLink(address: string): string {
  * connectors on a page of their own, until November 2026: Claude's help page
  * "Manage plugins, skills, and connectors from one Plugins page" has it on
  * every plan for one person, and on Team and Enterprise, where only an Owner
- * adds a connector, in the weeks after.
+ * adds a connector, in the weeks after. The chat's + menu moved with it: its
+ * connectors are under Plugins there too, as Claude showed it on 9 December
+ * 2026.
  *
  * Once added, every tool waits for the reader's approval each time Claude
  * reaches for it, until they allow it on the connector's Permissions tab,
@@ -168,7 +170,8 @@ function ClaudeGuide({ address }: GuideProps) {
       </Step>
       <Step n={2}>
         <Words>
-          In a chat, select <Ui>+</Ui>, then <Ui>Connectors</Ui>, and turn plan2go on.
+          In a chat, select <Ui>+</Ui>, then <Ui>Plugins</Ui>, then <Ui>Connectors</Ui>, and turn
+          plan2go on.
         </Words>
       </Step>
     </StepList>
