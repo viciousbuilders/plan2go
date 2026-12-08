@@ -639,8 +639,18 @@ export function ExportDialog({
    * out of the dialog and out of reach of its Escape, so it is handed to
    * whatever stands in its place, or to the frame while nothing does. Focus
    * somewhere else in the dialog, still in reach, is left where it is.
+   *
+   * Only when the phase moves on, never as the export opens. A phone's page
+   * opened by a tap that focused nothing, as an iPhone's tap does not, had
+   * its Export taken for lost focus and focused, and the page opened
+   * scrolled down to it rather than at its top.
    */
+  const focusedPhase = useRef(phase);
   useEffect(() => {
+    if (focusedPhase.current === phase) {
+      return;
+    }
+    focusedPhase.current = phase;
     const active = document.activeElement;
     const lost =
       active === null ||
