@@ -2,7 +2,11 @@ import type { ReactNode } from "react";
 import { ArrowUpRightIcon, BookIcon, ChatIcon, InfoIcon } from "@/ui/icons";
 import { CopyBox } from "./copy-box";
 
-/** Every app the steps for connecting have a page for. */
+/**
+ * Every app the steps for connecting have a page for. Grok Build is still
+ * "cursor", the name it had until it was renamed in November 2026, so an
+ * address made before then with `?client=cursor` opens on its steps.
+ */
 export type AppId = "claude" | "chatgpt" | "other" | "claude-code" | "codex" | "cursor" | "vscode";
 
 interface GuideProps {
@@ -75,32 +79,27 @@ const ASIDE_ICON = "mt-[3px] flex-none";
 
 /**
  * A link that opens the app on its own offer to add plan2go: Claude's form
- * with plan2go filled in, or Cursor's and VS Code's own prompts. In the
- * accent's tint, as the front page's second way in, with the arrow that says
- * a link leaves this product for another. Claude's is a web page, opened in
- * a tab of its own so this page stays where it was; the others are an app's
- * own links, which open the app and no tab. Wide, it runs the width of the
- * fields, as it does under the front page's form.
+ * with plan2go filled in, or Grok Build's and VS Code's own prompts. In the
+ * accent's tint, as the front page's Copy the message is, with the arrow that
+ * says a link leaves this product for another. Claude's is a web page, opened
+ * in a tab of its own so this page stays where it was; the others are an
+ * app's own links, which open the app and no tab.
  */
-export function AddTo({
+function AddTo({
   app,
   href,
   newTab = false,
-  wide = false,
 }: {
   readonly app: string;
   readonly href: string;
   readonly newTab?: boolean;
-  readonly wide?: boolean;
 }) {
   return (
     <a
       href={href}
       target={newTab ? "_blank" : undefined}
       rel={newTab ? "noopener noreferrer" : undefined}
-      className={`flex h-10 items-center gap-1.5 rounded-pill bg-terracotta-200 px-5 text-[14px] leading-none font-semibold text-terracotta-800 hover:bg-terracotta-300 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
-        wide ? "w-full justify-center" : "self-start"
-      }`}
+      className="flex h-10 items-center gap-1.5 self-start rounded-pill bg-terracotta-200 px-5 text-[14px] leading-none font-semibold text-terracotta-800 hover:bg-terracotta-300 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
     >
       Add to {app}
       <ArrowUpRightIcon size={16} strokeWidth={2.75} />
@@ -112,10 +111,11 @@ export function AddTo({
  * Claude's own link to its Add custom connector form with plan2go's name and
  * address filled in, for the reader to confirm there: the install link
  * Anthropic gives for a connector outside its directory, in "Directory
- * connectors vs custom connectors", checked 8 December 2026. The address goes
- * in percent-encoded, as a query value.
+ * connectors vs custom connectors", checked 8 December 2026. A reader not
+ * signed in is asked to sign in first and then sees the form. The address
+ * goes in percent-encoded, as a query value.
  */
-export function claudeAddLink(address: string): string {
+function claudeAddLink(address: string): string {
   const query = new URLSearchParams({
     modal: "add-custom-connector",
     connectorName: "plan2go",
@@ -159,17 +159,24 @@ function ClaudeGuide({ address }: GuideProps) {
 }
 
 /**
- * ChatGPT on the web, which adds a server as a custom MCP server, and lets
- * one make changes, as opening and planning a trip does, only on the plans
- * for workplaces and schools, once developer mode is on. Said before the
- * steps, so nobody on another plan follows them for nothing.
+ * ChatGPT on the web, which adds a server as a plugin of the reader's own,
+ * from its Plugins page, and lets one make changes, as opening and planning
+ * a trip does, only on its plans for workplaces and schools, where an admin
+ * decides who may add one. Developer mode is no longer needed. Pro adds only
+ * servers whose tools read and change nothing, which plan2go's do not, so it
+ * is not named. The steps of OpenAI's help page "Connecting custom MCP
+ * servers in ChatGPT" and of its page for developers, checked 8 December
+ * 2026. Neither names the form's choices for signing in, so the step says
+ * which to choose in plain words rather than as a name on the screen. Who
+ * can add it is said before the steps, so nobody on another plan follows
+ * them for nothing.
  */
 function ChatGptGuide({ address }: GuideProps) {
   return (
     <>
       <p className={ASIDE}>
         <InfoIcon size={14} strokeWidth={2.75} className={ASIDE_ICON} />
-        <span>Only on Business, Enterprise and Edu plans, once an admin turns on developer mode.</span>
+        <span>Only on Business, Enterprise and Edu plans, where an admin decides who can add it.</span>
       </p>
       <StepList>
         <Step n={1}>
@@ -179,17 +186,20 @@ function ChatGptGuide({ address }: GuideProps) {
           </Words>
         </Step>
         <Step n={2}>
-          <Words>Paste this address:</Words>
+          <Words>
+            Name it plan2go, and under <Ui>Connection</Ui> paste this address:
+          </Words>
           <CopyBox text={address} what="the address" />
         </Step>
         <Step n={3}>
           <Words>
-            Under authentication, choose <Ui>No authentication</Ui>.
+            Choose no authentication, select <Ui>I understand and want to continue</Ui>, then{" "}
+            <Ui>Create as a plugin</Ui>.
           </Words>
         </Step>
         <Step n={4}>
           <Words>
-            Select <Ui>I understand and want to continue</Ui>, then <Ui>Create as a plugin</Ui>.
+            Install the plugin. In a new chat, type <Ui>@</Ui> and choose plan2go.
           </Words>
         </Step>
       </StepList>
@@ -222,14 +232,19 @@ function OtherGuide({ address }: GuideProps) {
   );
 }
 
-/** Claude Code, which adds a server with a command in a terminal. */
+/**
+ * Claude Code, which adds a server with a command in a terminal. Left to
+ * itself the command adds it to the one folder it is run in, so it asks for
+ * the reader's own scope, which every folder they open sees: Claude Code's
+ * guide, checked 8 December 2026.
+ */
 function ClaudeCodeGuide({ address }: GuideProps) {
   return (
     <StepList>
       <Step n={1}>
         <Words>In a terminal, run:</Words>
         <CopyBox
-          text={`claude mcp add --transport http plan2go ${address}`}
+          text={`claude mcp add --transport http --scope user plan2go ${address}`}
           what="the Claude Code command"
         />
       </Step>
@@ -244,7 +259,9 @@ function ClaudeCodeGuide({ address }: GuideProps) {
 
 /**
  * Codex, which adds a server with a command in a terminal, to a setup that
- * the ChatGPT desktop app and Codex in a code editor read as well.
+ * the ChatGPT desktop app and Codex in a code editor read as well, and shows
+ * the servers it has with /mcp: Codex's guide, which has moved to
+ * learn.chatgpt.com, checked 8 December 2026.
  */
 function CodexGuide({ address }: GuideProps) {
   return (
@@ -253,29 +270,37 @@ function CodexGuide({ address }: GuideProps) {
         <Words>In a terminal, run:</Words>
         <CopyBox text={`codex mcp add plan2go --url ${address}`} what="the Codex command" />
       </Step>
+      <Step n={2}>
+        <Words>
+          Start Codex. Typing <Ui>/mcp</Ui> shows whether plan2go is connected.
+        </Words>
+      </Step>
     </StepList>
   );
 }
 
 /**
- * Cursor, which opens on its own offer to add a server from a link carrying
- * the server's settings, or takes them in its settings file. The link's
- * settings are the file's for one server, in base64 and then made safe for a
- * link, as Cursor reads them.
+ * Grok Build, the app called Cursor until November 2026, which opens on its
+ * own offer to add a server from a link carrying the server's settings, or
+ * takes them in its settings file. The rename kept both: the app still
+ * answers Cursor's `cursor://anysphere.cursor-deeplink` links and still reads
+ * `~/.cursor/mcp.json`, as Grok Build's guide says, checked 8 December 2026.
+ * The link's settings are the file's for one server, in base64 and then made
+ * safe for a link, as the app reads them.
  */
-function CursorGuide({ address }: GuideProps) {
+function GrokBuildGuide({ address }: GuideProps) {
   const settings = btoa(JSON.stringify({ url: address }));
   const link = `cursor://anysphere.cursor-deeplink/mcp/install?name=plan2go&config=${encodeURIComponent(settings)}`;
   const file = JSON.stringify({ mcpServers: { plan2go: { url: address } } }, null, 2);
   return (
     <>
-      <AddTo app="Cursor" href={link} />
+      <AddTo app="Grok Build" href={link} />
       <StepList>
         <Step>
           <Words>
             Or add it to <Path>~/.cursor/mcp.json</Path>:
           </Words>
-          <CopyBox text={file} what="the Cursor settings" />
+          <CopyBox text={file} what="the Grok Build settings" />
         </Step>
       </StepList>
     </>
@@ -284,7 +309,9 @@ function CursorGuide({ address }: GuideProps) {
 
 /**
  * VS Code, which opens on its own offer to add a server from a link carrying
- * its name and settings, or adds one from the Command Palette.
+ * its name and settings, or adds one from the Command Palette: its guide and
+ * its guide for those who make servers, checked 8 December 2026. Copilot
+ * Global is where Copilot keeps the servers it uses in every workspace.
  */
 function VsCodeGuide({ address }: GuideProps) {
   const settings = JSON.stringify({ name: "plan2go", type: "http", url: address });
@@ -376,7 +403,10 @@ export const APP_GUIDES: readonly AppGuide[] = [
     label: "Claude",
     called: "Claude",
     Guide: ClaudeGuide,
-    notes: ["On the Free plan, Claude allows one custom connector."],
+    notes: [
+      "On the Free plan, Claude allows one custom connector.",
+      "On Team and Enterprise plans, only an Owner can add it.",
+    ],
     help: {
       name: "Claude's guide",
       href: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
@@ -390,7 +420,7 @@ export const APP_GUIDES: readonly AppGuide[] = [
     notes: [],
     help: {
       name: "OpenAI's guide",
-      href: "https://developers.openai.com/plugins/deploy/connect-chatgpt",
+      href: "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt",
     },
   },
   {
@@ -407,15 +437,15 @@ export const APP_GUIDES: readonly AppGuide[] = [
     called: "Codex",
     Guide: CodexGuide,
     notes: ["The ChatGPT desktop app and Codex in your code editor share this setup."],
-    help: { name: "the Codex guide", href: "https://developers.openai.com/codex/mcp" },
+    help: { name: "the Codex guide", href: "https://learn.chatgpt.com/docs/extend/mcp" },
   },
   {
     id: "cursor",
-    label: "Cursor",
-    called: "Cursor",
-    Guide: CursorGuide,
-    notes: [],
-    help: { name: "the Cursor guide", href: "https://cursor.com/docs/mcp" },
+    label: "Grok Build",
+    called: "Grok Build",
+    Guide: GrokBuildGuide,
+    notes: ["Cursor is now called Grok Build."],
+    help: { name: "the Grok Build guide", href: "https://docs.grok.com/build/agents-window/mcp" },
   },
   {
     id: "vscode",

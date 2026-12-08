@@ -64,7 +64,7 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
           dialog.current?.close();
         }
       }}
-      className="m-auto h-fit max-h-[calc(100dvh-48px)] w-[calc(100%-48px)] max-w-[720px] flex-col overflow-hidden rounded-card border border-rule bg-paper-raised p-0 text-ink shadow-lg backdrop:bg-ink/22 backdrop:backdrop-blur-[10px] open:flex max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:border-b-0"
+      className="m-auto h-fit max-h-[calc(100dvh-48px)] w-[calc(100%-48px)] max-w-[744px] flex-col overflow-hidden rounded-card border border-rule bg-paper-raised p-0 text-ink shadow-lg backdrop:bg-ink/22 backdrop:backdrop-blur-[10px] open:flex max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:border-b-0"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-5 p-7 max-sm:gap-4 max-sm:px-5 max-sm:pt-2 max-sm:pb-[max(28px,env(safe-area-inset-bottom))]">
         {/* The sheet's handle, which says it came up from the foot of the window. */}
@@ -99,8 +99,8 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
             row along. One row that wraps on a desk; on a phone one row that
             scrolls sideways, run out to the sheet's edges, with room above
             and below it for the keys' ring, which the scroll would cut. The
-            card is 720px wide at most so all seven fit on a desk's one row,
-            649px of them in its 662. */}
+            card is 744px wide at most so all seven fit on a desk's one row,
+            674px of them in its 686, since Cursor became Grok Build. */}
         <div
           role="group"
           aria-label="Your AI app"
