@@ -110,12 +110,16 @@ you." and its notes and "Read more in <guide>." at 13px. Name Claude with `exact
 true`, since "Claude" also matches "Claude Code". Every app's steps are drawn in one
 grid cell, the ones not chosen `invisible` and `inert`, so the dialog keeps one height,
 Claude's, 744 by 524 at 1280 by 900; read the hidden ones by `textContent`, since their
-`innerText` is empty. Claude's are three steps: its "Add to Claude" link, which opens
+`innerText` is empty. Claude's are two steps. The first is "Open Claude's form with
+plan2go filled in, then select Confirm and add:" over its "Add to Claude" link, which
+opens
 `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=plan2go&connectorUrl=<address, percent-encoded>`
-in a new tab (Claude's own Add custom connector form, filled in; it needs a Claude
-sign-in, so a script stops at the href), or the way by hand with the address to copy,
-then "Select Continue, choose No sign-in under Sign-in method, then select Add.", then
-turning it on in a chat. ChatGPT's are four steps from its Plugins page, open to every
+in a new tab (Claude's own Add custom connector form on its last screen, filled in; it
+needs a Claude sign-in, so a script stops at the href), or the way by hand with the
+address to copy and "Select Continue, set Name to plan2go, then select Add." (by hand,
+Claude names it after the domain, "Vietbrosinaus MCP" on the live site). The second
+turns it on in a chat.
+ChatGPT's are four steps from its Plugins page, open to every
 plan, the last "Install the plugin. In a new chat, type @ and choose plan2go.", and a
 note that on Business, Enterprise and Edu plans an admin decides who can add it. Grok
 Build is the app called Cursor until

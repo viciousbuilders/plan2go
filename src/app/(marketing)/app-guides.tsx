@@ -126,37 +126,40 @@ function claudeAddLink(address: string): string {
 
 /**
  * Claude, on the web or in the desktop app, which adds a server as a custom
- * connector on a form of two screens, the address and then how to sign in,
- * and has it turned on chat by chat. Its install link opens that form with
- * plan2go already in it, and the way by hand comes to the same form, so both
- * go on from step 2. By hand it starts from Plugins in the sidebar, which was
- * Customize, with connectors on a page of their own, until November 2026:
- * Claude's help page "Manage plugins, skills, and connectors from one Plugins
- * page" has it on every plan for one person, and on Team and Enterprise, where
- * only an Owner adds a connector, in the weeks after. Its Add menu, as Claude
- * showed it on 8 December 2026, holds Add custom connector. The form's own
- * steps are those of Claude's help page on custom connectors, checked the
- * same day.
+ * connector and has it turned on chat by chat. Its install link opens the
+ * form on the screen that comes last, with plan2go's name and address filled
+ * in, sign-in detected as none, a note that a link filled it in, and Confirm
+ * and add. By hand the form starts on the address, then Continue brings the
+ * same screen, with Add at its foot and the address's domain for a name,
+ * Vietbrosinaus MCP on the live site, not the name the server gives itself.
+ * So each way ends in step 1 with its own button, and by hand the reader
+ * names it plan2go, as the link does and as step 2 looks for. All as Claude
+ * showed it on 8 December 2026.
+ *
+ * By hand it starts from Plugins in the sidebar, which was Customize, with
+ * connectors on a page of their own, until November 2026: Claude's help page
+ * "Manage plugins, skills, and connectors from one Plugins page" has it on
+ * every plan for one person, and on Team and Enterprise, where only an Owner
+ * adds a connector, in the weeks after.
  */
 function ClaudeGuide({ address }: GuideProps) {
   return (
     <StepList>
       <Step n={1}>
-        <Words>Open Claude’s form with plan2go filled in:</Words>
+        <Words>
+          Open Claude’s form with plan2go filled in, then select <Ui>Confirm and add</Ui>:
+        </Words>
         <AddTo app="Claude" href={claudeAddLink(address)} newTab />
         <Words>
           Or in Claude on the web or desktop, open <Ui>Plugins</Ui>, select <Ui>Add</Ui>, then{" "}
           <Ui>Add custom connector</Ui>, and paste this address:
         </Words>
         <CopyBox text={address} what="the address" />
-      </Step>
-      <Step n={2}>
         <Words>
-          Select <Ui>Continue</Ui>, choose <Ui>No sign-in</Ui> under <Ui>Sign-in method</Ui>, then
-          select <Ui>Add</Ui>.
+          Select <Ui>Continue</Ui>, set <Ui>Name</Ui> to plan2go, then select <Ui>Add</Ui>.
         </Words>
       </Step>
-      <Step n={3}>
+      <Step n={2}>
         <Words>
           In a chat, select <Ui>+</Ui>, then <Ui>Connectors</Ui>, and turn plan2go on.
         </Words>
