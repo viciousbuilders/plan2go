@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDateRange, formatTripDates } from "./date-range";
+import { formatDateRange, formatDateRangeInWords, formatTripDates } from "./date-range";
 
 describe("formatDateRange", () => {
   it("writes the month once when both ends share it", () => {
@@ -27,6 +27,26 @@ describe("formatDateRange", () => {
     for (const range of ranges) {
       expect(range).not.toMatch(/[\u2013\u2014]/);
     }
+  });
+});
+
+describe("formatDateRangeInWords", () => {
+  it("writes the month once, in full, when both ends share it", () => {
+    expect(formatDateRangeInWords("2027-03-03", "2027-03-06")).toBe("3 to 6 March");
+  });
+
+  it("names both months across the end of one", () => {
+    expect(formatDateRangeInWords("2026-09-30", "2026-10-02")).toBe("30 September to 2 October");
+  });
+
+  it("names both years across the end of one", () => {
+    expect(formatDateRangeInWords("2026-12-30", "2027-01-02")).toBe(
+      "30 December 2026 to 2 January 2027",
+    );
+  });
+
+  it("says a trip of one day once", () => {
+    expect(formatDateRangeInWords("2026-10-10", "2026-10-10")).toBe("10 October");
   });
 });
 

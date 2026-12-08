@@ -293,3 +293,32 @@ edit key gets no such button.
   running one, or `pnpm build && npx next start -p <port>` for a production copy.
 - After `pnpm db:push` a dev server started earlier still holds the old Prisma client
   and answers 502 on anything using a new table. Restart it.
+
+## A trip's link, pasted in a message
+
+What Discord, Slack and the rest unfold a trip's link into comes from the head of
+`/t/[slug]` and `/t/[slug]/edit/[key]` (`tripMetadata` in `trip-lookup.ts`) and from
+`/api/share-image`. Read the head as one of them does, with a bot's User-Agent: Next may
+stream metadata into the body for a browser, but waits and writes it in the head for a
+bot (in development both got it in the head, 2026-12-09):
+`curl -A 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)'`.
+Expect `description` and `og:description` as the sentence ("4 days in Paris, 15 to 19
+November"), `og:image` at `/api/share-image?slug=..&v=..` with 1200, 630, its alt, and
+`twitter:card` `summary_large_image`. The edit link gives the same head, and its key is
+never in the picture's address. A wrong key gets the head a missing trip gets, plan2go and
+the site's general sentence with no picture: check that too.
+
+`metadataBase` is the live site, so locally `og:image` points at production. Fetch the
+path from `localhost:3000` instead. Only the current `v` is answered with
+`public, max-age=86400, s-maxage=86400`; any other, or none, is `no-store`.
+
+The database `.env` names is not the one the live site reads (2026-12-09: a live trip's
+slug was a 404 locally), so test with a local trip or a throwaway one, and delete it after.
+To see names, cities and dates no local trip has (a long name, Vietnamese, many cities,
+a trip across New Year), draw the card from a scratch vitest config outside the repo:
+`root` the repo, `esbuild: { jsx: "automatic" }`, and aliases for `@` to `src`, `next/og`
+to `node_modules/next/dist/server/og/image-response.js` and `react/jsx-runtime` to the
+repo's own. Build a `Trip`, pass `sharePreview(trip)` to `<ShareCard>`, render it with
+`new ImageResponse(..., { ...SHARE_IMAGE_SIZE, fonts: SHARE_CARD_FONTS })`, and write the
+PNG out. A name that runs off the right edge rather than wrapping means the column lost
+its fixed width.

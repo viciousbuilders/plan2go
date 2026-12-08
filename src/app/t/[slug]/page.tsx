@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { TripPage } from "./trip-page";
-import { tripBySlug, tripTitle } from "./trip-lookup";
+import { tripBySlug, tripMetadata } from "./trip-lookup";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  return tripTitle(slug);
+  return tripMetadata(slug);
 }
 
 /**

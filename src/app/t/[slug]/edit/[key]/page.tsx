@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { checkEditAccess } from "@/server/ownership/edit-access";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { TripPage } from "../../trip-page";
-import { tripBySlug, tripTitle } from "../../trip-lookup";
+import { tripBySlug, tripMetadata } from "../../trip-lookup";
 
 export async function generateMetadata({
   params,
@@ -10,7 +10,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string; key: string }>;
 }) {
   const { slug } = await params;
-  return tripTitle(slug);
+  return tripMetadata(slug);
 }
 
 /**

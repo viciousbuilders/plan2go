@@ -45,6 +45,41 @@ export function formatDateRange(start: IsoDate, end: IsoDate): string {
   return `${DAY_ONLY.format(isoDateAsUtc(start))} - ${DAY_MONTH.format(isoDateAsUtc(end))}`;
 }
 
+const DAY_MONTH_IN_WORDS = new Intl.DateTimeFormat("en-AU", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+const DAY_MONTH_YEAR_IN_WORDS = new Intl.DateTimeFormat("en-AU", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/**
+ * The two ends of a trip as a sentence says them, "3 to 6 March": the words
+ * under a link to the trip in a message, and its picture. formatDateRange's
+ * rules, the month written once when both ends share it and the year only
+ * across one, with the months in full and "to" between the ends, since it is
+ * read as words and not scanned in a row.
+ */
+export function formatDateRangeInWords(start: IsoDate, end: IsoDate): string {
+  if (start === end) {
+    return DAY_MONTH_IN_WORDS.format(isoDateAsUtc(start));
+  }
+  const from = parseIsoDate(start);
+  const to = parseIsoDate(end);
+  if (from.year !== to.year) {
+    return `${DAY_MONTH_YEAR_IN_WORDS.format(isoDateAsUtc(start))} to ${DAY_MONTH_YEAR_IN_WORDS.format(isoDateAsUtc(end))}`;
+  }
+  if (from.month !== to.month) {
+    return `${DAY_MONTH_IN_WORDS.format(isoDateAsUtc(start))} to ${DAY_MONTH_IN_WORDS.format(isoDateAsUtc(end))}`;
+  }
+  return `${DAY_ONLY.format(isoDateAsUtc(start))} to ${DAY_MONTH_IN_WORDS.format(isoDateAsUtc(end))}`;
+}
+
 /**
  * The trip's two ends as formatDateRange writes them, then how many days they
  * come to with both ends counted, "· 5 days": the line under the trip's name
