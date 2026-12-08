@@ -132,9 +132,10 @@ function claudeAddLink(address: string): string {
  * and add. By hand the form starts on the address, then Continue brings the
  * same screen, with Add at its foot and the address's domain for a name,
  * Vietbrosinaus MCP on the live site, not the name the server gives itself.
- * So each way ends in step 1 with its own button, and by hand the reader
- * names it plan2go, as the link does and as step 2 looks for. All as Claude
- * showed it on 8 December 2026.
+ * So each way ends in step 1 with its own buttons, and by hand the reader
+ * names it plan2go, as the link does and as step 2 looks for. Added from the
+ * link it is not connected until the reader selects Connect, where added by
+ * hand it connects at once. All as Claude showed it on 8 December 2026.
  *
  * By hand it starts from Plugins in the sidebar, which was Customize, with
  * connectors on a page of their own, until November 2026: Claude's help page
@@ -152,7 +153,8 @@ function ClaudeGuide({ address }: GuideProps) {
     <StepList>
       <Step n={1}>
         <Words>
-          Open Claude’s form with plan2go filled in, then select <Ui>Confirm and add</Ui>:
+          Open Claude’s form with plan2go filled in, select <Ui>Confirm and add</Ui>, then{" "}
+          <Ui>Connect</Ui>:
         </Words>
         <AddTo app="Claude" href={claudeAddLink(address)} newTab />
         <Words>

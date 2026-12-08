@@ -111,7 +111,8 @@ true`, since "Claude" also matches "Claude Code". Every app's steps are drawn in
 grid cell, the ones not chosen `invisible` and `inert`, so the dialog keeps one height,
 Claude's, 744 by 548 at 1280 by 900; read the hidden ones by `textContent`, since their
 `innerText` is empty. Claude's are two steps. The first is "Open Claude's form with
-plan2go filled in, then select Confirm and add:" over its "Add to Claude" link, which
+plan2go filled in, select Confirm and add, then Connect:" over its "Add to Claude" link
+(added from the link, Claude leaves it unconnected until Connect), which
 opens
 `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=plan2go&connectorUrl=<address, percent-encoded>`
 in a new tab (Claude's own Add custom connector form on its last screen, filled in; it
