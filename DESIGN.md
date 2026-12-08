@@ -1291,13 +1291,15 @@ a desk and a phone, the pill of a phone's
 bar of views moving to the view chosen, a phone's views sliding from one to the next, the
 pills of the export's switch and of its page setup's choices moving to the one chosen,
 the export's page setup unfolding and folding, a leg's ways unfolding and folding on a
-desk, the months of a calendar moving along, the trip's menu on a desk turning to a page
-and back, the switches of a phone's export being
+desk, the months of a calendar moving along, the trip's menu turning to a page and back
+on a desk and on a phone, the switches of a phone's export being
 thrown and the days and a desk's toggles in the export being pressed, the export's bar while its file is drawn, the export's preview on a phone coming in and going back, a phone's sheets coming up from the foot of the window and going back down, and the search on the
 map, whose movement is its design file's and is written out under Components and in
 `place-search.css`: its glow on and off, a quick search sinking a little as it is
 pressed and gliding along when an arrow moves the row, the pill's colours and chevron turning, the
-city panel dropping open from under the bar and lifting away as it closes, its
+city panel and the panel of places dropping open from under the bar and lifting away
+as they close, the panel of places going at once when a place chosen opens its sheet
+or an end is set from it, since what it held goes with the field, its
 dot popping and name sliding in on a move, the empty field's words turning over, a
 and a spinner while it waits. A city's dot
 also turns to the next city's colour over 200ms `ease-out` when what it marks changes
@@ -1481,8 +1483,17 @@ as the menu swapped for another panel, where sliding in reads as going on to it.
 as a view transition, the panel drawn on the box that moves, its paper, hairline,
 radius and shadow, so it is never stretched, and the rows and the page pictures of
 their own nested in it, so it cuts them (`menu-slide.css`); a browser whose view
-transitions cannot nest one picture in another turns the page at once, as a phone's
-sheet does. No opacity.
+transitions cannot nest one picture in another turns the page at once. No opacity.
+
+The trip's menu on a phone, turning to **Edit trip** or **Share trip** and back, slides
+the same way inside its sheet, over the same 250ms on the same curve: going on, the
+cards go out to the left as the page comes in from the right; going back, by the arrow
+or Escape, the page goes out to the right as the cards come in from the left. The sheet
+grows or shrinks from what it held to what it holds over the same time, its top and
+handle gliding up or down rather than jumping, and what goes out is cut to the sheet.
+Done by moving what the sheet holds rather than pictures of it, which a phone's browser
+may not nest, so it slides in every browser. No opacity, and nothing on the page going
+out answers.
 
 Nothing else. No transitions on focus outside the search, any other panel opening, or map
 interaction, and no other transition on hover. Those changes are instant.

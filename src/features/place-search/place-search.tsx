@@ -282,6 +282,13 @@ export function PlaceSearch({
   const [picked, setPicked] = useState<PlaceKind | null>(null);
   /** Which list the panel was showing, so the render that changes it can be told apart. */
   const [listWas, setListWas] = useState<string | null>(null);
+  /**
+   * Whether the panel of places is drawn: open with something to show, or
+   * closed and on its way back up under the bar, showing what it showed,
+   * until it has gone (see place-search.css). The list is let go of only
+   * then, so the panel never changes as it goes.
+   */
+  const [placesDrawn, setPlacesDrawn] = useState(false);
 
   const fieldId = useId();
   const listId = `${fieldId}-list`;
@@ -378,10 +385,11 @@ export function PlaceSearch({
 
   /**
    * Which list the panel is showing: what was typed, or the city's best known
-   * of a kind or of any. Null while the panel is shut.
+   * of a kind or of any. Null while the panel is shut and gone, not while it
+   * is still lifting away.
    */
   const list = ((): string | null => {
-    if (!placesOpen) {
+    if (!placesOpen && !placesDrawn) {
       return null;
     }
     return typed.searched ? "typed" : (picked ?? "popular");
@@ -550,6 +558,9 @@ export function PlaceSearch({
         return;
       }
       setPanel((now) => (now === "places" ? null : now));
+      // Taken away at once rather than lifted: the sheet it opens takes over,
+      // and the field it was answering is already empty.
+      setPlacesDrawn(false);
       const { place } = parsed.data;
       onChoose({
         id: place.providerPlaceId,
@@ -595,6 +606,8 @@ export function PlaceSearch({
       typed.reset();
       setQuery("");
       closeAll();
+      // At once, as for a place chosen: the field it was answering is empty.
+      setPlacesDrawn(false);
     };
     if (end !== null) {
       const set = (): Promise<void> => setEnd(end);
@@ -748,6 +761,11 @@ export function PlaceSearch({
   const kindsOut = chips && (placesOpen || (phone && !open));
   /** Whether the panel under the quick searches has anything to hold. */
   const panelled = listed || line !== null || addError !== null;
+  const showPlaces = placesOpen && panelled;
+  if (showPlaces && !placesDrawn) {
+    setPlacesDrawn(true);
+  }
+  const placesLeaving = placesDrawn && !showPlaces;
   const busy = typed.searching || lookingUp !== null;
 
   return (
@@ -871,7 +889,7 @@ export function PlaceSearch({
             their own rather than in the panel, and the panel under them. A
             quick search pressed while the panel is shut, over a phone's map,
             opens it on that kind. */}
-        {kindsOut || (placesOpen && panelled) ? (
+        {kindsOut || placesDrawn ? (
           <div className="search-under">
             {kindsOut ? (
               <QuickSearches
@@ -885,8 +903,23 @@ export function PlaceSearch({
               />
             ) : null}
 
-            {placesOpen && panelled ? (
-              <div className="search-panel">
+            {placesDrawn ? (
+              <div
+                // On its way up nothing in it answers.
+                inert={placesLeaving}
+                onAnimationEnd={(event) => {
+                  // Its own lifting away, the last of its going to end, not
+                  // anything moving inside it.
+                  if (
+                    placesLeaving &&
+                    event.target === event.currentTarget &&
+                    event.animationName === "search-panel-lift-out"
+                  ) {
+                    setPlacesDrawn(false);
+                  }
+                }}
+                className={`search-panel ${placesLeaving ? "search-panel-leaving" : "search-panel-arriving"}`}
+              >
                 <div ref={watchList} className="search-list scroll-line">
                   {line === null ? null : <p className="search-line">{line}</p>}
 

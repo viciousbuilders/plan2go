@@ -151,10 +151,10 @@ which has no placeholder attribute (the empty field's words are an overlay,
 something is typed or the down arrow is pressed; clicked, focused by "/" or by Find a
 place, it opens as before, so a script that wants the panel clicks or presses Down.
 Both panels are `.search-panel` inside
-`.search-bar`, mounted only while open, so wait for them to exist. The place panel has
-no transition; the city panel drops open over 260ms (`.search-panel-arriving`) and is
-still in the page, inert, for 260ms after it closes (`.search-panel-leaving`), so wait
-for it to go rather than counting it gone at once;
+`.search-bar`, mounted only while open, so wait for them to exist. Both drop open over
+260ms (`.search-panel-arriving`) and are still in the page, inert, for 260ms after they
+close (`.search-panel-leaving`), so wait for one to go rather than counting it gone at
+once; the place panel goes at once when a place chosen opens its sheet or an end is set;
 a row is `.search-row`, with `data-active` on the one picked out. The place panel sits
 in `.search-under` under the quick search row, and is mounted only while it has a
 list, a sentence or an error to show, so the chips can be there without it. The place

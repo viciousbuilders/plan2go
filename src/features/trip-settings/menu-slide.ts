@@ -11,7 +11,8 @@ export type MenuWay = "menu-on" | "menu-back";
  * one picture inside another, which is what lets the panel cut the rows and
  * the page to itself as it changes size, and for a reader who has not asked
  * for less motion. Otherwise the page is turned at once. A phone's sheet
- * takes its page whole and turns it at once too.
+ * slides to its page by moving what it holds rather than by pictures of it
+ * (see trip-menu.tsx), since a phone's browser may not nest them.
  */
 export function canSlideMenu(): boolean {
   return (
