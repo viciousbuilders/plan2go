@@ -171,13 +171,13 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
             card is 744px wide at most so all seven fit on a desk's one row,
             674px of them in its 686, since Cursor became Grok Build.
 
-            On a phone the tint is one pill for the row, slid along to the
-            app chosen as the bar of views' is (see use-sliding-pill), the
-            outline and the words going from one colour to the other over
-            the same 250ms, and the row scrolls the app chosen to its middle,
-            so one half off the sheet's edge comes wholly into sight with the
-            next beside it. A desk's row stands still, the chosen app painting
-            its own tint (see set-up-dialog.css). */}
+            The tint is one pill for the row, slid along to the app chosen as
+            the bar of views' is (see use-sliding-pill), the words going from
+            one colour to the other over the same 250ms; only the words, so a
+            pointer over an app changes its outline at once, as a hover does
+            everywhere else. On a phone the row also scrolls the app chosen
+            to its middle, so one half off the sheet's edge comes wholly into
+            sight with the next beside it. */}
         <div
           ref={appRow}
           role="group"
@@ -198,9 +198,9 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
                 }}
                 // Over the sliding pill, which a button not positioned would
                 // be drawn under.
-                className={`relative flex h-9 flex-none items-center rounded-pill border px-3 text-[14px] leading-none font-medium whitespace-nowrap max-sm:transition-colors max-sm:duration-[250ms] max-sm:ease-[cubic-bezier(0.22,1,0.36,1)] max-sm:motion-reduce:transition-none ${FOCUS} ${
+                className={`relative flex h-9 flex-none items-center rounded-pill border px-3 text-[14px] leading-none font-medium whitespace-nowrap transition-[color] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${FOCUS} ${
                   chosen
-                    ? "border-transparent bg-terracotta-200 text-terracotta-800 max-sm:group-data-[placed]/apps:bg-transparent"
+                    ? "border-transparent bg-terracotta-200 text-terracotta-800 group-data-[placed]/apps:bg-transparent"
                     : "border-rule text-ink hover:border-rule-strong"
                 }`}
               >

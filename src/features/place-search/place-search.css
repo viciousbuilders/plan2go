@@ -339,6 +339,67 @@
   box-shadow: var(--search-lift);
 }
 
+/*
+ * The city panel drops open from under the bar as the design file has it:
+ * from 8px higher and 96 percent of its size, grown from over the pill, to
+ * its place, as it fades in, and lifts back away the same way as it closes.
+ * The fade over 180ms easing, the drop over 260ms on the search's own curve,
+ * so it is seen falling into place a moment after it has appeared. The
+ * panel is taken down when its lifting away ends (see city-picker.tsx).
+ */
+@keyframes search-panel-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes search-panel-drop-in {
+  from {
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes search-panel-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes search-panel-lift-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+
+.search-panel-arriving,
+.search-panel-leaving {
+  transform-origin: 30px 0;
+}
+
+.search-panel-arriving {
+  animation:
+    search-panel-fade-in 180ms ease both,
+    search-panel-drop-in 260ms var(--search-ease) both;
+}
+
+.search-panel-leaving {
+  animation:
+    search-panel-fade-out 180ms ease both,
+    search-panel-lift-out 260ms var(--search-ease) both;
+}
+
 /* What hangs under the bar for places: the quick searches, standing on the
    map on their own, and under them the panel of places, each 8px under what
    is above it and both exactly the bar's width. The city panel hangs on its
@@ -812,5 +873,12 @@
   .search-ripple,
   .search-name[data-moved] {
     animation: none;
+  }
+
+  /* Near enough to at once. Not none: the city panel is taken down when its
+     lifting away ends, and an animation that never ran never ends. */
+  .search-panel-arriving,
+  .search-panel-leaving {
+    animation-duration: 0.01ms;
   }
 }

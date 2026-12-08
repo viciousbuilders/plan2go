@@ -1186,7 +1186,11 @@ the street it is on." Adding is said to a screen reader and nowhere on the page,
 moving is, the same sentence whether the plus or the sheet added it: the day's list
 takes the place, which is how it is told.
 
-The city panel: over the rows, a field of its own for typing a city, the slim pill a
+The city panel drops open from under the bar as the design file has it, on a desk and
+on a phone: from 8px higher and 96 percent of its size, grown from over the pill, as it
+fades in, the fade over 180ms easing and the drop over 260ms on the search's own curve,
+and lifts back away the same way however it is closed, nothing in it answering on its
+way. Over its rows, a field of its own for typing a city, the slim pill a
 start or end of the day is searched for in, 36px on `paper` inside a hairline that takes
 the accent while it is typed in, its words at the small step like the names under it,
 with its glass in the column the pins stand in and its words where the names start. Under it, headed "Cities nearby", one list of the towns
@@ -1292,7 +1296,8 @@ and back, the switches of a phone's export being
 thrown and the days and a desk's toggles in the export being pressed, the export's bar while its file is drawn, the export's preview on a phone coming in and going back, a phone's sheets coming up from the foot of the window and going back down, and the search on the
 map, whose movement is its design file's and is written out under Components and in
 `place-search.css`: its glow on and off, a quick search sinking a little as it is
-pressed and gliding along when an arrow moves the row, the pill's colours and chevron turning, its
+pressed and gliding along when an arrow moves the row, the pill's colours and chevron turning, the
+city panel dropping open from under the bar and lifting away as it closes, its
 dot popping and name sliding in on a move, the empty field's words turning over, a
 and a spinner while it waits. A city's dot
 also turns to the next city's colour over 200ms `ease-out` when what it marks changes
@@ -1344,15 +1349,15 @@ same 250ms: whatever a pill is under reads in its colour as it goes, a choice it
 past included. Turning the words over as the pill set off left them the pill's own
 colour on it until it arrived.
 
-The apps in the starter page's steps for setting plan2go up by hand, on a phone, have
-one such pill too, the accent's 200 tint slid to the app chosen over the same 250ms on
-the same curve. Their words are `terracotta-800` on it and `ink` beside it, both
-readable on the tint and off it, so they turn from one to the other over the same 250ms
-with the outline going, rather than being drawn twice. The row scrolls the app chosen
-to its middle as it slides, as far as the row goes, so an app half off the sheet's edge
-comes wholly into sight with the next beside it. A desk's row stands still, as it
-always has. Glass, the other way a row like this is dressed now, is on the banned list
-below.
+The apps in the starter page's steps for setting plan2go up by hand, on a desk and on
+a phone, have one such pill too, the accent's 200 tint slid to the app chosen over the
+same 250ms on the same curve. Their words are `terracotta-800` on it and `ink` beside
+it, both readable on the tint and off it, so they turn from one to the other over the
+same 250ms rather than being drawn twice; the outlines change at once, as a hover
+changes one. On a phone the row scrolls the app chosen to its middle as it slides, as
+far as the row goes, so an app half off the sheet's edge comes wholly into sight with
+the next beside it. Glass, the other way a row like this is dressed now, is on the
+banned list below.
 
 A phone's views, chosen in the bar or left from the export by Escape, slide from one to
 the next: they stand side by side in the bar's order, Plan, Map and Export, and the view

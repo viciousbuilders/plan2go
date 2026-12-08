@@ -134,6 +134,11 @@ interface CityPickerProps {
  *
  * Laid out as part of the bar rather than in a box of its own, so the pill is
  * a flex item of the bar and the panel hangs from the bar itself.
+ *
+ * The panel drops open from under the bar and lifts away as it closes, as
+ * the design file has it (see place-search.css), however it is closed: the
+ * pill pressed again, Escape, a press anywhere else, a city chosen, or the
+ * search turning to places.
  */
 export function CityPicker({
   dayId,
@@ -195,6 +200,16 @@ export function CityPicker({
   if (moved !== null && sameCity(city, moved)) {
     setMoved(null);
   }
+  /**
+   * Whether the panel is drawn: open, or closed and on its way back up under
+   * the bar, showing what it showed, until it has gone. What was typed in it
+   * is let go of then, so the next opening starts from the cities nearby.
+   */
+  const [drawn, setDrawn] = useState(open);
+  if (open && !drawn) {
+    setDrawn(true);
+  }
+  const leaving = drawn && !open;
   const shown: DayCity | null = moved ?? city;
   /**
    * Where the pill's city is, rounded, and plain numbers, so a trip redrawn
@@ -236,10 +251,9 @@ export function CityPicker({
   );
   const { searched } = typed;
 
+  /** What was typed is let go of once the panel has gone (see `drawn`). */
   const close = (): void => {
     onOpenChange(false);
-    setQuery("");
-    setError(null);
   };
 
   useOutsidePress(root, open, close);
@@ -443,8 +457,28 @@ export function CityPicker({
         </span>
       </button>
 
-      {open ? (
-        <div id={panelId} role="dialog" aria-label={`The city ${dayName} is in`} className="search-panel">
+      {drawn ? (
+        <div
+          id={panelId}
+          role="dialog"
+          aria-label={`The city ${dayName} is in`}
+          // On its way up nothing in it answers.
+          inert={leaving}
+          onAnimationEnd={(event) => {
+            // Its own lifting away, the last of its going to end, not
+            // anything moving inside it.
+            if (
+              leaving &&
+              event.target === event.currentTarget &&
+              event.animationName === "search-panel-lift-out"
+            ) {
+              setDrawn(false);
+              setQuery("");
+              setError(null);
+            }
+          }}
+          className={`search-panel ${leaving ? "search-panel-leaving" : "search-panel-arriving"}`}
+        >
           <div className="search-city-field-box">
             <div className="search-city-field">
               <span className="search-mark">

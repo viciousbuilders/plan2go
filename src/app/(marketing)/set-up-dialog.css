@@ -34,18 +34,6 @@
 }
 
 /*
- * The row of apps: on a phone the chosen app's tint is one pill for the row,
- * slid along to the app chosen (see src/ui/sliding-pill.css). On a wider
- * window the row stands still as it always has, the chosen app painting its
- * own tint, so the pill is not drawn there.
- */
-@media (width >= 40rem) {
-  .set-up-apps[data-placed] > .sliding-pill {
-    display: none;
-  }
-}
-
-/*
  * Near enough to at once. Not none: the dialog is closed when its going ends,
  * and an animation that never ran never ends.
  */
