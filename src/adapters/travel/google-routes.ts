@@ -145,6 +145,13 @@ const UNAVAILABLE: LegResolution = {
 };
 
 /**
+ * Google's answer when the project's quota is spent: the daily cap set in the
+ * console to hold the bill, or the per minute one. That is no bug of ours,
+ * and the number comes back when the quota does.
+ */
+const OVER_QUOTA = 429;
+
+/**
  * How far from now Google will look up a timetable: seven days back and a
  * hundred ahead, in its own words. A departure outside that is answered with
  * a 400, so one is not sent, and the answer is for the service running now.
@@ -261,8 +268,13 @@ export function createGoogleRoutesProvider(options: GoogleRoutesOptions): Travel
         return UNAVAILABLE;
       }
 
-      // A 4xx is our bug: a malformed body, or a key that is not allowed to ask.
-      // Those must be seen rather than silently degraded into "unavailable".
+      // A spent quota is the one 4xx that is not ours to fix. The trip stays
+      // readable, as it does when Google is down, until the quota resets.
+      if (response.status === OVER_QUOTA) {
+        return UNAVAILABLE;
+      }
+      // Any other 4xx is our bug: a malformed body, or a key that is not allowed
+      // to ask. Those must be seen rather than silently degraded into "unavailable".
       if (response.status >= 400 && response.status < 500) {
         throw new Error(
           `Google Routes answered ${String(response.status)} for a ${request.mode} leg.`,

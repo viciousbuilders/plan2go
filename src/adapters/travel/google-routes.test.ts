@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TravelRequest } from "@/core/model/leg";
 import {
+  createGoogleRoutesProvider,
   minutesFromDuration,
   ridesFromSteps,
   transitDepartureFor,
@@ -119,5 +120,35 @@ describe("transitWaitMinutes", () => {
   it("is unknown without a moment asked for, or without a vehicle", () => {
     expect(transitWaitMinutes([ride("2026-09-19T06:41:00Z")], null)).toBeNull();
     expect(transitWaitMinutes([{ staticDuration: "300s" }], askedFor)).toBeNull();
+  });
+});
+
+describe("estimate", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const walk: TravelRequest = {
+    from: { lat: -34.93, lng: 138.6 },
+    to: { lat: -34.92, lng: 138.61 },
+    mode: "walk",
+    departAt: null,
+  };
+
+  it("leaves a leg unanswered while the quota is spent, so the trip still loads", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 429 })));
+
+    await expect(createGoogleRoutesProvider({ apiKey: "k" }).estimate(walk)).resolves.toEqual({
+      status: "unresolved",
+      reason: "provider-unavailable",
+    });
+  });
+
+  it("still throws for a request Google refuses as ours to fix", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 403 })));
+
+    await expect(createGoogleRoutesProvider({ apiKey: "k" }).estimate(walk)).rejects.toThrow(
+      "Google Routes answered 403 for a walk leg.",
+    );
   });
 });
