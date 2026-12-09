@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import type { IsoDate } from "@/core/model/day";
 import { addDays, isoDateAsUtc, parseIsoDate } from "@/core/time/zoned";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/ui/icons";
-import { useDeskWindow, windowIsDesk } from "@/ui/use-drop-panel";
+import "@/ui/drop-panel.css";
 import { useOutsidePress } from "@/ui/use-outside-press";
 import { phoneSheetsSlide } from "@/ui/use-phone-sheet";
 import { formatDateRange } from "@/core/time/date-range";
@@ -269,10 +269,9 @@ interface CalendarFrameProps {
  * it and kept inside the window, its foot included: it ends at least 16px
  * over the window's foot, its weeks drawn shorter to fit, and where even that
  * is too tall it is cut there and its weeks scroll inside it, under the line
- * with the steps (see calendar-fit.ts). On a desk it drops open from under the
- * field and lifts back away as it is put away, from its middle, as every panel
- * under a control does there (see drop-panel.css); between a desk and a phone
- * it appears and goes at once. On a phone, a sheet fixed to the foot
+ * with the steps (see calendar-fit.ts). It drops open from under the field and
+ * lifts back away as it is put away, from its middle, as every panel under a
+ * control does (see drop-panel.css). On a phone, a sheet fixed to the foot
  * of the window over the page dimmed, put at the root of the document: the
  * field is a size container, and a container is what anything fixed inside
  * it is fixed to, so in the field the sheet would have hung off the field
@@ -296,7 +295,6 @@ function CalendarFrame({
   onGone,
   children,
 }: CalendarFrameProps) {
-  const desk = useDeskWindow();
   if (wide) {
     // No room over the line with the steps: it carries its own, so whatever
     // scrolls under it goes out of sight under its ground.
@@ -320,7 +318,7 @@ function CalendarFrame({
         }}
         style={{ left: shift }}
         className={`scroll-quiet absolute top-full z-30 mt-3 max-h-[var(--calendar-room,none)] w-[min(600px,calc(100vw-2rem))] origin-top overflow-y-auto overscroll-contain rounded-card border border-rule bg-paper-raised px-5 pb-2 shadow-md [--drop-panel-scale:0.98] ${
-          leaving ? "drop-panel-leaving" : desk ? "drop-panel-arriving" : ""
+          leaving ? "drop-panel-leaving" : "drop-panel-arriving"
         }`}
       >
         {children}
@@ -563,13 +561,12 @@ export function DateRangeField({
   };
 
   /**
-   * Put away. A phone's sheet goes back down the window first and is taken
-   * down once it is out of it, and the panel under the field on a desk lifts
-   * away first and is taken down once it has gone; between the two, the panel
-   * goes at once.
+   * Put away. The panel under the field lifts away first and is taken down
+   * once it has gone, and a phone's sheet goes back down the window first and
+   * is taken down once it is out of it.
    */
   const dismiss = (): void => {
-    if (wide ? windowIsDesk() : phoneSheetsSlide()) {
+    if (wide || phoneSheetsSlide()) {
       setLeaving(true);
     } else {
       putAway();

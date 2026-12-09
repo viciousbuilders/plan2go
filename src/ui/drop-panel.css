@@ -1,12 +1,13 @@
 /*
- * A panel under the control that opened it, on a desk: the trip's menu, a
+ * A panel under the control that opened it: the trip's menu on a desk, a
  * calendar under its dates, the starter page's cities under their field and
- * the columns a time is picked from. It drops open from under the control,
- * from 8px higher and a little under its size, to its place, as it fades in,
- * and lifts back away the same way as it closes, as the search's panels do
- * over the map (see place-search.css), whose movement this is. The fade over
- * 180ms easing, the drop over 260ms on the search's curve, so a panel is seen
- * falling into place a moment after it has appeared.
+ * the columns a time is picked from, on a desk and on a phone alike wherever
+ * a phone has them as panels rather than sheets. It drops open from under
+ * the control, from 8px higher and a little under its size, to its place, as
+ * it fades in, and lifts back away the same way as it closes, as the search's
+ * panels do over the map (see place-search.css), whose movement this is. The
+ * fade over 180ms easing, the drop over 260ms on the search's curve, so a
+ * panel is seen falling into place a moment after it has appeared.
  *
  * Appearing in one frame, a panel read as the page under it having changed,
  * where one dropping from the control reads as what the control opened. Each

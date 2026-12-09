@@ -57,9 +57,9 @@ interface ColumnPickerProps {
   /** Sage under the start of a day; the accent everywhere else. */
   readonly tone?: keyof typeof TONES;
   /**
-   * How it comes and goes, from its owner's useDropPanel: on a desk it drops
-   * open from under the control and lifts back away, nothing in it answering
-   * while it goes.
+   * How it comes and goes, from its owner's useDropPanel: it drops open from
+   * under the control and lifts back away, nothing in it answering while it
+   * goes.
    */
   readonly motion: {
     readonly leaving: boolean;
@@ -77,7 +77,7 @@ interface ColumnPickerProps {
  * colours and cannot be reached from the page; this is drawn in the palette
  * from DESIGN.md.
  *
- * Rendered only while open, or lifting away on a desk once closed, so
+ * Rendered only while open, or lifting away once closed, so
  * opening is mounting, and mounting is when each column scrolls to the row it
  * is set to.
  *

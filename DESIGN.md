@@ -1305,8 +1305,8 @@ city panel and the panel of places dropping open from under the bar and lifting 
 as they close, the panel of places going at once when a place chosen opens its sheet
 or an end is set from it, since what it held goes with the field, its
 dot popping and name sliding in on a move, the empty field's words turning over, a
-and a spinner while it waits; and a desk's panels under a control dropping open and
-lifting away, a question coming and going, a stop unfolding into its day as it is added
+and a spinner while it waits; and a panel under a control dropping open and lifting
+away, a question coming and going, a stop unfolding into its day as it is added
 and folding away as it goes, a note's field growing out of the line that offers it, a
 day added sliding into the strip, and a warning or an error unfolding where it is said
 and folding away when it is mended. A city's dot
@@ -1508,19 +1508,19 @@ Done by moving what the sheet holds rather than pictures of it, which a phone's 
 may not nest, so it slides in every browser. No opacity, and nothing on the page going
 out answers.
 
-A desk's panels under a control: the trip's menu under its button, a calendar under its
-dates, in the planner and on the starter page alike, the starter page's cities under
-their field, and the columns a time is picked from, **Leave at** and the time at a
-place. Each drops open from under its control as the search's panels do, from 8px
-higher and a little under its size, to its place, as it fades in, and lifts back away
-the same way as it closes, the fade over 180ms easing and the drop over 260ms on the
-search's curve (`drop-panel.css`). Each grows from where it hangs: the menu and a
+A panel under a control, on a desk and on a phone alike: the trip's menu under its
+button, a calendar under its dates, in the planner and on the starter page, the starter
+page's cities under their field, and the columns a time is picked from, **Leave at** and
+the time at a place. Each drops open from under its control as the search's panels do,
+from 8px higher and a little under its size, to its place, as it fades in, and lifts
+back away the same way as it closes, the fade over 180ms easing and the drop over 260ms
+on the search's curve (`drop-panel.css`). Each grows from where it hangs: the menu and a
 time's columns from their corner under the control, a calendar and the cities from
 their middle, and from 98 percent rather than 96, since they are wide. Appearing in one
 frame, a panel read as the page under it having changed, where one dropping from its
 control reads as what the control opened. On its way up nothing in it answers, and it
-is taken down once it has gone. On a phone the menu and a calendar are sheets up from
-its foot, and a time's columns and the starter page's cities appear and go at once.
+is taken down once it has gone. Where a phone has the menu or a calendar as a sheet up
+from its foot instead, it comes and goes as a sheet does (above).
 
 A question asked before something that cannot be taken back, deleting the trip or a
 day or starting a day over. On a desk its card in the middle of the page fades in as it
@@ -1594,7 +1594,7 @@ Under `prefers-reduced-motion: reduce`, reordering, the sheet, the export's prev
 phone's sheets up from its foot, the
 day's pill, a phone's card and the map's row of days with the day under them, the bar of views' pill and the
 views under it, the export's switch, its
-page setup and a phone's switches, the export's days and a desk's toggles, which do not sink either, a leg's ways on a desk, a calendar's months, the trip's menu turning to a page, a desk's panels under a control, a question, a stop and the offers that go with it, a note's field, a day added to the strip, a warning or an error, a city's dot and everything in the search are instant too, and the empty field's words stay on
+page setup and a phone's switches, the export's days and a desk's toggles, which do not sink either, a leg's ways on a desk, a calendar's months, the trip's menu turning to a page, a panel under a control, a question, a stop and the offers that go with it, a note's field, a day added to the strip, a warning or an error, a city's dot and everything in the search are instant too, and the empty field's words stay on
 the first of them rather than turning over. The spinner still turns, since it is what
 says the search is waiting, and so does the export's, for the same reason; the export's
 bar steps rather than slides.

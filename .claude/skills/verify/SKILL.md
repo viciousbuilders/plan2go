@@ -291,14 +291,14 @@ edit key gets no such button.
 
 ## What stays in the page while it goes
 
-- On a desk (1024px and up) the panels under a control drop open over 260ms
-  (`.drop-panel-arriving`) and stay in the page, inert, for 260ms after they close
-  (`.drop-panel-leaving`), as the search's panels do: the trip's menu
-  (`.trip-menu-panel`), a calendar (`[role="dialog"][aria-label^="Choose the"]`), the
-  time columns (`[aria-label="When the day leaves"]`, `[aria-label^="Time at"]`) and the
-  front door's city list. Wait for one to go rather than counting it gone at once.
-  Narrower, the time columns and the city list go at once, and the menu and a calendar
-  are sheets.
+- The panels under a control drop open over 260ms (`.drop-panel-arriving`) and stay
+  in the page, inert, for 260ms after they close (`.drop-panel-leaving`), as the
+  search's panels do, at every width: the trip's menu (`.trip-menu-panel`), a calendar
+  (`[role="dialog"][aria-label^="Choose the"]`), the time columns
+  (`[aria-label="When the day leaves"]`, `[aria-label^="Time at"]`) and the front door's
+  city list. Wait for one to go rather than counting it gone at once. Below 1024px the
+  menu is a sheet instead, and so is the front door's calendar below 640px wide or
+  480px tall.
 - A question (Delete trip, Delete day, Reset day, `[role="dialog"][aria-modal="true"]`)
   stays, inert, for 160ms after it is answered or put away. Below 1024px it is a sheet
   up from the foot of the window (`phone-sheet-in` and `phone-sheet-out`).

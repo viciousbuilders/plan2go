@@ -285,9 +285,9 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
    */
   const shown = open && (offering ? world === null || world.length > 0 : searched);
   /**
-   * On a desk the panel drops open from under the field and lifts back away
-   * as it closes, from its middle, as the planner's panels do (see
-   * drop-panel.css), showing what it showed until it has gone.
+   * The panel drops open from under the field and lifts back away as it
+   * closes, from its middle, as the planner's panels do (see drop-panel.css),
+   * showing what it showed until it has gone.
    */
   const panel = useDropPanel(shown);
   /**
