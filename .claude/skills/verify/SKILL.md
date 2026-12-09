@@ -151,9 +151,11 @@ never goes quiet.
 
 The bar is `.place-search .search-bar`; its field is `input[aria-keyshortcuts="/"]`,
 which has no placeholder attribute (the empty field's words are an overlay,
-`.search-words`). The bar carries `data-active` while it is in use, and
-`.search-scrim` covers the page then. Reached by Tab the field opens nothing until
-something is typed or the down arrow is pressed; clicked, focused by "/" or by Find a
+`.search-words`). The bar carries `data-active` while it is in use. Nothing covers
+the page then: a press outside closes the search and still lands, a drag on the map
+moves it in the same press, and the day list scrolls with the search open. Reached by
+Tab the field opens nothing until something is typed or the down arrow is pressed;
+clicked, focused by "/" or by Find a
 place, it opens as before, so a script that wants the panel clicks or presses Down.
 Both panels are `.search-panel` inside
 `.search-bar`, mounted only while open, so wait for them to exist. Both drop open over

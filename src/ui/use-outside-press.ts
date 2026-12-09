@@ -12,7 +12,13 @@ let openPanels = 0;
  * keys can go between the two.
  *
  * The press is the mouse going down, not the click it ends in, so the panel
- * is already going as whatever was pressed starts to answer. The focus going
+ * is already going as whatever was pressed starts to answer. A finger is heard
+ * the same way, through the mouse's events the browser sends after a tap, so
+ * a finger that goes on to scroll something presses nothing and leaves the
+ * panel open. Over anything marked `data-own-touch`, which takes a finger for
+ * its own dragging and zooming, the map, the browser sends a tap no mouse's
+ * events at all, so a finger there is heard as it goes down instead, and
+ * closes the panel whether it taps or drags. The focus going
  * out is Tab or Shift and Tab past either end of the panel, or anything else
  * that moves the focus on: the reader has moved on, as a press elsewhere
  * says, and a panel left up stood over whatever the keys came to next, the
@@ -64,11 +70,22 @@ export function useOutsidePress(
       closed = true;
       latest.current();
     };
+    const touched = (event: PointerEvent): void => {
+      if (
+        event.pointerType !== "mouse" &&
+        event.target instanceof Element &&
+        event.target.closest("[data-own-touch]") !== null
+      ) {
+        leave(event);
+      }
+    };
     document.addEventListener("mousedown", leave);
+    document.addEventListener("pointerdown", touched);
     document.addEventListener("focusin", leave);
     return () => {
       openPanels -= 1;
       document.removeEventListener("mousedown", leave);
+      document.removeEventListener("pointerdown", touched);
       document.removeEventListener("focusin", leave);
     };
   }, [open, container]);

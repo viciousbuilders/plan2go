@@ -829,12 +829,10 @@ export function TripEditor({
           included, which stay where they are under it. Under every sheet,
           above the map, and out of the page on any other view.
 
-          The day's rows are laid here with it, after it, so they stand over
-          the clear page it lays over the map while it is open and under its
-          list: a finger still scrolls them sideways with the search open, and
-          a press on them closes it as a press on the map does. Laid in the
-          map, the clear page was over them, and they could not be moved
-          until the search was put away.
+          The day's rows are laid here with it, after it, so they stand under
+          its list as it opens over the map: a finger still scrolls them
+          sideways with the search open, and a press on them closes it as a
+          press on the map does.
 
           First in the page, before the map it floats over, so the keys come
           to it as the eye does, before the map's own controls: after the map,
@@ -1170,8 +1168,8 @@ export function TripEditor({
         />
       </section>
 
-      {/* Over the search's clear page as well, so a view can be chosen
-          while the search is open; the press closes the search on its way. */}
+      {/* A view can be chosen while the search is open; the press closes the
+          search on its way. */}
       <ViewTabs view={view} onView={chooseView} exportDisabled={nothingToExport} />
 
       {/* A phone's Export view, under the bar of views. It lays out the

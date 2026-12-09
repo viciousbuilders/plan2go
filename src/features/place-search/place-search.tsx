@@ -467,19 +467,14 @@ export function PlaceSearch({
   };
 
   /**
-   * A press outside it closes the list. Over a phone's map that press can be
-   * on the day's rows at the map's foot, which stand over the clear page, so
-   * it puts the search away as a press on the clear page does, the keyboard
-   * with it, rather than leaving the cursor in a field with nothing under it.
+   * A press outside it closes the list, as a map's search does, and goes on
+   * to whatever was pressed: the map is dragged in the same movement, and the
+   * day beside it scrolls under the wheel all the while the search is open,
+   * since nothing is laid over them. The cursor goes too, the keyboard with it
+   * on a phone, rather than being left in a field with nothing under it, as
+   * it would be by a press on the map, which keeps the focus where it was.
    */
-  useOutsidePress(container, placesOpen, () => {
-    if (phone) {
-      putAway();
-      return;
-    }
-    setPanel(null);
-    onPutAway();
-  });
+  useOutsidePress(container, placesOpen, putAway);
 
   /** Let go of a look still on its way, so it neither lands nor goes on saying it is looking. */
   const leaveLook = (): void => {
@@ -770,11 +765,6 @@ export function PlaceSearch({
 
   return (
     <div className="place-search relative" ref={container}>
-      {/* The page under the bar, dimmed while it is in use, and over a
-          phone's map left clear; a press on it closes the bar rather than
-          landing on the map. */}
-      {open ? <div aria-hidden="true" className="search-scrim" onClick={putAway} /> : null}
-
       <div className="search-bar" data-active={focused || open ? "" : undefined}>
         {/* Which city the search is in comes first, since a place is looked
             for in it. */}

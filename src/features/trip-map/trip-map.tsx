@@ -831,8 +831,11 @@ export function TripMap({
 
   return (
     <div className="trip-map relative h-full w-full overflow-hidden">
+      {/* It takes a finger for its own dragging and zooming, so a panel open
+          elsewhere hears a finger on it as it goes down (see useOutsidePress). */}
       <div
         ref={container}
+        data-own-touch
         className="h-full w-full bg-paper-sunken"
         aria-label="Map of this day"
       />

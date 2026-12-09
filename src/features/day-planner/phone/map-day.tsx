@@ -218,8 +218,8 @@ const CHIP =
  *
  * Over the map, under the bar of views at the foot of the window: the cards
  * stand twelve clear of the bar. Fixed to the window rather than to the map,
- * so whoever lays them out can lay them with the search, over the clear page
- * it lays over the map. On a phone only.
+ * so whoever lays them out can lay them with the search, under its list. On a
+ * phone only.
  */
 export function MapDay({
   days,

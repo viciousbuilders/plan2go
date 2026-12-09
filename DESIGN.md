@@ -776,9 +776,10 @@ on a desk: the list hangs under the quick searches over the map, the bar's width
 "Popular in Sydney · adding to Day 1", since it opens over the days rather than beside
 them. It stands over everything on the map, the day's rows at the foot included, which
 stay where they are under it and still scroll sideways under a finger while it is open,
-which leaves it open. Nothing is dimmed. A press anywhere outside the search, the map
-or the rows at its foot, closes the search and does nothing else, and the cross
-at the bar's end, there for as long as the search is open or anything is typed, closes
+which leaves it open. Nothing is dimmed, and nothing is laid over the map: a press
+anywhere outside the search, the map or the rows at its foot, closes the search, and a
+finger that drags the map moves it in the same movement, as a map's own search lets
+it; a tap there does nothing else. The cross at the bar's end, there for as long as the search is open or anything is typed, closes
 it and empties the field. A row is a finger's, with a desk's own marks: the bare pin in
 the accent at its front, the name at the body step over the address at the meta step,
 and the bare plus at its end, sage's tick once the place is on the day, answering a
@@ -1126,8 +1127,12 @@ whatever the city is called; the field is never narrower than its longest words,
 cuts its name short first. Then a spinner of the accent while a search or a look is
 running, and the cross once anything is typed. "/" from anywhere that is not a field
 brings the cursor to the search, with nothing in the bar to say so. While the bar is in
-use the page under it is dimmed with ink at 6 percent, and a press on it, or Escape,
-closes everything.
+use nothing under it is dimmed or covered, as a map's own search leaves the map: a press
+anywhere outside it, or Escape, closes everything, and nothing stands in the press's
+way, so the map is dragged in the same movement, a card or a button answers as it would,
+and the day beside the map scrolls under the wheel with the search still open. A press
+on the map that only closes the search does nothing else to the map, as a press beside
+any open panel does.
 
 The city pill: the city's dot and name in bold on a tint of the accent, darker under the
 pointer, pressing in a little when pressed. Open, it turns to the accent's deepest brown

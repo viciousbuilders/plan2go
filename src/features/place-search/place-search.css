@@ -88,18 +88,6 @@
 }
 
 
-/*
- * Laid over everything while the search is open, so a press anywhere else
- * closes it rather than landing on the map underneath.
- */
-.search-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: auto;
-  background: var(--search-ink-6);
-}
-
 /* The bar: a faint edge and a soft shadow at rest, the accent's edge and a
    glow round it while it is in use. The edge is drawn inside the bar rather
    than as a border, so it takes no room: the panels hang from the bar's own
@@ -799,15 +787,6 @@
   .search-kind-arrow {
     width: 36px;
     height: 36px;
-  }
-
-  /*
-   * Over a phone's map nothing is dimmed: the list stands over the map, and
-   * a press on the map closes the search all the same, landing on the clear
-   * page under the bar rather than on the map.
-   */
-  .search-scrim {
-    background: transparent;
   }
 
   /* Down to the room left over the bar of views, under the bar and the
