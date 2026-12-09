@@ -177,6 +177,8 @@ export function LeaveAt({
     if (!open) {
       setDraft(value);
     }
+    // What went wrong was about a time that is no longer the one set.
+    setError(null);
   }
 
   const hour = Math.floor(draft / 60) % 24;
@@ -250,6 +252,10 @@ export function LeaveAt({
             close();
             return;
           }
+          // Choosing again is what the refusal asked for, so it goes as the
+          // columns open, as a name's goes once the name is changed, and
+          // comes back only if the new time is refused too.
+          setError(null);
           setOpen(true);
         }}
         className={`${TRIGGER} ${LOOKS[look].type} ${open ? LOOKS[look].open : LOOKS[look].closed}`}
