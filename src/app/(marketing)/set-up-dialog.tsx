@@ -31,6 +31,69 @@ function centreInRow(app: HTMLElement, glide: boolean): void {
   });
 }
 
+/** The steps slide over the row's pill's 250ms on its curve, so the two move as one. */
+const STEPS_SLIDE: KeyframeAnimationOptions = {
+  duration: 250,
+  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+};
+
+/** The 24px a desk keeps between its two months, kept between two apps' steps as they pass. */
+const STEPS_APART = 24;
+
+/** Where steps sliding stand across their box now, or null for steps at rest. */
+function standingAt(steps: Element): number | null {
+  return steps.getAnimations().length === 0
+    ? null
+    : new DOMMatrixReadOnly(getComputedStyle(steps).transform).m41;
+}
+
+/**
+ * Slides the steps across their box from the app left's to the chosen app's,
+ * on a desk's card and a phone's sheet alike: the app left's go out on one
+ * side as the chosen app's come in on the other, a later app's from the right
+ * and an earlier's from the left, as days and months do, their own width and
+ * 24px apart, so the two pass as neighbours, cut to the box as they go.
+ *
+ * Steps in sight are kept in sight by their slide, which holds them visible
+ * over the hiding of an app not chosen and lets go as it ends. Chosen again
+ * while they slide, they go on as one strip from where they stand rather
+ * than being thrown back to their place first: steps on their way out come
+ * back from where they are, and steps on their way in go out from where they
+ * are, with any still going beyond them; steps in the way of the chosen
+ * app's are let go of. At once for a reader who asked for less motion.
+ */
+function slideSteps(box: HTMLElement, from: number, to: number): void {
+  const going = box.children.item(from);
+  const coming = box.children.item(to);
+  if (
+    !(going instanceof HTMLElement) ||
+    coming === null ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return;
+  }
+  const apart = going.offsetWidth + STEPS_APART;
+  const goingAt = standingAt(going) ?? 0;
+  const comingAt = standingAt(coming) ?? goingAt + (to > from ? apart : -apart);
+  for (const steps of box.children) {
+    const at = steps === going ? goingAt : steps === coming ? comingAt : standingAt(steps);
+    for (const one of steps.getAnimations()) {
+      one.cancel();
+    }
+    if (at === null || (steps !== going && steps !== coming && Math.abs(at - comingAt) < apart)) {
+      continue;
+    }
+    const held = steps === coming ? {} : { visibility: "visible" };
+    steps.animate(
+      [
+        { transform: `translateX(${String(at)}px)`, ...held },
+        { transform: `translateX(${String(at - comingAt)}px)`, ...held },
+      ],
+      STEPS_SLIDE,
+    );
+  }
+}
+
 interface SetUpDialogProps {
   /** Whether the dialog is up over the page. */
   readonly open: boolean;
@@ -72,30 +135,22 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
    * dialog still open until it is out of it. Nothing on it answers then.
    */
   const [leaving, setLeaving] = useState(false);
-  /**
-   * On a phone, the steps of the app just left while they slide out as the
-   * chosen app's slide in (see set-up-dialog.css): which app, and which way,
-   * on to a later app or back to an earlier one.
-   */
-  const [stepsLeaving, setStepsLeaving] = useState<{
-    readonly from: AppId;
-    readonly way: "on" | "back";
-  } | null>(null);
+  /** The box the steps are drawn in, one app's over another's. */
+  const stepsBox = useRef<HTMLDivElement | null>(null);
 
   /**
-   * Another app chosen from the row: its steps slide in on a phone, from the
-   * right for an app further along the row and from the left for one before
-   * it, at once on a desk's card and for a reader who asked for less motion,
-   * and the row brings the app to its middle.
+   * Another app chosen from the row: its steps slide in over the app left's
+   * (see slideSteps), and a phone's row brings the app to its middle.
    */
   const choose = (next: AppId, pressed: HTMLElement): void => {
     if (next !== app) {
-      const from = APP_GUIDES.findIndex((one) => one.id === app);
-      const to = APP_GUIDES.findIndex((one) => one.id === next);
-      const slides =
-        !window.matchMedia(CARD_WINDOW).matches &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setStepsLeaving(slides ? { from: app, way: to > from ? "on" : "back" } : null);
+      if (stepsBox.current !== null) {
+        slideSteps(
+          stepsBox.current,
+          APP_GUIDES.findIndex((one) => one.id === app),
+          APP_GUIDES.findIndex((one) => one.id === next),
+        );
+      }
       onPick(next);
     }
     centreInRow(pressed, true);
@@ -239,33 +294,20 @@ export function SetUpDialog({ open, app, address, onPick, onClose }: SetUpDialog
 
         {/* Room round the steps for the keys' ring on what is at their
             edges, an Add to link or a Copy, which the scroll would cut.
-            Never scrolled sideways: on a phone the steps slide across it as
-            another app is chosen, the app left's going out on one side as
-            the chosen app's come in on the other, cut to it as they go. */}
-        <div className="scroll-quiet -m-1 grid min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1">
+            Never scrolled sideways: the steps slide across it as another app
+            is chosen, the app left's going out on one side as the chosen
+            app's come in on the other, cut to it as they go. */}
+        <div
+          ref={stepsBox}
+          className="scroll-quiet -m-1 grid min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1"
+        >
           {APP_GUIDES.map((one) => {
             const chosen = one.id === app;
-            const going = stepsLeaving !== null && one.id === stepsLeaving.from && !chosen;
-            const sliding =
-              stepsLeaving === null
-                ? ""
-                : chosen
-                  ? `set-up-steps-in-${stepsLeaving.way}`
-                  : going
-                    ? `set-up-steps-out-${stepsLeaving.way}`
-                    : "";
             return (
               <div
                 key={one.id}
                 inert={!chosen}
-                onAnimationEnd={(event) => {
-                  // The chosen app's steps in place, not something moving
-                  // inside them: the app left's are let go of.
-                  if (chosen && event.target === event.currentTarget) {
-                    setStepsLeaving(null);
-                  }
-                }}
-                className={`min-w-0 [grid-area:1/1] ${chosen || going ? "" : "invisible"} ${sliding}`}
+                className={`min-w-0 [grid-area:1/1] ${chosen ? "" : "invisible"}`}
               >
                 <AppSteps guide={one} address={address} />
               </div>

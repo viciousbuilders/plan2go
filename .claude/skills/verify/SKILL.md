@@ -112,9 +112,11 @@ found it too large) and its notes and "Read more in <guide>." at 13px. Name Clau
 true`, since "Claude" also matches "Claude Code". Every app's steps are drawn in one
 grid cell, the ones not chosen `invisible` and `inert`, so the dialog keeps one height,
 Claude's, 744 by 548 at 1280 by 900; read the hidden ones by `textContent`, since their
-`innerText` is empty. On a phone, choosing another app slides the steps across for
-250ms (`set-up-steps-in-on`, `-out-on`, `-in-back`, `-out-back`), two apps' steps
-visible until it ends, so wait that long before reading which are shown. Claude's are two steps. The first is "Open Claude's form with
+`innerText` is empty. On a desk and a phone, choosing another app slides the steps across for
+250ms, by `element.animate` on the steps' divs (no animation names: find them with
+`getAnimations()` on the steps' box's children), two apps' steps visible until it
+ends, so wait that long before reading which are shown. A second app chosen within
+the 250ms carries the sliding steps on from where they stand. Claude's are two steps. The first is "Open Claude's form with
 plan2go filled in, select Confirm and add, then Connect:" over its "Add to Claude" link
 (added from the link, Claude leaves it unconnected until Connect), which
 opens
