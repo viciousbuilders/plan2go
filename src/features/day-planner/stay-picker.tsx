@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { formatDuration, MINUTES_PER_HOUR } from "@/core/time/minutes";
 import { ChevronDownIcon, ChevronUpIcon, HourglassIcon } from "@/ui/icons";
+import { useDropPanel } from "@/ui/use-drop-panel";
 import { useOutsidePress } from "@/ui/use-outside-press";
 import { ColumnPicker } from "./column-picker";
 import { formatStay } from "./format-stay";
@@ -89,6 +90,7 @@ export function StayPicker({ placeName, value, disabled, onChoose }: StayPickerP
   };
 
   useOutsidePress(container, open, close);
+  const picker = useDropPanel(open);
 
   return (
     <div ref={container} className="relative flex flex-none items-center">
@@ -123,8 +125,9 @@ export function StayPicker({ placeName, value, disabled, onChoose }: StayPickerP
         )}
       </button>
 
-      {open ? (
+      {picker.drawn ? (
         <ColumnPicker
+          motion={picker}
           label={`Time at ${placeName}`}
           align="left"
           onEscape={() => {

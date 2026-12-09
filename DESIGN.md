@@ -662,8 +662,8 @@ under that, **Find a place**, the accent's solid 40px pill with a 14px magnifier
 goes to the search. The words stand 30px from the ends above and below, as on a desk.
 
 Under the day, 16px under its last row and centred under it, the same **Reset this
-day** and **Delete this day** as a desk has, asking the same questions in the same panel
-in the middle of the window. Each answers a finger over 44px but is laid out only as
+day** and **Delete this day** as a desk has, asking the same questions in a sheet up
+from the foot of the window, under a handle, as every other sheet there is. Each answers a finger over 44px but is laid out only as
 tall as its words, so the row stands 16px under the day and, at the end of the page,
 16px over the bar.
 
@@ -1256,6 +1256,10 @@ one leg from the next.
 Every leg also states its mode in words in the list, so the pattern is a reminder and
 not the only source of the fact.
 
+A day is framed on its lines as well as its places, every point of every route drawn
+between them, so a drive that loops out round a bay or onto a ring road stays on the
+map rather than running off its edge. The printed map is framed the same way.
+
 The route key sits in the bottom left and lists all three modes, in the order Google
 lists them, whenever the day has a line on it. It is the notation, so it does not
 change with the modes this particular day happens to use, and its samples are drawn in
@@ -1284,7 +1288,7 @@ and it is the product's own.
 
 ## Motion
 
-Eighteen things animate: reordering a stop, the trip's actions unfolding, a place's sheet
+Twenty-four things animate: reordering a stop, the trip's actions unfolding, a place's sheet
 arriving and leaving, the chosen day's pill moving along the strip, on a phone its card
 and the chosen fill of the map's row of days, with the day sliding across under them on
 a desk and a phone, the pill of a phone's
@@ -1301,7 +1305,11 @@ city panel and the panel of places dropping open from under the bar and lifting 
 as they close, the panel of places going at once when a place chosen opens its sheet
 or an end is set from it, since what it held goes with the field, its
 dot popping and name sliding in on a move, the empty field's words turning over, a
-and a spinner while it waits. A city's dot
+and a spinner while it waits; and a desk's panels under a control dropping open and
+lifting away, a question coming and going, a stop unfolding into its day as it is added
+and folding away as it goes, a note's field growing out of the line that offers it, a
+day added sliding into the strip, and a warning or an error unfolding where it is said
+and folding away when it is mended. A city's dot
 also turns to the next city's colour over 200ms `ease-out` when what it marks changes
 city, with the name beside it, so the pill in the search does not flash as days change.
 
@@ -1473,9 +1481,10 @@ one rising over it reads as laid on top, and going back down is how it says wher
 went. The page dimmed under it comes and goes with it, its `opacity` over the same
 times, so the page is not darkened before the sheet has come up or lit again after it
 has gone. The sheet itself has no opacity, nothing on it moves, and on its way down
-nothing on it answers. On a desk the trip's menu is a panel under its button, the
-calendar a panel under its field and the steps a card over the page, and each appears
-at once.
+nothing on it answers. A question asked before something that cannot be taken back
+is one of them on a phone too (below). On a desk the trip's menu is a panel under its
+button and the calendar a panel under its field, and both drop open from under them
+(below); the steps are a card over the page, and appear at once.
 
 The trip's menu on a desk, turning to a page, **Share**, and back: the panel grows from
 its corner under the button to the page's size, or shrinks back to the rows', its
@@ -1499,8 +1508,66 @@ Done by moving what the sheet holds rather than pictures of it, which a phone's 
 may not nest, so it slides in every browser. No opacity, and nothing on the page going
 out answers.
 
-Nothing else. No transitions on focus outside the search, any other panel opening, or map
-interaction, and no other transition on hover. Those changes are instant.
+A desk's panels under a control: the trip's menu under its button, a calendar under its
+dates, in the planner and on the starter page alike, the starter page's cities under
+their field, and the columns a time is picked from, **Leave at** and the time at a
+place. Each drops open from under its control as the search's panels do, from 8px
+higher and a little under its size, to its place, as it fades in, and lifts back away
+the same way as it closes, the fade over 180ms easing and the drop over 260ms on the
+search's curve (`drop-panel.css`). Each grows from where it hangs: the menu and a
+time's columns from their corner under the control, a calendar and the cities from
+their middle, and from 98 percent rather than 96, since they are wide. Appearing in one
+frame, a panel read as the page under it having changed, where one dropping from its
+control reads as what the control opened. On its way up nothing in it answers, and it
+is taken down once it has gone. On a phone the menu and a calendar are sheets up from
+its foot, and a time's columns and the starter page's cities appear and go at once.
+
+A question asked before something that cannot be taken back, deleting the trip or a
+day or starting a day over. On a desk its card in the middle of the page fades in as it
+grows from 96 percent, from its middle, and the page dims and softens behind it over the
+same time, `opacity` and `transform` over 200ms `ease-out`, so the page is not darkened
+before the question is there to say why; answered or put away, both go the other way
+over 160ms `ease-in`, at the sheets' timing. On a phone it is a sheet up from the foot
+of the window, under a handle, raised paper rounded 30px at the top, and comes and goes
+as every sheet there does (above). On its way out nothing on it answers.
+
+A stop on a day, on a desk and on a phone. Added, its card unfolds into the day with
+the leg that comes to it, the height from nothing to all of it over 200ms `ease-out`,
+by the grid row it stands in going from `0fr` to `1fr`, as a leg's ways do, pushing
+what is under it down as it goes; taken off, it folds away the same way, drawn as it
+last was, and the day closes up under it. A stop let go on another day folds away from
+this one as the place it left empty. The offer of the next place goes with the last
+card: it folds away from a card that a stop has been added after and unfolds under the
+new last one, and the words a day with nothing on it says fold away as its first stop
+unfolds in their place, and unfold again as its last folds away. Appearing in one frame,
+a stop read as the day having been redrawn; unfolding, it is seen to be the one added.
+Only a change moves anything: a day opened, or the page loaded, is drawn as it is. Moved
+by the browser's own animations rather than a stylesheet's (`fold.tsx`), since the
+desk's day and a phone's are both in the page and a stylesheet's never runs in the one
+that is hidden. No opacity, and nothing on a card going answers.
+
+A stop's note. Pressed, **Add a note** grows into its field, the room it stands in going
+from the line's height to the field's over 200ms `ease-out`, cut to itself as it does,
+rather than jumping; a field left with nothing in it shrinks back into the line the same
+way.
+
+A day added slides into the strip, on a desk and on a phone: the button that adds one
+moves along to where it now stands, `transform` over the 250ms on the curve the chosen
+day's pill moves on, and the new day is uncovered behind it from its left edge as it
+goes, `clip-path` over the same, so the day is seen to be put on the end rather than
+appearing there. Days added together, the trip made longer, come in together.
+
+A warning or an error, said where what it is about is: a conflict on a stop's card, a
+leg with no route found, and each refusal said under the control that was refused, in
+the planner and on the starter page. Each unfolds as the change that makes it does and
+folds away as the change that mends it does, over the 200ms `ease-out` a stop unfolds
+over, so the change is seen to have done it, and a new sentence in place of one already
+there takes its place where it stands. A card drawn for the first time shows its
+conflicts as they are. The search's own words in its panels move as the search does, and
+a bubble hanging over what is under it appears at once, since it moves nothing.
+
+Nothing else. No transitions on focus outside the search, or on map interaction, and no
+other transition on hover. Those changes are instant.
 
 Focus is a 2px `terracotta` ring at 2px offset, visible immediately, on every
 interactive element.
@@ -1525,7 +1592,7 @@ Under `prefers-reduced-motion: reduce`, reordering, the sheet, the export's prev
 phone's sheets up from its foot, the
 day's pill, a phone's card and the map's row of days with the day under them, the bar of views' pill and the
 views under it, the export's switch, its
-page setup and a phone's switches, the export's days and a desk's toggles, which do not sink either, a leg's ways on a desk, a calendar's months, the trip's menu turning to a page, a city's dot and everything in the search are instant too, and the empty field's words stay on
+page setup and a phone's switches, the export's days and a desk's toggles, which do not sink either, a leg's ways on a desk, a calendar's months, the trip's menu turning to a page, a desk's panels under a control, a question, a stop and the offers that go with it, a note's field, a day added to the strip, a warning or an error, a city's dot and everything in the search are instant too, and the empty field's words stay on
 the first of them rather than turning over. The spinner still turns, since it is what
 says the search is waiting, and so does the export's, for the same reason; the export's
 bar steps rather than slides.
@@ -1766,10 +1833,14 @@ Pure white or pure black, anywhere.
 A third accent, or red, amber, and green used as status.
 
 Decorative gradients, glassmorphism, backdrop blur, mesh backgrounds. The dotted thread
-is a rule drawn as a gradient, which is the only gradient in the product. The page
-behind the question that deletes a trip is dimmed and blurred, which is the only blur:
-it is the one question that cannot be left half answered, and the ground going quiet
-is what says so.
+is a rule drawn as a gradient, which is the only gradient in the product. Two things
+blur the page behind them, and nothing else does. A question asked before something
+that cannot be taken back, deleting the trip, deleting a day or starting one over, dims
+the page with `ink` at 30 percent and blurs it 3px: none of them can be left half
+answered, and the ground going quiet is what says so. The starter page's steps for
+setting plan2go up by hand dim it with `ink` at 22 percent and blur it 10px, since they
+are read while another app is being set up, and the page behind is only where they
+were opened from.
 
 Shadows on anything that is not floating over something else, but for a stop's card in
 a phone's day, which the phone's day design raises on `shadow-sm`.

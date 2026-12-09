@@ -5,6 +5,7 @@ import type { DayPlan } from "@/core/model/day";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { ResetIcon, TrashIcon } from "@/ui/icons";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 import type { DayActions } from "./day-actions";
 import type { DayQuestion } from "./day-removal";
 import { canReset, deleteQuestion, resetQuestion } from "./day-removal";
@@ -45,9 +46,15 @@ const ACTION =
  */
 export function DayFoot({ days, index, actions }: DayFootProps) {
   const day = days[index];
+  /**
+   * The question asked, and which word asked it, kept while the question goes
+   * once it is answered or put away, since it is drawn as it was until then.
+   */
   const [asked, setAsked] = useState<{ readonly by: Asker; readonly question: DayQuestion } | null>(
     null,
   );
+  /** Whether the question is up, rather than gone or on its way. */
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [working, startWorking] = useTransition();
   const [doing, setDoing] = useState<"reset" | "delete">("reset");
@@ -63,17 +70,18 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
       by,
       question: by === "reset" ? resetQuestion(day, index + 1) : deleteQuestion(days, index),
     });
+    setAsking(true);
   };
 
   /** Put away with nothing done, the focus back on the word that asked. */
   const putAway = (): void => {
     const by = asked?.by;
-    setAsked(null);
+    setAsking(false);
     (by === "reset" ? resetButton : deleteButton).current?.focus();
   };
 
   const run = (does: "reset" | "delete"): void => {
-    setAsked(null);
+    setAsking(false);
     setError(null);
     setDoing(does);
     startWorking(async () => {
@@ -94,7 +102,7 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
             ref={resetButton}
             type="button"
             aria-haspopup="dialog"
-            aria-expanded={asked?.by === "reset"}
+            aria-expanded={asking && asked?.by === "reset"}
             disabled={working}
             onClick={() => {
               ask("reset");
@@ -109,7 +117,7 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
           ref={deleteButton}
           type="button"
           aria-haspopup="dialog"
-          aria-expanded={asked?.by === "delete"}
+          aria-expanded={asking && asked?.by === "delete"}
           disabled={working}
           onClick={() => {
             ask("delete");
@@ -121,14 +129,17 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
         </button>
       </div>
 
-      {error === null ? null : (
-        <Notice role="alert" size="meta" className="mt-2">
-          {error}
-        </Notice>
-      )}
+      <Unfolding value={error}>
+        {(words) => (
+          <Notice role="alert" size="meta" className="mt-2">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
 
       {question === null ? null : (
         <ConfirmDialog
+          open={asking}
           label={question.label}
           question={question.question}
           detail={question.detail}
@@ -142,6 +153,9 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
             }
           }}
           onClose={putAway}
+          onGone={() => {
+            setAsked(null);
+          }}
         />
       )}
     </div>

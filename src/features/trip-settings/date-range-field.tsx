@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { IsoDate } from "@/core/model/day";
 import { addDays, isoDateAsUtc, parseIsoDate } from "@/core/time/zoned";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/ui/icons";
+import { useDeskWindow, windowIsDesk } from "@/ui/use-drop-panel";
 import { useOutsidePress } from "@/ui/use-outside-press";
 import { phoneSheetsSlide } from "@/ui/use-phone-sheet";
 import { formatDateRange } from "@/core/time/date-range";
@@ -253,9 +254,12 @@ interface CalendarFrameProps {
   /** The panel under the field, measured as it opens to fit it to the window. */
   readonly frame: RefObject<HTMLDivElement | null>;
   readonly onClose: () => void;
-  /** A phone's sheet put away and on its way back down the window. */
+  /**
+   * Put away and on its way: a phone's sheet back down the window, or a
+   * desk's panel lifting away under the field.
+   */
   readonly leaving: boolean;
-  /** Told once a phone's sheet on its way down is out of the window. */
+  /** Told once it has gone: a phone's sheet out of the window, a desk's panel lifted away. */
   readonly onGone: () => void;
   readonly children: ReactNode;
 }
@@ -265,7 +269,10 @@ interface CalendarFrameProps {
  * it and kept inside the window, its foot included: it ends at least 16px
  * over the window's foot, its weeks drawn shorter to fit, and where even that
  * is too tall it is cut there and its weeks scroll inside it, under the line
- * with the steps (see calendar-fit.ts). On a phone, a sheet fixed to the foot
+ * with the steps (see calendar-fit.ts). On a desk it drops open from under the
+ * field and lifts back away as it is put away, from its middle, as every panel
+ * under a control does there (see drop-panel.css); between a desk and a phone
+ * it appears and goes at once. On a phone, a sheet fixed to the foot
  * of the window over the page dimmed, put at the root of the document: the
  * field is a size container, and a container is what anything fixed inside
  * it is fixed to, so in the field the sheet would have hung off the field
@@ -289,6 +296,7 @@ function CalendarFrame({
   onGone,
   children,
 }: CalendarFrameProps) {
+  const desk = useDeskWindow();
   if (wide) {
     // No room over the line with the steps: it carries its own, so whatever
     // scrolls under it goes out of sight under its ground.
@@ -297,8 +305,23 @@ function CalendarFrame({
         ref={frame}
         role="dialog"
         aria-label={label}
+        // On its way up nothing in it answers.
+        inert={leaving}
+        onAnimationEnd={(event) => {
+          // Its own lifting away, the last of its going to end, not the
+          // months sliding inside it.
+          if (
+            leaving &&
+            event.target === event.currentTarget &&
+            event.animationName === "drop-panel-lift-out"
+          ) {
+            onGone();
+          }
+        }}
         style={{ left: shift }}
-        className="scroll-quiet absolute top-full z-30 mt-3 max-h-[var(--calendar-room,none)] w-[min(600px,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-card border border-rule bg-paper-raised px-5 pb-2 shadow-md"
+        className={`scroll-quiet absolute top-full z-30 mt-3 max-h-[var(--calendar-room,none)] w-[min(600px,calc(100vw-2rem))] origin-top overflow-y-auto overscroll-contain rounded-card border border-rule bg-paper-raised px-5 pb-2 shadow-md [--drop-panel-scale:0.98] ${
+          leaving ? "drop-panel-leaving" : desk ? "drop-panel-arriving" : ""
+        }`}
       >
         {children}
       </div>
@@ -440,11 +463,6 @@ export function DateRangeField({
   const frame = useRef<HTMLDivElement | null>(null);
   /** The latest slide of the months, which alone clears the root once it is done. */
   const monthSlide = useRef<ViewTransition | null>(null);
-  /** Read by the dismiss listener, which outlives the render that set it up. */
-  const closing = useRef(onClose);
-  useEffect(() => {
-    closing.current = onClose;
-  });
 
   // The roving focus follows the arrow keys, so the focused cell has to be the
   // one the browser is actually on.
@@ -454,16 +472,6 @@ export function DateRangeField({
     }
     grid.current?.querySelector<HTMLButtonElement>(`[data-date="${focused}"]`)?.focus();
   }, [open, focused]);
-
-  // The calendar under the field goes at a press anywhere outside it. A
-  // phone's sheet stands at the root of the document, outside the field, where
-  // a press inside it would read as one outside; the dimmed page around it
-  // puts it away instead.
-  useOutsidePress(container, open && wide, () => {
-    setOpen(false);
-    setDrawingFrom(null);
-    closing.current?.();
-  });
 
   const months = Array.from({ length: monthsShown }, (_unused, at) =>
     shiftMonths(leftMonth, at),
@@ -487,15 +495,26 @@ export function DateRangeField({
    */
   useLayoutEffect(() => {
     const panel = frame.current;
+    const field = container.current;
     const firstMonth = panel?.querySelector('[role="grid"]');
-    if (!open || !wide || panel === null || firstMonth === null || firstMonth === undefined) {
+    if (
+      !open ||
+      !wide ||
+      panel === null ||
+      field === null ||
+      firstMonth === null ||
+      firstMonth === undefined
+    ) {
       return;
     }
-    const box = panel.getBoundingClientRect();
-    const room = Math.floor(window.innerHeight - EDGE_GAP - box.top);
+    // Where it is laid out rather than where it is drawn: on a desk it is
+    // still dropping into place as it is measured, higher and smaller than it
+    // will stand, and a box read off the drawing would fit it to that.
+    const top = field.getBoundingClientRect().top + panel.offsetTop;
+    const room = Math.floor(window.innerHeight - EDGE_GAP - top);
     // The rows of a month are its weeks and, first, the names of its days.
     const weeks = firstMonth.querySelectorAll(':scope > [role="row"]').length - 1;
-    const week = weekRowFor(room, box.height - weeks * WEEK_ROW, WEEKS_MOST);
+    const week = weekRowFor(room, panel.offsetHeight - weeks * WEEK_ROW, WEEKS_MOST);
     panel.style.setProperty("--week", `${String(week)}px`);
     panel.style.setProperty("--calendar-room", `${String(room)}px`);
   }, [open, wide]);
@@ -544,18 +563,30 @@ export function DateRangeField({
   };
 
   /**
-   * Put away, the keyboard going back to the field. A phone's sheet goes back
-   * down the window first and is taken down once it is out of it; the panel
-   * under the field on a desk goes at once.
+   * Put away. A phone's sheet goes back down the window first and is taken
+   * down once it is out of it, and the panel under the field on a desk lifts
+   * away first and is taken down once it has gone; between the two, the panel
+   * goes at once.
    */
-  const close = (): void => {
-    if (!wide && phoneSheetsSlide()) {
+  const dismiss = (): void => {
+    if (wide ? windowIsDesk() : phoneSheetsSlide()) {
       setLeaving(true);
     } else {
       putAway();
     }
+  };
+
+  /** Put away from inside it or from the field, the keyboard going back to the field. */
+  const close = (): void => {
+    dismiss();
     trigger.current?.focus();
   };
+
+  // The calendar under the field goes at a press anywhere outside it, the
+  // focus staying wherever the press put it. A phone's sheet stands at the
+  // root of the document, outside the field, where a press inside it would
+  // read as one outside; the dimmed page around it puts it away instead.
+  useOutsidePress(container, up && wide, dismiss);
 
   const choose = (date: IsoDate): void => {
     if (drawingFrom === null || date < drawingFrom) {

@@ -71,6 +71,9 @@ export async function GET(request: Request): Promise<Response> {
     fonts: SHARE_CARD_FONTS,
     headers: {
       "Cache-Control": parsed.data.v === preview.version ? KEPT_FOR_A_DAY : "no-store",
+      // The trip's name and dates, kept out of a search engine's pictures as
+      // its pages are kept out of its results (see trip-lookup.ts).
+      "X-Robots-Tag": "noindex",
     },
   });
 }

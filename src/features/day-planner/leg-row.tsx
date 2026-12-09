@@ -10,6 +10,7 @@ import { formatDistance } from "@/core/model/distance";
 import type { DayActions } from "./day-actions";
 import { legColor, legDisc, MODE_ICON, MODE_WORDS } from "./leg-marks";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 import "./leg-row.css";
 
 interface LegRowProps {
@@ -385,12 +386,19 @@ export function LegRow({
 
         {/* Said under the line, as a conflict is, so a guess is never read as
             a timetable: what was not found, then what the number is instead. */}
-        {covered && rough ? (
-          <Notice shape="note" className="mt-2">
-            No {MODE_WORDS[leg.mode].toLowerCase()} route was found here. The time is a guess
-            from the distance.
-          </Notice>
-        ) : null}
+        <Unfolding
+          value={
+            covered && rough
+              ? `No ${MODE_WORDS[leg.mode].toLowerCase()} route was found here. The time is a guess from the distance.`
+              : null
+          }
+        >
+          {(words) => (
+            <Notice shape="note" className="mt-2">
+              {words}
+            </Notice>
+          )}
+        </Unfolding>
 
         {onChange === null ? null : (
           /* Unfolding from the line and folding back into it (see
@@ -442,11 +450,13 @@ export function LegRow({
                 {saving ? (
                   <p className="mt-2 text-micro text-ink-muted">Working out the new times.</p>
                 ) : null}
-                {error === null ? null : (
-                  <Notice role="alert" className="mt-2">
-                    {error}
-                  </Notice>
-                )}
+                <Unfolding value={error}>
+                  {(words) => (
+                    <Notice role="alert" className="mt-2">
+                      {words}
+                    </Notice>
+                  )}
+                </Unfolding>
               </div>
             </div>
           </div>

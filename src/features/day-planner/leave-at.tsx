@@ -5,6 +5,7 @@ import { ChevronDownIcon } from "@/ui/icons";
 import { ColumnPicker } from "./column-picker";
 import type { EditOutcome } from "./day-actions";
 import { Notice } from "@/ui/notice";
+import { useDropPanel } from "@/ui/use-drop-panel";
 import { useOutsidePress } from "@/ui/use-outside-press";
 
 const HOURS = Array.from({ length: 24 }, (_unused, hour) => hour);
@@ -221,6 +222,7 @@ export function LeaveAt({
   };
 
   useOutsidePress(container, open, close);
+  const picker = useDropPanel(open);
 
   return (
     <div ref={container} className="relative -my-[2px] flex flex-none items-center">
@@ -246,8 +248,9 @@ export function LeaveAt({
         <ChevronDownIcon size={12} strokeWidth={2.75} className={`shrink-0 ${LOOKS[look].chevron}`} />
       </button>
 
-      {open ? (
+      {picker.drawn ? (
         <ColumnPicker
+          motion={picker}
           label="When the day leaves"
           align={align}
           tone={LOOKS[look].picker}

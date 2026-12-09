@@ -159,21 +159,24 @@ export function daySpans(): readonly DaySpan[] {
 
 /**
  * Every card on the day, measured down the content of what it scrolls in. The
- * cards are the elements marked with their place in the day, beside the one
- * being picked up.
+ * cards are the elements marked with their place in the day, in the list
+ * marked as the day's stops that the one being picked up is in, less a card
+ * on its way off the day, which is no longer anywhere a stop can go.
  */
 export function spansBeside(card: HTMLElement, scroller: HTMLElement | null): readonly CardSpan[] {
-  const list = card.parentElement;
+  const list = card.closest<HTMLElement>("[data-stop-list]");
   if (list === null) {
     return [];
   }
   const scrolled = scrolledBy(scroller);
-  return Array.from(list.querySelectorAll<HTMLElement>("[data-stop-index]"), (element) => {
-    const box = element.getBoundingClientRect();
-    return {
-      index: Number(element.dataset.stopIndex),
-      top: box.top + scrolled,
-      bottom: box.bottom + scrolled,
-    };
-  });
+  return Array.from(list.querySelectorAll<HTMLElement>("[data-stop-index]"))
+    .filter((element) => element.closest("[inert]") === null)
+    .map((element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        index: Number(element.dataset.stopIndex),
+        top: box.top + scrolled,
+        bottom: box.bottom + scrolled,
+      };
+    });
 }

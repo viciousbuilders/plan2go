@@ -755,9 +755,17 @@ export function TripMap({
       return;
     }
 
+    // The roads between the places as well as the places: a drive that loops
+    // out round a bay or onto a ring road goes well past the points it joins,
+    // and a day framed on its points alone ran off the map along the way.
     const bounds = new google.maps.LatLngBounds();
     for (const point of points) {
       bounds.extend(point);
+    }
+    for (const path of legPaths) {
+      for (const point of path ?? []) {
+        bounds.extend(point);
+      }
     }
     map.fitBounds(
       bounds,
@@ -765,7 +773,7 @@ export function TripMap({
         ? { top: FIT_PADDING, right: FIT_PADDING, bottom: FIT_PADDING, left: FIT_PADDING + seen }
         : phonePadding(map.getDiv().clientHeight, searchOnTop),
     );
-  }, [state, start, end, stops, centre, candidate, covered, searchOnTop]);
+  }, [state, start, end, stops, legPaths, centre, candidate, covered, searchOnTop]);
 
   const drawnLegs = routeLegs(start, end, stops, endTravelMode).length;
 

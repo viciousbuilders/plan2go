@@ -1,0 +1,91 @@
+/*
+ * A question over the whole page, coming and going. On a desk the card in
+ * the middle of the page fades in as it grows from 96 percent, from its
+ * middle, and the page dims and softens behind it over the same time, so the
+ * page is not darkened in a frame before the question is there to say why;
+ * it goes the other way as it is answered or put away. On a phone the
+ * question is a sheet up from the foot of the window, as every other one
+ * there is, and comes up and goes down as they do, on their keyframes (see
+ * phone-sheet.css), the dimmed page with it.
+ *
+ * The timing is the sheets': the arrival over 200ms easing out, the going
+ * quicker, over 160ms easing in, because a question answered does not need
+ * to be watched go. The question is taken down when its going ends (see
+ * confirm-dialog.tsx).
+ */
+@keyframes question-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes question-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes question-grow-in {
+  from {
+    transform: scale(0.96);
+  }
+}
+
+@keyframes question-shrink-out {
+  to {
+    transform: scale(0.96);
+  }
+}
+
+@media (width >= 1024px) {
+  .question-arriving {
+    animation:
+      question-fade-in 200ms ease-out backwards,
+      question-grow-in 200ms ease-out backwards;
+  }
+
+  .question-leaving {
+    animation:
+      question-fade-out 160ms ease-in forwards,
+      question-shrink-out 160ms ease-in forwards;
+  }
+
+  .question-dim-arriving {
+    animation: question-fade-in 200ms ease-out backwards;
+  }
+
+  .question-dim-leaving {
+    animation: question-fade-out 160ms ease-in forwards;
+  }
+}
+
+@media (width < 1024px) {
+  .question-arriving {
+    animation: phone-sheet-in 200ms ease-out backwards;
+  }
+
+  .question-leaving {
+    animation: phone-sheet-out 160ms ease-in forwards;
+  }
+
+  .question-dim-arriving {
+    animation: phone-dim-in 200ms ease-out backwards;
+  }
+
+  .question-dim-leaving {
+    animation: phone-dim-out 160ms ease-in forwards;
+  }
+}
+
+/*
+ * Near enough to at once. Not none: the question is taken down when its
+ * going ends, and an animation that never ran never ends.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .question-arriving,
+  .question-leaving,
+  .question-dim-arriving,
+  .question-dim-leaving {
+    animation-duration: 0.01ms;
+  }
+}

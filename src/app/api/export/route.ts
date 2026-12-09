@@ -90,6 +90,9 @@ export async function GET(request: Request): Promise<NextResponse> {
         // name is only for the address opened on its own.
         "Content-Disposition": attachmentDisposition(trip.title, "pdf"),
         "Cache-Control": "private, no-store",
+        // A link to the file is sent on as the trip's links are, and kept
+        // out of a search engine's results as they are (see trip-lookup.ts).
+        "X-Robots-Tag": "noindex, nofollow",
       },
     });
   } catch (cause) {

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { formatDuration } from "@/core/time/minutes";
 import { CalendarIcon, ChevronDownIcon, ChevronUpIcon, ClockIcon, MinusIcon, PlusIcon } from "@/ui/icons";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import type { DayPlan } from "@/core/model/day";
 import type { PlannedDay } from "../compute-trip";
@@ -334,7 +335,8 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
                   write(() => actions.setNote({ stopId, note }));
                 }
           }
-          offerClassName="min-h-10"
+          // As wide as the sheet, a finger's row rather than the words' width.
+          offerClassName="min-h-10 self-stretch"
         />
       </div>
 
@@ -428,11 +430,13 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
       )}
 
       {moving ? <p className="text-micro text-ink-muted">Working out the new times.</p> : null}
-      {error === null ? null : (
-        <Notice role="alert" size="meta">
-          {error}
-        </Notice>
-      )}
+      <Unfolding value={error} gap={16}>
+        {(words) => (
+          <Notice role="alert" size="meta">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
     </div>
   );
 }

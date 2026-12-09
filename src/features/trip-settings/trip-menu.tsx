@@ -151,8 +151,9 @@ interface TripMenuProps {
  * out to the left and the sheet growing to the page, and back the other
  * way. A press on the dimmed page puts it away. The sheet rises
  * from under the window's foot as it opens and goes back down as it is put
- * away, the dimming coming and going with it (see phone-sheet.css); on a
- * desk the panel appears and goes at once.
+ * away, the dimming coming and going with it (see phone-sheet.css). On a
+ * desk the panel drops open from under the button and lifts back away as it
+ * is put away, from the corner under the button (see drop-panel.css).
  */
 export function TripMenu({ label, children }: TripMenuProps) {
   const [page, setPage] = useState<MenuPage | null>(null);
@@ -378,7 +379,7 @@ export function TripMenu({ label, children }: TripMenuProps) {
             // Close under the button, so the menu reads as what the button
             // opened rather than as a panel that appeared near it. Wider and
             // more padded as a page, the way the panels off this menu were.
-            className={`trip-menu-panel absolute top-full right-0 z-40 mt-[6px] rounded-panel border border-rule bg-paper-raised shadow-lg ${
+            className={`trip-menu-panel absolute top-full right-0 z-40 mt-[6px] origin-top-right rounded-panel border border-rule bg-paper-raised shadow-lg ${
               page === null ? "w-[172px] p-[6px]" : "w-[min(320px,calc(100vw-2rem))] p-[14px]"
             } ${SHEET} ${sheet.sheetClass}`}
           >

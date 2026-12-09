@@ -19,6 +19,7 @@ import { useScrollBar } from "@/ui/use-scroll-bar";
 import { PhotoViewer } from "./photo-viewer";
 import "./place-sheet.css";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 
 const cardSchema = object({
   card: object({
@@ -712,11 +713,13 @@ export function PlaceSheet({
                   )}
                   {acting ? action.busy : action.words}
                 </button>
-                {actionError === null ? null : (
-                  <Notice role="alert" size="meta">
-                      {actionError}
-                  </Notice>
-                )}
+                <Unfolding value={actionError} gap={8}>
+                  {(words) => (
+                    <Notice role="alert" size="meta">
+                      {words}
+                    </Notice>
+                  )}
+                </Unfolding>
               </div>
             )}
 

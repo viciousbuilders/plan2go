@@ -1,21 +1,22 @@
 import type { AnimationEvent } from "react";
 import { useState } from "react";
+import { windowIsDesk } from "./use-drop-panel";
 import "./phone-sheet.css";
-
-/** Tailwind's lg, from which a panel is a desk's and goes at once. */
-const WIDE_WINDOW = "(min-width: 1024px)";
 
 /**
  * Whether a sheet up from the foot of the window slides as it comes and goes:
  * on a window narrower than a desk's, as phone-sheet.css has its coming up.
- * Asked at the moment a sheet is put away; a desk's panel goes at once.
+ * Asked at the moment a sheet is put away; a desk's panel lifts away instead.
  */
 export function phoneSheetsSlide(): boolean {
-  return !window.matchMedia(WIDE_WINDOW).matches;
+  return !windowIsDesk();
 }
 
-/** Put away, up, or on its way back down the window. */
-type Shown = "closed" | "open" | "closing";
+/**
+ * Put away, up, on its way back down the window, or, on a desk, lifting away
+ * under the button that opened it.
+ */
+type Shown = "closed" | "open" | "closing" | "lifting";
 
 interface PhoneSheet {
   /** Drawn: up, or on its way back down. */
@@ -48,9 +49,10 @@ interface PhoneSheet {
  * window, nothing on it answering, and then taken down; `onGone` is told
  * then, for whatever the sheet held to be set back for its next opening.
  *
- * On a desk the same panel may be a menu under its button, and a sheet put
- * away while the window is wider than a phone's is taken down at once. The
- * width is asked at the moment it is put away.
+ * On a desk the same panel may be a menu under its button, which drops open
+ * from under the button and lifts back away as it is put away, as every
+ * panel under a control does there (see drop-panel.css), and is taken down
+ * once it has gone. The width is asked at the moment it is put away.
  */
 export function usePhoneSheet(onGone?: () => void): PhoneSheet {
   const [shown, setShown] = useState<Shown>("closed");
@@ -67,16 +69,23 @@ export function usePhoneSheet(onGone?: () => void): PhoneSheet {
       setShown("open");
     },
     close: () => {
-      if (!phoneSheetsSlide()) {
-        takeDown();
-        return;
-      }
-      setShown((now) => (now === "open" ? "closing" : now));
+      const going: Shown = phoneSheetsSlide() ? "closing" : "lifting";
+      setShown((now) => (now === "open" ? going : now));
     },
-    sheetClass: shown === "closing" ? "phone-sheet-leaving" : "phone-sheet-arriving",
+    sheetClass:
+      shown === "closing"
+        ? "phone-sheet-leaving"
+        : shown === "lifting"
+          ? "drop-panel-leaving"
+          : "phone-sheet-arriving",
     onSheetAnimationEnd: (event) => {
-      // Only its own going, not something moving inside it.
-      if (event.target === event.currentTarget && shown === "closing") {
+      // Only its own going, the last of it to end, not something moving
+      // inside it: a desk's panel fades out ahead of lifting away.
+      if (
+        event.target === event.currentTarget &&
+        ((shown === "closing" && event.animationName === "phone-sheet-out") ||
+          (shown === "lifting" && event.animationName === "drop-panel-lift-out"))
+      ) {
         takeDown();
       }
     },

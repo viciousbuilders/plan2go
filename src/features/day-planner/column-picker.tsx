@@ -1,5 +1,6 @@
 "use client";
 
+import type { AnimationEvent } from "react";
 import { useEffect, useRef } from "react";
 import "./column-picker.css";
 
@@ -55,6 +56,16 @@ interface ColumnPickerProps {
   readonly onEscape: () => void;
   /** Sage under the start of a day; the accent everywhere else. */
   readonly tone?: keyof typeof TONES;
+  /**
+   * How it comes and goes, from its owner's useDropPanel: on a desk it drops
+   * open from under the control and lifts back away, nothing in it answering
+   * while it goes.
+   */
+  readonly motion: {
+    readonly leaving: boolean;
+    readonly className: string;
+    readonly onAnimationEnd: (event: AnimationEvent<HTMLElement>) => void;
+  };
 }
 
 /**
@@ -66,8 +77,9 @@ interface ColumnPickerProps {
  * colours and cannot be reached from the page; this is drawn in the palette
  * from DESIGN.md.
  *
- * Rendered only while open, so opening is mounting, and mounting is when
- * each column scrolls to the row it is set to.
+ * Rendered only while open, or lifting away on a desk once closed, so
+ * opening is mounting, and mounting is when each column scrolls to the row it
+ * is set to.
  *
  * To the keys each column is one stop, on its chosen row, as a set of radio
  * buttons is: the arrow keys, Home and End pick another row and the focus
@@ -81,6 +93,7 @@ export function ColumnPicker({
   align,
   onEscape,
   tone = "accent",
+  motion,
 }: ColumnPickerProps) {
   const panel = useRef<HTMLDivElement | null>(null);
 
@@ -101,15 +114,18 @@ export function ColumnPicker({
       ref={panel}
       role="dialog"
       aria-label={label}
+      inert={motion.leaving}
+      onAnimationEnd={motion.onAnimationEnd}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
           onEscape();
         }
       }}
+      // Grown from the corner under the control, the end it hangs from.
       className={`absolute top-full z-30 mt-2 flex gap-[2px] rounded-panel border border-rule bg-paper-raised p-[6px] shadow-md ${
-        align === "right" ? "right-0" : "left-0"
-      }`}
+        align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"
+      } ${motion.className}`}
     >
       {columns.map((column, index) => (
         <div key={index} className="flex flex-col">

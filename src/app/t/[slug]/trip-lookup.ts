@@ -13,6 +13,9 @@ export const tripBySlug = cache(
   async (slug: string): Promise<Trip | null> => prismaTripRepository.findBySlug(slug),
 );
 
+/** Kept out of a search engine's results, and its links not followed on from. */
+const NOT_LISTED = { index: false, follow: false } as const;
+
 /**
  * The trip's name and plan2go in the browser tab, and what a link to it
  * unfolds into in a message: the sentence saying how long, where and when,
@@ -23,16 +26,23 @@ export const tripBySlug = cache(
  * the key is never in its address. A key that does not match is answered
  * with the page a missing trip gets, and Next gives that page the layouts'
  * words and not these, so a wrong key learns nothing here either.
+ *
+ * Neither page is for a search engine. A trip is somebody's family holiday,
+ * found by whoever was sent its link, and an edit link posted somewhere
+ * public and indexed would hand the trip to anyone who searched for it, since
+ * the link is all the key there is. So both ask not to be listed, and not to
+ * be followed on from, as the printed page does.
  */
 export async function tripMetadata(slug: string): Promise<Metadata> {
   const trip = await tripBySlug(slug);
   if (trip === null) {
-    return { title: "plan2go" };
+    return { title: "plan2go", robots: NOT_LISTED };
   }
   const preview = sharePreview(trip);
   return {
     title: `${trip.title} | plan2go`,
     description: preview.sentence,
+    robots: NOT_LISTED,
     openGraph: {
       type: "website",
       images: [

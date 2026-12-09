@@ -8,9 +8,12 @@ import { conflictsAtStop } from "@/core/model/conflict";
 import type { DayEndpoint, DayPlan } from "@/core/model/day";
 import type { ComputedDay, ComputedStop } from "@/core/time/compute-day";
 import { formatClock } from "@/core/time/minutes";
+import type { FoldWay } from "@/ui/fold";
+import { Fold } from "@/ui/fold";
 import { NoteIcon, PlusIcon, SearchIcon } from "@/ui/icons";
+import { useFoldingList, useFoldingValue } from "@/ui/use-folding";
 import type { PlannedDay } from "../compute-trip";
-import { ConflictNotice } from "../conflict-notice";
+import { ConflictNotices } from "../conflict-notice";
 import type { DayActions } from "../day-actions";
 import { ENDS, MARKS } from "../day-ends";
 import type { EndpointRef } from "../day-itinerary";
@@ -327,9 +330,7 @@ function TimelineStop({
             {words}
           </button>
         )}
-        {conflicts.map((conflict, index) => (
-          <ConflictNotice key={`${conflict.kind}-${String(index)}`} conflict={conflict} />
-        ))}
+        <ConflictNotices stopId={stop.stopId} conflicts={conflicts} gap={8} />
         {note === null ? null : (
           <p className="flex items-start gap-[6px] text-small whitespace-pre-line text-neutral-700">
             <NoteIcon size={13} className="mt-[3px] shrink-0" />
@@ -449,6 +450,9 @@ interface Line {
   readonly node: ReactNode;
   readonly roomy: boolean;
   readonly gap?: string;
+  /** Unfolding as it arrives or folding away as it goes, and what to tell once it has; still otherwise. */
+  readonly fold?: FoldWay | null;
+  readonly onFolded?: (way: FoldWay) => void;
 }
 
 /**
@@ -594,11 +598,19 @@ export function DayTimeline({
     });
   }
 
-  if (day.stops.length === 0) {
+  /**
+   * What the day says with nothing on it, folding away as a first stop
+   * unfolds in its place and unfolding as the last one folds away. Another
+   * day opened is drawn as it is.
+   */
+  const nothing = useFoldingValue(day.stops.length === 0 ? formatDayDate(day.date) : null, day.id);
+  if (nothing.shown !== null) {
     lines.push({
       key: "nothing",
       roomy: false,
-      node: <NothingPlanned dayName={formatDayDate(day.date)} onFindPlace={onFindPlace} />,
+      fold: nothing.fold,
+      onFolded: nothing.done,
+      node: <NothingPlanned dayName={nothing.shown} onFindPlace={onFindPlace} />,
     });
   }
 
@@ -613,54 +625,91 @@ export function DayTimeline({
     };
   };
 
-  listed.forEach((stop, index) => {
+  /**
+   * Each stop as the day draws it, with the leg that comes to it: what its
+   * card and its leg say, kept for a stop taken off the day so it is drawn
+   * as it last was while it folds away. A stop added unfolds into the day,
+   * its leg with it, and a stop taken off folds away, rather than either
+   * appearing or going in one frame and moving the rest of the day at once.
+   */
+  const stopRows = listed.map((stop, index) => {
     const leg = computed.legs[index + legOffset];
-    const planned = leg === undefined ? undefined : legs[leg.index];
-    if (leg !== undefined && planned !== undefined) {
+    return {
+      stop,
+      index,
+      leg,
+      planned: leg === undefined ? undefined : legs[leg.index],
+      face: faceOf(stop),
+    };
+  });
+  const folding = useFoldingList(stopRows, (row) => row.stop.stopId, day.id, computed);
+
+  for (const { key, item: row, fold } of folding.rows) {
+    const onFolded = (way: FoldWay): void => {
+      folding.done(key, way);
+    };
+    if (row.leg !== undefined && row.planned !== undefined) {
+      // Named for the stop it comes to, so it arrives and goes with it.
       lines.push({
-        key: `leg-${String(leg.index)}`,
+        key: `leg-to-${key}`,
         roomy: true,
-        node: <TimelineLeg leg={leg} planned={planned} onChange={changeLeg} />,
+        fold,
+        onFolded,
+        node: <TimelineLeg leg={row.leg} planned={row.planned} onChange={changeLeg} />,
       });
     }
-    const look: StopLook =
-      lifted === null
+    /* A stop on its way off the day is drawn as it was left: as nothing in
+       particular, or as the place a carried stop left empty if that is where
+       it went. It is no place a stop can be carried to. */
+    const going = fold === "out";
+    const look: StopLook = going
+      ? key === leaving
+        ? "left"
+        : "rest"
+      : lifted === null
         ? "rest"
-        : lifted.index === index
+        : lifted.index === row.index
           ? "left"
-          : lifted.over === index
+          : lifted.over === row.index
             ? "over"
             : "offered";
     lines.push({
-      key: stop.stopId,
+      key,
       roomy: false,
+      fold,
+      onFolded,
       node: (
         <TimelineStop
-          position={index + 1}
-          {...faceOf(stop)}
-          leaveAt={index === 0 && day.start === null ? leaveAt : null}
-          at={index}
+          position={row.index + 1}
+          {...row.face}
+          leaveAt={!going && row.index === 0 && day.start === null ? leaveAt : null}
+          at={going ? null : row.index}
           look={look}
           holdable={ready}
-          handlers={carry.handlers(index)}
+          handlers={carry.handlers(row.index)}
           // A press that carried the stop somewhere opens nothing.
           onOpen={(event) => {
             if (!carry.carriedClick(event)) {
-              onOpenStop(stop.stopId);
+              onOpenStop(key);
             }
           }}
         />
       ),
     });
-  });
+  }
+  const problem = useFoldingValue(moveError ?? leaveError, "");
   /** The stop being carried, for its picture, drawn wherever the finger has taken it. */
   const carriedStop = lifted === null ? undefined : listed[lifted.index];
 
-  if (onFindPlace !== null && day.stops.length > 0) {
+  /** The next place, unfolding under a first stop as it arrives and folding away with the last. */
+  const next = useFoldingValue(onFindPlace !== null && day.stops.length > 0 ? "next" : null, day.id);
+  if (onFindPlace !== null && next.shown !== null) {
     lines.push({
       key: "next",
       roomy: false,
       gap: "mt-4",
+      fold: next.fold,
+      onFolded: next.done,
       node: (
         <NextPlace
           number={day.stops.length + 1}
@@ -674,7 +723,7 @@ export function DayTimeline({
 
   if (legToEnd !== undefined && plannedToEnd !== undefined) {
     lines.push({
-      key: `leg-${String(legToEnd.index)}`,
+      key: "leg-to-end",
       roomy: true,
       node: <TimelineLeg leg={legToEnd} planned={plannedToEnd} onChange={changeLeg} />,
     });
@@ -732,20 +781,23 @@ export function DayTimeline({
         {lines.map((line, at) => {
           const before = lines[at - 1];
           const apart = before !== undefined && !before.roomy && !line.roomy;
+          // The room over a line is its own, so it folds with it.
           return (
-            <div key={line.key} className={apart ? (line.gap ?? "mt-3") : undefined}>
-              {line.node}
-            </div>
+            <Fold key={line.key} fold={line.fold ?? null} onDone={line.onFolded}>
+              <div className={apart ? (line.gap ?? "mt-3") : undefined}>{line.node}</div>
+            </Fold>
           );
         })}
       </div>
       {busy ? (
         <p className="mt-3 px-[6px] text-micro text-ink-muted">Working out the new times.</p>
       ) : null}
-      {(moveError ?? leaveError) === null ? null : (
-        <Notice role="alert" className="mt-3">
-          {moveError ?? leaveError}
-        </Notice>
+      {problem.shown === null ? null : (
+        <Fold fold={problem.fold} onDone={problem.done}>
+          <Notice role="alert" className="mt-3">
+            {problem.shown}
+          </Notice>
+        </Fold>
       )}
 
       {/* The carried stop's picture, over everything on the page wherever

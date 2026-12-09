@@ -11,6 +11,7 @@ import { PlaceField } from "./place-field";
 import { createTripAction } from "./create-trip-action";
 import type { CreateTripFormState } from "./create-trip-action";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 
 // Lives here, not beside the action: a "use server" file may export only async
 // functions, so the starting state cannot sit next to it.
@@ -92,11 +93,14 @@ export function CreateTripForm() {
         )}
       </div>
 
-      {error === null ? null : (
-        <Notice role="alert" size="meta">
-          {error}
-        </Notice>
-      )}
+      {/* Unfolding under the dates, the form's twenty between them with it. */}
+      <Unfolding value={error} gap={20}>
+        {(words) => (
+          <Notice role="alert" size="meta">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
 
       {/* Not open to a press until the dates are there to send. The page is
           served without them, and a form sent before the browser has said

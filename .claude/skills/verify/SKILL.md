@@ -289,6 +289,28 @@ edit key gets no such button.
   held at its top. Pressing the dimmed page or Escape puts it away. Same dialog name
   and day buttons; step months with `button[aria-label^="Go to"]`.
 
+## What stays in the page while it goes
+
+- On a desk (1024px and up) the panels under a control drop open over 260ms
+  (`.drop-panel-arriving`) and stay in the page, inert, for 260ms after they close
+  (`.drop-panel-leaving`), as the search's panels do: the trip's menu
+  (`.trip-menu-panel`), a calendar (`[role="dialog"][aria-label^="Choose the"]`), the
+  time columns (`[aria-label="When the day leaves"]`, `[aria-label^="Time at"]`) and the
+  front door's city list. Wait for one to go rather than counting it gone at once.
+  Narrower, the time columns and the city list go at once, and the menu and a calendar
+  are sheets.
+- A question (Delete trip, Delete day, Reset day, `[role="dialog"][aria-modal="true"]`)
+  stays, inert, for 160ms after it is answered or put away. Below 1024px it is a sheet
+  up from the foot of the window (`phone-sheet-in` and `phone-sheet-out`).
+- A stop taken off a day, and a warning or an error that goes, stays in the list as an
+  `[inert]` box folding to nothing for 200ms; a stop added unfolds over 200ms. These run
+  on the browser's own animations (`src/ui/fold.tsx`), so the hidden layout's copy folds
+  too. Every row is wrapped in two divs, so find a desk's cards by
+  `[data-stop-list] [data-stop-index]`, and skip the ones inside `[inert]`.
+- To watch any of these, slow the page's timeline over CDP before pressing:
+  `Animation.enable`, then `Animation.setPlaybackRate` at 0.1. It slows the stylesheet's
+  animations and the browser's own alike.
+
 ## A place, opened
 
 - `button[title="Place details"]` on a card, or `.trip-map-stop` on the map, opens

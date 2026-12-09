@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 // carries every locale zod has with it. See export-query.ts.
 import { array, nullable, object, optional, safeParse, string } from "zod/mini";
 import { SearchIcon } from "@/ui/icons";
+import { useDropPanel } from "@/ui/use-drop-panel";
 import { useOutsidePress } from "@/ui/use-outside-press";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import { FIELD_GROUND, FIELD_LABEL, FIELD_SHELL, FIELD_STACK } from "./field-styles";
@@ -283,8 +284,20 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
    * none shows nothing at all.
    */
   const shown = open && (offering ? world === null || world.length > 0 : searched);
+  /**
+   * On a desk the panel drops open from under the field and lifts back away
+   * as it closes, from its middle, as the planner's panels do (see
+   * drop-panel.css), showing what it showed until it has gone.
+   */
+  const panel = useDropPanel(shown);
+  /**
+   * What the panel holds while it is drawn: the cities, or the sentence. What
+   * it held is still there as it lifts away, since nothing that closes it
+   * changes the cities it is showing.
+   */
+  const rowsDrawn = rows.length > 0;
   /** The cities offered are on screen, under the heading that says what they are. */
-  const headed = listed && offering;
+  const headed = rowsDrawn && offering;
 
   /**
    * The row Enter takes, brought into the list's sight as the list comes up,
@@ -346,8 +359,13 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
         />
       </div>
 
-      {shown ? (
-        <div className="absolute top-full right-0 left-0 z-30 mt-2 overflow-hidden rounded-panel border border-rule bg-paper-raised shadow-md">
+      {panel.drawn ? (
+        <div
+          // On its way up nothing in it answers.
+          inert={panel.leaving}
+          onAnimationEnd={panel.onAnimationEnd}
+          className={`absolute top-full right-0 left-0 z-30 mt-2 origin-top overflow-hidden rounded-panel border border-rule bg-paper-raised shadow-md [--drop-panel-scale:0.98] ${panel.className}`}
+        >
           {/* Outside the rows' scroll, so it stays where it is while they go
               out of sight under it, and with room of its own beneath, so a
               row going is cut clear of its words rather than against them. */}
@@ -374,7 +392,7 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
               headed ? "" : "pt-2 scroll-pt-2"
             }`}
           >
-            {listed ? (
+            {rowsDrawn ? (
               <ul
                 ref={list}
                 id={listId}

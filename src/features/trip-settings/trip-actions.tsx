@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { PlusIcon, TrashIcon } from "@/ui/icons";
 import { MENU_ITEM, MENU_RULE } from "@/ui/menu";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 import { SheetRow } from "./sheet-row";
 
 /** Deleting this trip either happened or it did not. */
@@ -111,23 +112,24 @@ export function TripActions({
         </button>
       </div>
 
-      {asking ? (
-        <ConfirmDialog
-          label="Delete this trip"
-          question="Delete this trip?"
-          detail="This cannot be undone."
-          cancel="Cancel"
-          confirm="Delete"
-          onConfirm={remove}
-          onClose={close}
-        />
-      ) : null}
+      <ConfirmDialog
+        open={asking}
+        label="Delete this trip"
+        question="Delete this trip?"
+        detail="This cannot be undone."
+        cancel="Cancel"
+        confirm="Delete"
+        onConfirm={remove}
+        onClose={close}
+      />
 
-      {message === null ? null : (
-        <Notice role="alert" size="meta" className="mt-2">
-            {message}
-        </Notice>
-      )}
+      <Unfolding value={message}>
+        {(words) => (
+          <Notice role="alert" size="meta" className="mt-2">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
     </div>
   );
 }

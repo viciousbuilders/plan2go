@@ -1,0 +1,64 @@
+/*
+ * A panel under the control that opened it, on a desk: the trip's menu, a
+ * calendar under its dates, the starter page's cities under their field and
+ * the columns a time is picked from. It drops open from under the control,
+ * from 8px higher and a little under its size, to its place, as it fades in,
+ * and lifts back away the same way as it closes, as the search's panels do
+ * over the map (see place-search.css), whose movement this is. The fade over
+ * 180ms easing, the drop over 260ms on the search's curve, so a panel is seen
+ * falling into place a moment after it has appeared.
+ *
+ * Appearing in one frame, a panel read as the page under it having changed,
+ * where one dropping from the control reads as what the control opened. Each
+ * panel says where it grows from, its corner under the control or its middle,
+ * and a wide one grows from 98 percent rather than 96, in
+ * `--drop-panel-scale`, so it is not seen to shrink by more than a small one.
+ *
+ * A panel is taken down when its lifting away ends (see use-drop-panel.ts).
+ */
+@keyframes drop-panel-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes drop-panel-drop-in {
+  from {
+    transform: translateY(-8px) scale(var(--drop-panel-scale, 0.96));
+  }
+}
+
+@keyframes drop-panel-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes drop-panel-lift-out {
+  to {
+    transform: translateY(-8px) scale(var(--drop-panel-scale, 0.96));
+  }
+}
+
+.drop-panel-arriving {
+  animation:
+    drop-panel-fade-in 180ms ease backwards,
+    drop-panel-drop-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.drop-panel-leaving {
+  animation:
+    drop-panel-fade-out 180ms ease forwards,
+    drop-panel-lift-out 260ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/*
+ * Near enough to at once. Not none: a panel is taken down when its lifting
+ * away ends, and an animation that never ran never ends.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .drop-panel-arriving,
+  .drop-panel-leaving {
+    animation-duration: 0.01ms;
+  }
+}

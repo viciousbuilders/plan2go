@@ -7,6 +7,7 @@ import type { ComputedLeg } from "@/core/time/compute-day";
 import { formatDuration } from "@/core/time/minutes";
 import { ArrowUpRightIcon, ChevronDownIcon } from "@/ui/icons";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 import { usePhoneSheet } from "@/ui/use-phone-sheet";
 import type { LegOption, PlannedLeg } from "../compute-trip";
 import type { DayActions } from "../day-actions";
@@ -325,17 +326,26 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
             {saving ? (
               <p className="mt-3 px-[6px] text-micro text-ink-muted">Working out the new times.</p>
             ) : null}
-            {error === null ? null : (
-              <Notice role="alert" className="mt-3">
-                {error}
-              </Notice>
-            )}
-            {covered && rough ? (
-              <Notice shape="note" className="mt-3">
-                No {MODE_WORDS[leg.mode].toLowerCase()} route was found here. The time is a guess
-                from the distance.
-              </Notice>
-            ) : null}
+            <Unfolding value={error}>
+              {(words) => (
+                <Notice role="alert" className="mt-3">
+                  {words}
+                </Notice>
+              )}
+            </Unfolding>
+            <Unfolding
+              value={
+                covered && rough
+                  ? `No ${MODE_WORDS[leg.mode].toLowerCase()} route was found here. The time is a guess from the distance.`
+                  : null
+              }
+            >
+              {(words) => (
+                <Notice shape="note" className="mt-3">
+                  {words}
+                </Notice>
+              )}
+            </Unfolding>
             {covered && planned.directions !== null ? (
               /* With the arrow going up and out after the words that a desk's
                  link has, since it leaves for somewhere else. Laid out only

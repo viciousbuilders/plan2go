@@ -10,6 +10,7 @@ import { useLocalToday } from "@/ui/use-local-today";
 import { DateRangeField } from "./date-range-field";
 import { daysLost } from "./days-lost";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 
 export interface TripSettingsOutcome {
   readonly saved: boolean;
@@ -187,11 +188,13 @@ export function TripSettings({
       <>
         {/* Said before the save rather than found out after it: the days
             past the new end go, and what is planned on them with them. */}
-        {lost === null ? null : (
-          <Notice role="alert" size="meta" className="mb-3">
-            {lost}
-          </Notice>
-        )}
+        <Unfolding value={lost}>
+          {(words) => (
+            <Notice role="alert" size="meta" className="mb-3">
+              {words}
+            </Notice>
+          )}
+        </Unfolding>
         <button
           type="submit"
           disabled={pending}
@@ -288,11 +291,13 @@ export function TripSettings({
       <div className={HEADING_BODY}>
         {tabs}
 
-        {state.error === null || state.field !== null ? null : (
-          <Notice role="alert" size="meta" className="mt-3 mb-[7px]">
-              {state.error}
-          </Notice>
-        )}
+        <Unfolding value={state.field === null ? state.error : null}>
+          {(words) => (
+            <Notice role="alert" size="meta" className="mt-3 mb-[7px]">
+              {words}
+            </Notice>
+          )}
+        </Unfolding>
       </div>
     </form>
   );

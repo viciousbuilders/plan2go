@@ -1,12 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { conflictsAtStop } from "@/core/model/conflict";
 import type { DayEndpoint, DayId, DayPlan } from "@/core/model/day";
 import type { PlaceId } from "@/core/model/place";
 import type { ComputedDay, ComputedStop } from "@/core/time/compute-day";
 import { formatClock } from "@/core/time/minutes";
+import { Fold } from "@/ui/fold";
 import { ClockIcon, CloseIcon, PencilIcon, PlusIcon } from "@/ui/icons";
+import { useFoldingList, useFoldingValue } from "@/ui/use-folding";
 import type { PlannedDay } from "./compute-trip";
 import type { DayActions } from "./day-actions";
 import { useDayDrop } from "./day-drop";
@@ -19,6 +21,7 @@ import { LeaveAt } from "./leave-at";
 import { LegRow } from "./leg-row";
 import { AboutPlaceButton, StopCard, TOOL, TOOL_GLYPH, useOnControl } from "./stop-card";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 
 /**
  * One end of one day, said well enough to be found again after the trip has
@@ -481,11 +484,13 @@ function EndpointSlot({
         </div>
       ) : null}
 
-      {error === null ? null : (
-        <Notice role="alert" className="mt-1 mb-2">
-            {error}
-        </Notice>
-      )}
+      <Unfolding value={error}>
+        {(words) => (
+          <Notice role="alert" className="mt-1 mb-2">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
     </div>
   );
 }
@@ -590,6 +595,37 @@ export function DayItinerary({
     leaving === null ? shownStops : shownStops.filter((stop) => stop.stopId !== leaving);
   const busy = moving || leaving !== null || rearranging;
 
+  /**
+   * Each stop as the day draws it, with the leg that comes to it: what a
+   * stop's card and its leg say, kept for a stop taken off the day so it is
+   * drawn as it last was while it folds away.
+   */
+  const stopRows = listed.map((stop, index) => {
+    const leg = computed.legs[index + legOffset];
+    const place = places.get(stop.stopId);
+    return {
+      stop,
+      index,
+      leg,
+      planned: leg === undefined ? undefined : legs[leg.index],
+      address: place?.address ?? null,
+      note: notes.get(stop.stopId) ?? null,
+      openingHours: place === undefined ? null : hoursOn(place, day),
+      conflicts: conflictsAtStop(computed.conflicts, stop.stopId),
+      last: index === listed.length - 1,
+    };
+  });
+  /**
+   * A stop added unfolds into the day, its card and the leg that comes to
+   * it, and a stop taken off folds away, rather than either appearing or
+   * going in one frame and moving the rest of the day at once. Another day
+   * opened is drawn as it is.
+   */
+  const folding = useFoldingList(stopRows, (row) => row.stop.stopId, day.id, computed);
+  /** The offer of a first stop, folding away as one arrives and unfolding as the last goes. */
+  const empty = useFoldingValue(day.stops.length === 0 ? formatDayDate(day.date) : null, day.id);
+  const problem = useFoldingValue(moveError ?? leaveError, "");
+
   const clearDrag = (): void => {
     setDragIndex(null);
     setOverIndex(null);
@@ -643,56 +679,66 @@ export function DayItinerary({
           is one, so the empty day's line runs from where the day starts to
           where it ends. The room every block keeps from the next is inside
           the empty day, beside its words. */}
-      {day.stops.length === 0 ? (
-        <EmptyDay dayName={formatDayDate(day.date)} onFindPlace={onFindPlace} />
-      ) : null}
+      {empty.shown === null ? null : (
+        <Fold fold={empty.fold} onDone={empty.done}>
+          <EmptyDay dayName={empty.shown} onFindPlace={onFindPlace} />
+        </Fold>
+      )}
 
-      <div className={busy ? "opacity-55" : ""} aria-busy={busy}>
-        {listed.map((stop, index) => {
-          const leg = computed.legs[index + legOffset];
-          const planned = leg === undefined ? undefined : legs[leg.index];
-          const place = places.get(stop.stopId);
+      <div data-stop-list className={busy ? "opacity-55" : ""} aria-busy={busy}>
+        {folding.rows.map(({ key, item: row, fold }) => {
+          /* A stop on its way off the day: drawn as it last was, as nothing
+             in particular, the pointer and the sheet gone from it, and as
+             the stop being carried if that is where it went. */
+          const going = fold === "out";
           return (
-            <Fragment key={stop.stopId}>
-              {leg === undefined || planned === undefined ? null : (
+            <Fold
+              key={key}
+              fold={fold}
+              onDone={(way) => {
+                folding.done(key, way);
+              }}
+            >
+              {row.leg === undefined || row.planned === undefined ? null : (
                 <LegRow
-                  leg={leg}
-                  planned={planned}
-                  hovered={hoveredLegIndex === leg.index}
+                  leg={row.leg}
+                  planned={row.planned}
+                  hovered={!going && hoveredLegIndex === row.leg.index}
                   onHover={onHoverLeg}
                   onChange={actions === null ? null : actions.changeLegMode}
                 />
               )}
               <StopCard
-                position={index + 1}
-                hovered={hoveredStopId === stop.stopId}
-                opened={openedStopId === stop.stopId}
+                position={row.index + 1}
+                hovered={!going && hoveredStopId === key}
+                opened={!going && openedStopId === key}
                 onHover={onHoverStop}
                 onOpen={() => {
-                  onOpenStop(stop.stopId);
+                  onOpenStop(key);
                 }}
-                index={index}
-                stop={stop}
-                address={place?.address ?? null}
-                note={notes.get(stop.stopId) ?? null}
-                openingHours={place === undefined ? null : hoursOn(place, day)}
-                conflicts={conflictsAtStop(computed.conflicts, stop.stopId)}
+                index={row.index}
+                stop={row.stop}
+                address={row.address}
+                note={row.note}
+                openingHours={row.openingHours}
+                conflicts={row.conflicts}
                 actions={actions}
-                leaveAt={index === 0 && day.start === null ? leaveAt : null}
+                leaveAt={!going && row.index === 0 && day.start === null ? leaveAt : null}
                 /* The next place is offered on the last card, as the next
-                   number under its disc, since that is where a place found in
-                   the search is added. The last as shown, so while a move is
-                   being saved it is on whichever card has been dropped last. */
-                onAddNext={index === listed.length - 1 ? onFindPlace : null}
-                dragging={dragIndex === index}
-                dragOver={overIndex === index && overDay === null}
-                aimed={movingTo === index && dragIndex === null && !busy}
+                   number under its disc, since that is where a place found
+                   in the search is added. The last as shown, so while a
+                   move is being saved it is on whichever card has been
+                   dropped last; a last card going keeps it as it folds. */
+                onAddNext={row.last ? onFindPlace : null}
+                dragging={going ? key === leaving : dragIndex === row.index}
+                dragOver={!going && overIndex === row.index && overDay === null}
+                aimed={!going && movingTo === row.index && dragIndex === null && !busy}
                 onDragStart={pickUp}
                 onDragOver={setOverIndex}
                 onDrop={drop}
                 onDragEnd={clearDrag}
               />
-            </Fragment>
+            </Fold>
           );
         })}
 
@@ -727,10 +773,12 @@ export function DayItinerary({
         onOpen={onOpenEndpoint}
       />
 
-      {(moveError ?? leaveError) === null ? null : (
-        <Notice role="alert" className="mt-3">
-            {moveError ?? leaveError}
-        </Notice>
+      {problem.shown === null ? null : (
+        <Fold fold={problem.fold} onDone={problem.done}>
+          <Notice role="alert" className="mt-3">
+            {problem.shown}
+          </Notice>
+        </Fold>
       )}
     </div>
   );

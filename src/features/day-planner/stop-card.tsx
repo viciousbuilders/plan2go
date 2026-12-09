@@ -8,7 +8,7 @@ import { formatDuration } from "@/core/time/minutes";
 import { ArrowRightIcon, ClockIcon, CloseIcon, GripIcon, InfoIcon } from "@/ui/icons";
 import type { DayActions } from "./day-actions";
 import { useDayDrop } from "./day-drop";
-import { ConflictNotice } from "./conflict-notice";
+import { ConflictNotices } from "./conflict-notice";
 import { formatDayTime } from "./format-day-time";
 import { StayPicker } from "./stay-picker";
 import { StopNote } from "./stop-note";
@@ -26,6 +26,8 @@ import {
   visibleBand,
 } from "./touch-carry";
 import { Notice } from "@/ui/notice";
+import { Fold, Unfolding } from "@/ui/fold";
+import { useFoldingValue } from "@/ui/use-folding";
 
 /**
  * What on a card answers the pointer on its own: anything pressed or typed in,
@@ -484,6 +486,14 @@ export function StopCard({
   };
 
   /**
+   * The next place offered under this card while it is the day's last,
+   * unfolding as it becomes the last and folding away as a stop is added
+   * after it, so the offer is seen to move down to the new last card rather
+   * than jumping there.
+   */
+  const next = useFoldingValue(onAddNext === null ? null : "next", stop.stopId);
+
+  /**
    * Where the stop being moved would go: the card a dragged one is over, or
    * the card a moving pill in the place sheet is aimed at, drawn the same,
    * since both are where the stop would land. Never the card being dragged.
@@ -727,9 +737,7 @@ export function StopCard({
             </span>
           )}
         </div>
-        {conflicts.map((conflict, at) => (
-          <ConflictNotice key={`${conflict.kind}-${String(at)}`} conflict={conflict} />
-        ))}
+        <ConflictNotices stopId={stop.stopId} conflicts={conflicts} gap={8} />
 
         {/* Laid out as if the wrapper were not there, since the note's
             offer keeps to its own width in the card's column. */}
@@ -748,11 +756,9 @@ export function StopCard({
           />
         </div>
 
-        {error === null ? null : (
-          <Notice role="alert">
-              {error}
-          </Notice>
-        )}
+        <Unfolding value={error} gap={8}>
+          {(words) => <Notice role="alert">{words}</Notice>}
+        </Unfolding>
 
       </div>
 
@@ -793,42 +799,44 @@ export function StopCard({
           land on nothing. Keeping focus where it is lets the click arrive,
           and moving to the search field then closes the note as before. It
           also keeps a press here from starting a drag of the card. */}
-      {onAddNext === null ? null : (
-        <button
-          type="button"
-          onMouseDown={(event) => {
-            event.preventDefault();
-          }}
-          onMouseEnter={() => {
-            onHover(null);
-          }}
-          onMouseLeave={() => {
-            onHover(stop.stopId);
-          }}
-          onClick={onAddNext}
-          title=""
-          aria-label={
-            stop.departure === null
-              ? `Add a place as stop ${String(position + 1)}`
-              : `Add a place as stop ${String(position + 1)}, after leaving ${stop.placeName} at ${formatDayTime(stop.departure)}`
-          }
-          className="group/next col-span-2 mt-[13px] grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-[13px] rounded-pill pr-[10px] text-left hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
-        >
-          <span
-            aria-hidden="true"
-            className="grid h-[30px] w-[30px] place-items-center rounded-pill border border-dashed border-terracotta/55 font-display text-body/none font-semibold text-terracotta-700 tabular-nums group-hover/next:border-terracotta"
+      {next.shown === null ? null : (
+        <Fold className="col-span-2" fold={next.fold} onDone={next.done}>
+          <button
+            type="button"
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onMouseEnter={() => {
+              onHover(null);
+            }}
+            onMouseLeave={() => {
+              onHover(stop.stopId);
+            }}
+            onClick={onAddNext ?? undefined}
+            title=""
+            aria-label={
+              stop.departure === null
+                ? `Add a place as stop ${String(position + 1)}`
+                : `Add a place as stop ${String(position + 1)}, after leaving ${stop.placeName} at ${formatDayTime(stop.departure)}`
+            }
+            className="group/next mt-[13px] grid w-full grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-[13px] rounded-pill pr-[10px] text-left hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
           >
-            {position + 1}
-          </span>
-          <span className="text-small/none font-semibold text-terracotta-700">
-            Add a place
-          </span>
-          {stop.departure === null ? null : (
-            <span className="text-micro/none whitespace-nowrap text-ink-muted tabular-nums">
-              from {formatDayTime(stop.departure)}
+            <span
+              aria-hidden="true"
+              className="grid h-[30px] w-[30px] place-items-center rounded-pill border border-dashed border-terracotta/55 font-display text-body/none font-semibold text-terracotta-700 tabular-nums group-hover/next:border-terracotta"
+            >
+              {position + 1}
             </span>
-          )}
-        </button>
+            <span className="text-small/none font-semibold text-terracotta-700">
+              Add a place
+            </span>
+            {stop.departure === null ? null : (
+              <span className="text-micro/none whitespace-nowrap text-ink-muted tabular-nums">
+                from {formatDayTime(stop.departure)}
+              </span>
+            )}
+          </button>
+        </Fold>
       )}
     </article>
   );

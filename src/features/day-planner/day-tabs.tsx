@@ -18,6 +18,7 @@ import { useDayCarry } from "./use-day-carry";
 import { useLocalToday } from "@/ui/use-local-today";
 import "./day-tabs.css";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 
 interface DayTabsProps {
   readonly days: readonly DayPlan[];
@@ -284,6 +285,12 @@ function CarriedDay({
  */
 const HOLDABLE = "select-none [-webkit-touch-callout:none]";
 
+/** A day sliding into the strip moves over the 250ms on the curve the chosen day's pill does. */
+const ARRIVAL: KeyframeAnimationOptions = {
+  duration: 250,
+  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+};
+
 export function DayTabs({
   days,
   selectedIndex,
@@ -294,6 +301,14 @@ export function DayTabs({
 }: DayTabsProps) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLDivElement | null>(null);
+  const addButton = useRef<HTMLButtonElement | null>(null);
+  /**
+   * The days the strip held when it was last drawn, and where the button
+   * that adds one stood then, for a day added since to slide in.
+   */
+  const drawn = useRef<{ readonly ids: ReadonlySet<string>; readonly addAt: number | null } | null>(
+    null,
+  );
   /**
    * Today on the reader's own clock, which is the day they mean by it. It
    * matches no day at all on a trip that has not started or is over, which
@@ -391,6 +406,51 @@ export function DayTabs({
       observer.disconnect();
     };
   }, [selectedIndex, days]);
+
+  /**
+   * A day added slides into the strip, rather than appearing at its end in
+   * one frame: the button that adds one moves along to where it now stands,
+   * and the new day is uncovered behind it from its left edge as it goes,
+   * over the 250ms on the curve the chosen day's pill moves on, so the day is
+   * seen to be put on the end. Days added together, the trip made longer,
+   * come in together. Only a day that was not there before moves: the strip
+   * as it is first drawn is drawn at once, and so is a reader who has asked
+   * for less motion.
+   */
+  useLayoutEffect(() => {
+    const before = drawn.current;
+    if (before === null || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const added = days.flatMap((day, index) => (before.ids.has(day.id) ? [] : [index]));
+    if (added.length === 0) {
+      return;
+    }
+    const uncover: Keyframe[] = [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }];
+    // The day's words drawn again in paper over a phone's sliding card,
+    // which come in with the card they are drawn over.
+    const inked = list.current?.querySelector(".day-slider-ink")?.children;
+    for (const index of added) {
+      tabs.current[index]?.animate(uncover, ARRIVAL);
+      inked?.item(index)?.animate(uncover, ARRIVAL);
+    }
+    const button = addButton.current;
+    const at = button?.offsetLeft ?? null;
+    if (button !== null && at !== null && before.addAt !== null && at !== before.addAt) {
+      button.animate(
+        [{ transform: `translateX(${String(before.addAt - at)}px)` }, { transform: "none" }],
+        ARRIVAL,
+      );
+    }
+  }, [days]);
+
+  /** Where the strip stands once drawn, for the next day added to slide in from. */
+  useLayoutEffect(() => {
+    drawn.current = {
+      ids: new Set(days.map((day) => day.id)),
+      addAt: addButton.current?.offsetLeft ?? null,
+    };
+  });
 
   /**
    * The day a moving pill is aimed at is brought into the strip, by the least
@@ -657,6 +717,7 @@ export function DayTabs({
         {onAddDay === null ? null : (
           <button
             type="button"
+            ref={addButton}
             onClick={add}
             disabled={adding}
             title="Add a day"
@@ -679,11 +740,13 @@ export function DayTabs({
         )}
       </div>
 
-      {error === null ? null : (
-        <Notice role="alert" className="mb-[7px]">
-          {error}
-        </Notice>
-      )}
+      <Unfolding value={error}>
+        {(words) => (
+          <Notice role="alert" className="mb-[7px]">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
 
       {lifted === null || carriedDay === undefined ? null : (
         <CarriedDay

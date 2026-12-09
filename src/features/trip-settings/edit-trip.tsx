@@ -7,6 +7,7 @@ import { daysBetween } from "@/core/time/zoned";
 import { PencilIcon } from "@/ui/icons";
 import { MENU_ITEM } from "@/ui/menu";
 import { Notice } from "@/ui/notice";
+import { Unfolding } from "@/ui/fold";
 import { daysLost } from "./days-lost";
 import type { DrawnRange } from "./month-calendar";
 import { MonthCalendar } from "./month-calendar";
@@ -145,11 +146,13 @@ function EditTripPage({
         }}
         className={`mt-[10px] ${NAME_FIELD}`}
       />
-      {refusal?.field === "title" ? (
-        <Notice role="alert" size="meta" className="mt-2">
-          {refusal.error}
-        </Notice>
-      ) : null}
+      <Unfolding value={refusal?.field === "title" ? refusal.error : null}>
+        {(words) => (
+          <Notice role="alert" size="meta" className="mt-2">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
 
       <div className="mt-6">
         <MonthCalendar
@@ -171,16 +174,20 @@ function EditTripPage({
       </p>
       {/* Said before the save rather than found out after it: the days past
           the new end go, and what is planned on them with them. */}
-      {lost === null ? null : (
-        <Notice role="alert" size="meta" className="mt-3">
-          {lost}
-        </Notice>
-      )}
-      {refusal !== null && refusal.field === null ? (
-        <Notice role="alert" size="meta" className="mt-3">
-          {refusal.error}
-        </Notice>
-      ) : null}
+      <Unfolding value={lost}>
+        {(words) => (
+          <Notice role="alert" size="meta" className="mt-3">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
+      <Unfolding value={refusal !== null && refusal.field === null ? refusal.error : null}>
+        {(words) => (
+          <Notice role="alert" size="meta" className="mt-3">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
       <button
         type="button"
         onClick={save}
