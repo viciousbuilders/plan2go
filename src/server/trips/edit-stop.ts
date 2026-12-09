@@ -1,6 +1,6 @@
 import type { DayId, DayPlan } from "@/core/model/day";
 import type { Stop } from "@/core/model/stop";
-import type { StopChanged, TripRepository } from "../repositories/trip-repository";
+import type { StopChanged, StopDayMoved, TripRepository } from "../repositories/trip-repository";
 import type { TravelFor } from "./leg-modes";
 import { refreshLegModes } from "./leg-modes";
 
@@ -199,12 +199,14 @@ function joined(day: DayPlan, stop: Stop, toPosition: number): DayPlan {
  * on the day it left, the one that now closes over where it was, and on the
  * day it joined, the one into it and the one out of it. Each is given the
  * fastest way, as after a reorder, and every other leg keeps the mode it had.
+ * A day that already holds as many stops as a day can is left as it is, and
+ * so is the day the stop was on.
  */
 export async function moveStopToDay(
   edit: StopEdit & { readonly dayId: DayId; readonly toPosition: number },
   repository: TripRepository,
   travelFor: TravelFor,
-): Promise<StopChanged> {
+): Promise<StopDayMoved> {
   const trip = await repository.findBySlug(edit.slug);
   const from = trip?.days.find((day) => day.stops.some((stop) => stop.id === edit.stopId));
   if (from?.id === edit.dayId) {
@@ -220,7 +222,7 @@ export async function moveStopToDay(
     toPosition: edit.toPosition,
   });
   const stop = from?.stops.find((candidate) => candidate.id === edit.stopId);
-  if (moved.status === "refused" || from === undefined || onto === undefined || stop === undefined) {
+  if (moved.status !== "changed" || from === undefined || onto === undefined || stop === undefined) {
     return moved;
   }
 

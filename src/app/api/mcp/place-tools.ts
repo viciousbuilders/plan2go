@@ -7,6 +7,7 @@ import { PLACE_KINDS } from "@/core/model/place-kind";
 import type { Trip } from "@/core/model/trip";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import type { PlacesProvider } from "@/core/ports/places-provider";
+import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { cityListWords } from "@/features/place-search/place-kinds";
 import { searchBias } from "@/features/place-search/search-bias";
 import {
@@ -178,7 +179,7 @@ export function registerPlaceTools(server: McpServer): void {
           .string()
           .trim()
           .min(2)
-          .max(100)
+          .max(MAX_SEARCH_LENGTH)
           .describe("The city's name, or at least its first two letters."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
@@ -233,7 +234,7 @@ export function registerPlaceTools(server: McpServer): void {
           .string()
           .trim()
           .min(2)
-          .max(100)
+          .max(MAX_SEARCH_LENGTH)
           .optional()
           .describe(
             "Words to search for, at least two letters: a name, a dish, a street. Leave out for what the city is known for.",

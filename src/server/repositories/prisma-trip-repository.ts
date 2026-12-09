@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { CityColors } from "@/core/model/city-colors";
 import { cityKey, settleCityColors } from "@/core/model/city-colors";
 import type { DayCity, DayEndpoint, DayPlan } from "@/core/model/day";
+import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import type { TravelMode } from "@/core/model/leg";
 import type { Place } from "@/core/model/place";
 import type { Stop } from "@/core/model/stop";
@@ -37,6 +38,7 @@ import type {
   NewStop,
   StopChanged,
   StopDayMove,
+  StopDayMoved,
   StopMove,
   StopRemoval,
   StopUpdate,
@@ -634,7 +636,7 @@ export const prismaTripRepository: TripRepository = {
     return { status: "changed" };
   },
 
-  async moveStopToDay(move: StopDayMove): Promise<StopChanged> {
+  async moveStopToDay(move: StopDayMove): Promise<StopDayMoved> {
     // Scoped to the tokens the browser holds, so finding the stop and the day
     // is also the check that this trip may be changed, and a day on another
     // trip moves nothing. Each comes back with its day's length, which is all
@@ -653,6 +655,9 @@ export const prismaTripRepository: TripRepository = {
     if (stop.dayId === day.id) {
       await reorderWithinDay(stop, move.toPosition);
       return { status: "changed" };
+    }
+    if (day._count.stops >= MAX_STOPS_PER_DAY) {
+      return { status: "full" };
     }
 
     // The stop is not on the day yet, so the end of the day is one place

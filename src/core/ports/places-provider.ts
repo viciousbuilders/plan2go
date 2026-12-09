@@ -2,6 +2,14 @@ import type { Box } from "../model/distance";
 import type { LatLng, Place, PlaceCard } from "../model/place";
 import type { PlaceKind } from "../model/place-kind";
 
+/**
+ * The longest search anyone can type: longer than any place's name with its
+ * street and its town, and short enough that a search is a search and not a
+ * way to fill our own table of answers with text of someone else's choosing.
+ * The fields stop at it, so a person never sees a search refused for it.
+ */
+export const MAX_SEARCH_LENGTH = 100;
+
 export interface PlaceSearchRequest {
   readonly query: string;
   /**

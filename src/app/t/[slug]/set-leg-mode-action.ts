@@ -6,6 +6,7 @@ import { TRAVEL_MODES } from "@/core/model/leg";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { setLegMode } from "@/server/trips/set-leg-mode";
+import { saveRefusal } from "./save-refusal";
 
 export interface SetLegModeState {
   readonly error: string | null;
@@ -26,6 +27,11 @@ const setLegModeSchema = z.object({
  * same sentence: telling them apart turns this into a way to test slugs.
  */
 export async function setLegModeAction(input: unknown): Promise<SetLegModeState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { error: refusal };
+  }
+
   const parsed = setLegModeSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "That way of travelling could not be read. Choose it again." };

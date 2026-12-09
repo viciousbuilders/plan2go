@@ -8,6 +8,7 @@ import type {
   LegModeUpdate,
   StopChanged,
   StopDayMove,
+  StopDayMoved,
   StopMove,
   TripRepository,
 } from "../repositories/trip-repository";
@@ -75,6 +76,7 @@ const E = stop("e");
 function repositoryFor(
   trip: Trip,
   answer: StopChanged = { status: "changed" },
+  dayAnswer: StopDayMoved = answer,
 ): {
   readonly repository: TripRepository;
   readonly dayMoves: StopDayMove[];
@@ -115,7 +117,7 @@ function repositoryFor(
       },
       moveStopToDay: (move) => {
         dayMoves.push(move);
-        return Promise.resolve(answer);
+        return Promise.resolve(dayAnswer);
       },
     },
   };
@@ -209,6 +211,23 @@ describe("moveStopToDay", () => {
     );
 
     expect(moved).toEqual({ status: "refused" });
+    expect(modes).toEqual([]);
+  });
+
+  it("changes no way of travelling on either day when the day it would join is full", async () => {
+    const { repository, modes } = repositoryFor(
+      tripOf([day("one", [A, B, C]), day("two", [D, E])]),
+      { status: "changed" },
+      { status: "full" },
+    );
+
+    const moved = await moveStopToDay(
+      { slug: SLUG, editKeyHash: HASH, stopId: "b", dayId: "two", toPosition: 0 },
+      repository,
+      travelFor,
+    );
+
+    expect(moved).toEqual({ status: "full" });
     expect(modes).toEqual([]);
   });
 

@@ -13,7 +13,7 @@ import { deleteTrip } from "@/server/trips/delete-trip";
 import type { TripSettings } from "@/server/trips/trip-settings-input";
 import { tripSettingsSchema } from "@/server/trips/trip-settings-input";
 import { updateTripSettings } from "@/server/trips/update-trip-settings";
-import { answer, guarded, originOf, refuse } from "./tool-call";
+import { answer, guarded, originOf, overSaveBudget, refuse } from "./tool-call";
 import type { Refusal } from "./trip-edit";
 import {
   afterChange,
@@ -73,11 +73,15 @@ export function registerSettingsTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, name }) =>
+    async ({ link, name }, ctx) =>
       guarded(
         "MCP rename_trip failed",
         "Could not name the trip. Read it with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -134,6 +138,10 @@ export function registerSettingsTools(server: McpServer): void {
         "MCP set_trip_dates failed",
         "Could not change the trip's dates. Read the trip with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -202,11 +210,15 @@ export function registerSettingsTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link }) =>
+    async ({ link }, ctx) =>
       guarded(
         "MCP add_day failed",
         "Could not add the day. Read the trip with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -250,11 +262,15 @@ export function registerSettingsTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link }) =>
+    async ({ link }, ctx) =>
       guarded(
         "MCP delete_trip failed",
         "Could not delete the trip. Read it with get_trip to see whether it is still there before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;

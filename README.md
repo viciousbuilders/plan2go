@@ -172,7 +172,7 @@ Every deployment serves a [Model Context Protocol](https://modelcontextprotocol.
 > The tools that change a trip take its editing link, so anyone who can read the conversation can change or delete that trip. Give an assistant the editing link only in a conversation you keep to yourself.
 
 > [!NOTE]
-> Every call is counted by IP address: 60 requests a minute on the MCP route itself, and the pages' own budgets for searches, place lookups and new trips. Some apps, claude.ai and ChatGPT among them, call from their maker's servers rather than from your computer, so everyone using one deployment from the same app shares those budgets.
+> Every call is counted by IP address, or for IPv6 by the /64 network the address is on: 60 requests a minute on the MCP route itself, and the pages' own budgets for searches, place lookups, new trips and changes to a trip, 60 changes a minute shared with the planner. Some apps, claude.ai and ChatGPT among them, call from their maker's servers rather than from your computer, so everyone using one deployment from the same app shares those budgets.
 
 ## Project layout
 

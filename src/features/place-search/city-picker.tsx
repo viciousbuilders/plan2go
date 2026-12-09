@@ -7,6 +7,7 @@ import type { DayCity } from "@/core/model/day";
 import type { CityIdentity } from "@/core/model/day-city";
 import { sameCity } from "@/core/model/day-city";
 import { formatDistance } from "@/core/model/distance";
+import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { CheckIcon, ChevronDownIcon, PinIcon, SearchIcon } from "@/ui/icons";
 import { CityDot, cityColor } from "@/ui/city-dot";
 import { Notice } from "@/ui/notice";
@@ -491,6 +492,7 @@ export function CityPicker({
                 ref={field}
                 id={`${panelId}-field`}
                 type="text"
+                maxLength={MAX_SEARCH_LENGTH}
                 role="combobox"
                 autoComplete="off"
                 placeholder="Search for a city"

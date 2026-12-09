@@ -6,6 +6,7 @@ import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { addDay } from "@/server/trips/add-day";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
+import { saveRefusal } from "./save-refusal";
 
 export interface AddDayState {
   readonly error: string | null;
@@ -23,6 +24,11 @@ const addDaySchema = z.object({
  * apart turns this into a way to test slugs.
  */
 export async function addDayAction(input: unknown): Promise<AddDayState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { error: refusal };
+  }
+
   const parsed = addDaySchema.safeParse(input);
   if (!parsed.success) {
     return { error: "This trip could not be read. Reload the page." };

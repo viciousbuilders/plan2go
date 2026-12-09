@@ -11,6 +11,7 @@ import { googleMapsApiKey } from "@/server/places/google-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import type { CitySet } from "@/server/trips/set-day-city";
 import { setDayCity } from "@/server/trips/set-day-city";
+import { saveRefusal } from "./save-refusal";
 
 /**
  * Why the day did not move, or the city it is in now, so the pill can say it
@@ -36,6 +37,11 @@ const citySchema = z.object({
  * turns this into a way to test slugs.
  */
 export async function setDayCityAction(input: unknown): Promise<DayCityState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { error: refusal };
+  }
+
   const parsed = citySchema.safeParse(input);
   if (!parsed.success) {
     return { error: "That city could not be read. Search for it again." };

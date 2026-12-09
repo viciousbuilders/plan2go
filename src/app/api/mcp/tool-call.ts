@@ -1,6 +1,7 @@
 import type { CallToolResult, ServerContext } from "@modelcontextprotocol/server";
 import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
 import type { RateLimitPolicy } from "@/server/rate-limit/window";
+import { SAVE_POLICY, SAVE_ROUTE } from "@/server/trips/save-budget";
 
 /** Said by any tool that needs the places provider, on a server with no key for it. */
 export const NO_PLACE_SEARCH = "Place search is not switched on for this server.";
@@ -68,6 +69,15 @@ export async function overBudget(
   return refuse(
     `Too many ${asking.many} from this connection. Wait ${String(limit.retryAfterSeconds)} seconds and ${asking.again}.`,
   );
+}
+
+/**
+ * Spent by every tool that changes a trip, from the budget the planner's own
+ * changes spend, so a person and a model working on trips from the same
+ * connection are held to one count between them.
+ */
+export function overSaveBudget(ctx: ServerContext): Promise<CallToolResult | null> {
+  return overBudget(ctx, SAVE_ROUTE, SAVE_POLICY, { many: "changes", again: "try it again" });
 }
 
 /**

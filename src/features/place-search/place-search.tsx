@@ -7,6 +7,7 @@ import type { DayCity } from "@/core/model/day";
 import type { CityIdentity } from "@/core/model/day-city";
 import type { PlaceKind } from "@/core/model/place-kind";
 import type { LatLng, Place } from "@/core/model/place";
+import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { CloseIcon, SearchIcon } from "@/ui/icons";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import { Notice } from "@/ui/notice";
@@ -802,6 +803,7 @@ export function PlaceSearch({
             id={fieldId}
             ref={field}
             type="text"
+            maxLength={MAX_SEARCH_LENGTH}
             role="combobox"
             autoComplete="off"
             // The keyboard's own key says "search" rather than "return". It

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { infer as Infer } from "zod/mini";
 import { array, nullable, object, safeParse, string } from "zod/mini";
 import type { LatLng } from "@/core/model/place";
+import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { SearchIcon } from "@/ui/icons";
 
 /** Long enough that typing does not spend money on every letter. */
@@ -164,6 +165,7 @@ export function EndpointPicker({
         <input
           ref={input}
           type="text"
+          maxLength={MAX_SEARCH_LENGTH}
           role="combobox"
           autoComplete="off"
           aria-label={label}

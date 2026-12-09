@@ -6,6 +6,7 @@ import { z } from "zod";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { deleteTrip } from "@/server/trips/delete-trip";
+import { saveRefusal } from "./save-refusal";
 
 export interface DeleteTripState {
   readonly error: string | null;
@@ -27,6 +28,11 @@ const deleteTripSchema = z.object({
  * because telling them apart turns this into a way to test slugs.
  */
 export async function deleteTripAction(input: unknown): Promise<DeleteTripState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { error: refusal };
+  }
+
   const parsed = deleteTripSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "This trip could not be read. Reload the page." };

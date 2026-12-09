@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import type { PlaceSearchRequest } from "@/core/ports/places-provider";
+import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import {
   cachedSearch,
   keepSearch,
@@ -10,8 +11,11 @@ import {
 import { placesRead } from "../places-read";
 
 const querySchema = z.object({
-  /** Every field asking this waits for two letters, so fewer is not one of ours. */
-  q: z.string().trim().min(2),
+  /**
+   * Every field asking this waits for two letters, so fewer is not one of
+   * ours, and stops at the longest search, so more is not one either.
+   */
+  q: z.string().trim().min(2).max(MAX_SEARCH_LENGTH),
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),
   limit: z.coerce.number().int().min(1).max(10).default(5),

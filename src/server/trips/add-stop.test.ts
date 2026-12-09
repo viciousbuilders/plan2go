@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DayEndpoint, DayPlan } from "@/core/model/day";
+import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import type { LegResolution, TravelRequest } from "@/core/model/leg";
 import type { Place } from "@/core/model/place";
 import type { Stop } from "@/core/model/stop";
@@ -213,6 +214,44 @@ describe("addStopFromSearch", () => {
     expect(places.asked).toEqual([]);
     expect(warmed).toEqual([]);
     expect(added).toEqual([]);
+  });
+
+  it("turns a full day away before anything is paid for", async () => {
+    const full = Array.from({ length: MAX_STOPS_PER_DAY }, (_, at) => ({
+      ...MARKET,
+      id: `stop-${String(at)}`,
+    }));
+    const { repository, added } = repositoryFor(tripOf([day({ stops: full })]));
+    const places = placesKnowingGarden();
+    const warmed: (readonly DayPlan[])[] = [];
+
+    const result = await addStopFromSearch(request(), repository, places.provider, (days) => {
+      warmed.push(days);
+      return Promise.resolve(tenMinutes());
+    });
+
+    expect(result).toEqual({ status: "day-full" });
+    expect(places.asked).toEqual([]);
+    expect(warmed).toEqual([]);
+    expect(added).toEqual([]);
+  });
+
+  it("adds to a day one short of full", async () => {
+    const nearly = Array.from({ length: MAX_STOPS_PER_DAY - 1 }, (_, at) => ({
+      ...MARKET,
+      id: `stop-${String(at)}`,
+    }));
+    const { repository, added } = repositoryFor(tripOf([day({ stops: nearly })]));
+
+    const result = await addStopFromSearch(
+      request(),
+      repository,
+      placesKnowingGarden().provider,
+      () => Promise.resolve(tenMinutes()),
+    );
+
+    expect(result).toEqual({ status: "added", placeName: "garden" });
+    expect(added).toHaveLength(1);
   });
 
   it("reads what is known about the legs of the day the stop goes on, and no other", async () => {

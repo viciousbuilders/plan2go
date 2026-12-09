@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { formatDuration } from "@/core/time/minutes";
 import {
@@ -12,7 +13,7 @@ import {
   setStopStay,
 } from "@/server/trips/edit-stop";
 import { travelProviderFor } from "@/app/t/[slug]/travel";
-import { guarded, refuse } from "./tool-call";
+import { guarded, overSaveBudget, refuse } from "./tool-call";
 import { noSuchDay } from "./trip-link";
 import {
   afterChange,
@@ -46,11 +47,15 @@ export function registerStopTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day, stop }) =>
+    async ({ link, day, stop }, ctx) =>
       guarded(
         "MCP remove_stop failed",
         "Could not remove the stop. Read the day with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -107,11 +112,15 @@ export function registerStopTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day, stop, to }) =>
+    async ({ link, day, stop, to }, ctx) =>
       guarded(
         "MCP move_stop failed",
         "Could not move the stop. Read the day with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -183,11 +192,15 @@ export function registerStopTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day, stop, to_day, to }) =>
+    async ({ link, day, stop, to_day, to }, ctx) =>
       guarded(
         "MCP move_stop_to_day failed",
         "Could not move the stop. Read the trip with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -223,6 +236,11 @@ export function registerStopTools(server: McpServer): void {
           );
           if (moved.status === "refused") {
             return refuse(NOT_YOURS);
+          }
+          if (moved.status === "full") {
+            return refuse(
+              `Day ${String(to_day)} already has ${String(MAX_STOPS_PER_DAY)} stops, which is as many as a day holds. Take one off it with remove_stop first, or move this stop to another day.`,
+            );
           }
           // Where it landed, read back rather than worked out here, as
           // move_stop says it.
@@ -267,11 +285,15 @@ export function registerStopTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day, stop, minutes }) =>
+    async ({ link, day, stop, minutes }, ctx) =>
       guarded(
         "MCP set_time_at_place failed",
         "Could not change the time at the place. Read the day with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -331,11 +353,15 @@ export function registerStopTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day, stop, note }) =>
+    async ({ link, day, stop, note }, ctx) =>
       guarded(
         "MCP set_note failed",
         "Could not write the note. Read the day with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;

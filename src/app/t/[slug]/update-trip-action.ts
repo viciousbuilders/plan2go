@@ -6,6 +6,7 @@ import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { tripSettingsSchema } from "@/server/trips/trip-settings-input";
 import { updateTripSettings } from "@/server/trips/update-trip-settings";
+import { saveRefusal } from "./save-refusal";
 
 const editKeySchema = z.string().regex(EDIT_KEY_PATTERN);
 
@@ -29,6 +30,11 @@ export async function updateTripAction(
   _previous: TripSettingsState,
   formData: FormData,
 ): Promise<TripSettingsState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { saved: false, error: refusal, field: null };
+  }
+
   const key = editKeySchema.safeParse(formData.get("editKey"));
   if (!key.success) {
     return {

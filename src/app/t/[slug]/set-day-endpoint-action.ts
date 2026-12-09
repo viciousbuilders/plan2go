@@ -8,6 +8,7 @@ import { googleMapsApiKey } from "@/server/places/google-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { setDayEndpoint } from "@/server/trips/set-day-endpoint";
 import { travelProviderFor } from "./travel";
+import { saveRefusal } from "./save-refusal";
 
 export interface DayEndpointState {
   readonly error: string | null;
@@ -33,6 +34,11 @@ const endpointSchema = z.object({
  * this into a way to test slugs.
  */
 export async function setDayEndpointAction(input: unknown): Promise<DayEndpointState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { error: refusal };
+  }
+
   const parsed = endpointSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "That place could not be read. Search again." };

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { deleteDay } from "@/server/trips/delete-day";
+import { saveRefusal } from "./save-refusal";
 
 export interface DeleteDayState {
   readonly error: string | null;
@@ -26,6 +27,11 @@ const deleteSchema = z.object({
  * apart turns this into a way to test slugs.
  */
 export async function deleteDayAction(input: unknown): Promise<DeleteDayState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { error: refusal };
+  }
+
   const parsed = deleteSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "That change could not be read. Try it again." };

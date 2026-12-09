@@ -23,7 +23,15 @@ import { setDayStart } from "@/server/trips/set-day-start";
 import { setLegMode } from "@/server/trips/set-leg-mode";
 import { swapDays } from "@/server/trips/swap-days";
 import { travelProviderFor } from "@/app/t/[slug]/travel";
-import { answer, guarded, NO_PLACE_SEARCH, originOf, overBudget, refuse } from "./tool-call";
+import {
+  answer,
+  guarded,
+  NO_PLACE_SEARCH,
+  originOf,
+  overBudget,
+  overSaveBudget,
+  refuse,
+} from "./tool-call";
 import {
   afterChange,
   dayInput,
@@ -80,11 +88,15 @@ export function registerDayTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day, to, mode }) =>
+    async ({ link, day, to, mode }, ctx) =>
       guarded(
         "MCP set_travel_mode failed",
         "Could not change how the leg is travelled. Read the day with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -168,6 +180,10 @@ export function registerDayTools(server: McpServer): void {
         "MCP set_day_endpoint failed",
         "Could not change where the day starts or ends. Check the place id came from find_places, and read the day with get_trip before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -263,6 +279,10 @@ export function registerDayTools(server: McpServer): void {
         "MCP set_day_city failed",
         "Could not move the day to the city. Check the city is a place id from find_cities, and read the trip with get_trip before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -340,11 +360,15 @@ export function registerDayTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day }) =>
+    async ({ link, day }, ctx) =>
       guarded(
         "MCP clear_day failed",
         "Could not reset the day. Read the trip with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -404,6 +428,10 @@ export function registerDayTools(server: McpServer): void {
         "MCP delete_day failed",
         "Could not delete the day. Read the trip with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -469,11 +497,15 @@ export function registerDayTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day, with_day }) =>
+    async ({ link, day, with_day }, ctx) =>
       guarded(
         "MCP swap_days failed",
         "Could not swap the days. Read the trip with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           if (day === with_day) {
             return refuse(
               `Day ${String(day)} was named twice, so there is nothing to swap. Name two different days.`,
@@ -534,11 +566,15 @@ export function registerDayTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async ({ link, day, time }) =>
+    async ({ link, day, time }, ctx) =>
       guarded(
         "MCP set_leaving_time failed",
         "Could not change when the day leaves. Read the day with get_trip to see where it stands before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const minutes = parseClock(time);
           if (minutes === null) {
             return refuse(

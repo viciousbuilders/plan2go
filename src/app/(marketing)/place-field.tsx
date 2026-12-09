@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 // zod/mini, by name: this file reaches the browser, and the classic import
 // carries every locale zod has with it. See export-query.ts.
 import { array, nullable, object, optional, safeParse, string } from "zod/mini";
+import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { SearchIcon } from "@/ui/icons";
 import { useDropPanel } from "@/ui/use-drop-panel";
 import { useOutsidePress } from "@/ui/use-outside-press";
@@ -324,6 +325,7 @@ export function PlaceField({ id, name, label, placeholder, chosen, onChange }: P
         <input
           id={id}
           type="text"
+          maxLength={MAX_SEARCH_LENGTH}
           role="combobox"
           autoComplete="off"
           aria-expanded={listed}

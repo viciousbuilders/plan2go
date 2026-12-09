@@ -1,4 +1,5 @@
 import type { DayId, DayPlan } from "@/core/model/day";
+import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import type { TravelMode } from "@/core/model/leg";
 import type { LatLng, Place } from "@/core/model/place";
 import type { Stop } from "@/core/model/stop";
@@ -65,7 +66,9 @@ export interface AddStopRequest {
 export type AddStopResult =
   | { readonly status: "added"; readonly placeName: string }
   | { readonly status: "refused" }
-  | { readonly status: "no-such-place" };
+  | { readonly status: "no-such-place" }
+  /** The day already holds as many stops as a day can. */
+  | { readonly status: "day-full" };
 
 /**
  * Where the leg to a new stop starts: the stop before it, or the point the day
@@ -135,6 +138,10 @@ export async function addStopFromSearch(
 
   // Only the day the stop goes on is timed, so only its legs are read.
   const day = trip?.days.find((candidate) => candidate.id === request.dayId);
+  // A full day is turned away before the place or any leg of it is paid for.
+  if (day !== undefined && day.stops.length >= MAX_STOPS_PER_DAY) {
+    return { status: "day-full" };
+  }
   const [place, travel] = await Promise.all([
     stored ?? provider.details(request.providerPlaceId, request.session),
     travelFor(day === undefined ? [] : [day]),

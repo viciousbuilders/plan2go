@@ -10,6 +10,17 @@ export type DayId = string;
  */
 export const DEFAULT_START_AT_MINUTES = 9 * 60;
 
+/**
+ * The most stops a day holds.
+ *
+ * More than a day can be lived: half an hour at each of thirty, with no time
+ * at all to get between them, is fifteen hours. It is there for the bill.
+ * Every leg of a day is timed by Google, and a change to a day times the legs
+ * after it again, so a day with no end to its stops is a change with no end
+ * to what it costs.
+ */
+export const MAX_STOPS_PER_DAY = 30;
+
 /** A calendar date as YYYY-MM-DD in the trip time zone. */
 export type IsoDate = string;
 

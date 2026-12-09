@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
+import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { googleMapsApiKey } from "@/server/places/google-key";
 import { placeDetailsFor } from "@/server/places/place-details";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { addStopFromSearch } from "@/server/trips/add-stop";
+import { saveRefusal } from "./save-refusal";
 import { travelProviderFor } from "./travel";
 
 export interface AddStopState {
@@ -31,6 +33,11 @@ const addStopSchema = z.object({
  * same sentence: telling them apart turns this into a way to test slugs.
  */
 export async function addStopAction(input: unknown): Promise<AddStopState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { added: null, error: refusal };
+  }
+
   const parsed = addStopSchema.safeParse(input);
   if (!parsed.success) {
     return { added: null, error: "That place could not be read. Search again." };
@@ -63,6 +70,12 @@ export async function addStopAction(input: unknown): Promise<AddStopState> {
 
   if (result.status === "no-such-place") {
     return { added: null, error: "That place could not be found. Search for it again." };
+  }
+  if (result.status === "day-full") {
+    return {
+      added: null,
+      error: `This day already has ${String(MAX_STOPS_PER_DAY)} stops, which is as many as a day holds. Take one off, or put this place on another day.`,
+    };
   }
   if (result.status === "refused") {
     return {

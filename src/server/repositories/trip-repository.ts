@@ -234,6 +234,9 @@ export type StopChanged =
   | { readonly status: "changed" }
   | { readonly status: "refused" };
 
+/** A stop moved onto another day, which is turned away when that day is already full. */
+export type StopDayMoved = StopChanged | { readonly status: "full" };
+
 /**
  * The contract between the app and storage. Implementations translate Prisma
  * rows into the core model, so nothing above this line ever sees a Prisma type.
@@ -352,7 +355,8 @@ export interface TripRepository {
    * last. Its time there and its note go with it. The stops after it on the
    * day it left close the gap and the stops from where it lands make room, so
    * both days stay numbered from the top without a gap. A day on another trip
-   * moves nothing, and the day it is on already is a move within that day.
+   * moves nothing, and the day it is on already is a move within that day. A
+   * day that already holds as many stops as a day can takes no more.
    */
-  moveStopToDay(move: StopDayMove): Promise<StopChanged>;
+  moveStopToDay(move: StopDayMove): Promise<StopDayMoved>;
 }

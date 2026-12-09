@@ -6,6 +6,7 @@ import { MINUTES_PER_DAY } from "@/core/time/minutes";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { setDayStart } from "@/server/trips/set-day-start";
+import { saveRefusal } from "./save-refusal";
 
 export interface SetDayStartState {
   readonly error: string | null;
@@ -26,6 +27,11 @@ const setDayStartSchema = z.object({
  * into a way to test slugs.
  */
 export async function setDayStartAction(input: unknown): Promise<SetDayStartState> {
+  const refusal = await saveRefusal();
+  if (refusal !== null) {
+    return { error: refusal };
+  }
+
   const parsed = setDayStartSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "That time could not be read. Choose it again." };

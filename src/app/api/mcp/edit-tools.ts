@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
 import { createGoogleTimeZoneProvider } from "@/adapters/time-zone/google-time-zone";
+import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import { computeTrip } from "@/features/day-planner/compute-trip";
 import { googleMapsApiKey } from "@/server/places/google-key";
@@ -22,6 +23,7 @@ import {
   NO_PLACE_SEARCH,
   originOf,
   overBudget,
+  overSaveBudget,
   refuse,
 } from "./tool-call";
 import {
@@ -165,6 +167,10 @@ export function registerEditTools(server: McpServer): void {
         "MCP add_place failed",
         "Could not add the place. Check the place id came from find_places, and read the day with get_trip before trying again.",
         async () => {
+          const overSaves = await overSaveBudget(ctx);
+          if (overSaves !== null) {
+            return overSaves;
+          }
           const edit = editLinkFrom(link);
           if ("refusal" in edit) {
             return edit.refusal;
@@ -205,6 +211,11 @@ export function registerEditTools(server: McpServer): void {
           if (added.status === "no-such-place") {
             return refuse(
               "That place could not be found. Find it again with find_places and pass the place id it gives.",
+            );
+          }
+          if (added.status === "day-full") {
+            return refuse(
+              `Day ${String(day)} already has ${String(MAX_STOPS_PER_DAY)} stops, which is as many as a day holds. Take one off with remove_stop, or add this place to another day.`,
             );
           }
           return afterChange(
