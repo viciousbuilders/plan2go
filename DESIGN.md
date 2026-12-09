@@ -1575,7 +1575,9 @@ interactive element.
 The keys move through the page as the pointer does. A panel opened from a control, a
 menu, a picker, a calendar or a list under a field, closes when the focus goes on out
 of it, by Tab or Shift and Tab, as it closes for a press outside it, and a choice made
-in it is written once. A question or a panel over the whole page, with the page
+in it is written once. A picker's columns, **Leave at**'s and a stop's time's, close on
+Escape from the control that opened them as well as from inside them, the focus on
+the control either way, and the press goes no further. A question or a panel over the whole page, with the page
 dimmed behind it, keeps Tab going round inside it until it is answered or put away,
 and Escape hands the focus back to what opened it; so does Escape in the place sheet,
 in a leg's ways, which fold, and in the search for a day's end, which, put away by

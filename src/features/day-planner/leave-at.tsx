@@ -235,6 +235,16 @@ export function LeaveAt({
         aria-expanded={open}
         aria-label={`Leave at ${shown}`}
         disabled={saving}
+        // Escape puts the columns away from here as well as from inside
+        // them, the focus staying where it is. One layer for one press, so
+        // nothing further out hears it too.
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          }
+        }}
         onClick={() => {
           if (open) {
             close();

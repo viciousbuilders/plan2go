@@ -104,6 +104,16 @@ export function StayPicker({ placeName, value, disabled, onChoose }: StayPickerP
         // hr" on a card of times does not say whose hour it is. On the button
         // alone, so the columns it opens do not say it over every choice.
         title="Time at this place"
+        // Escape puts the columns away from here as well as from inside
+        // them, the focus staying where it is. One layer for one press, so
+        // nothing further out hears it too.
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          }
+        }}
         onClick={() => {
           if (open) {
             close();
