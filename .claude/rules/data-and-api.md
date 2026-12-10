@@ -15,6 +15,9 @@ Check the cache before any paid call. The cache is our own table, keyed by exact
 inputs that determine the answer and nothing else. A cache keyed by something the
 caller can vary freely is not a cache.
 
+Except a picture. Google's photos and drawn maps are passed on and never stored, so there
+is no cache to check: ask for one only when somebody can see it.
+
 Rate limit every public route handler by IP, from the first commit rather than before
 launch.
 

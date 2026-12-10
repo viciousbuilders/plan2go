@@ -10,7 +10,7 @@ import type { PlannedDay } from "../compute-trip";
  */
 export type DayMapSources = Readonly<Record<string, string>>;
 
-/** Our own map route, which draws the day once and keeps it. */
+/** Our own map route, which has the day drawn and passes the picture on. */
 export function staticMapUrl(slug: string, dayId: string): string {
   return `/api/map/static?slug=${encodeURIComponent(slug)}&day=${encodeURIComponent(dayId)}`;
 }

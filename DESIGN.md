@@ -1100,8 +1100,15 @@ going up and out that the legs' links have, 4px after the words, on a desk and a
 alike. Any picture opens as large as the window allows, with the next and the last a
 press or an arrow key away. Nothing in the sheet changes the trip. It is asked for when
 opened and never before, because it is the dearest question the place provider answers,
-and it is shown whole once its words and pictures are all here rather than as they
-arrive. Every picture and rating in it is credited to where it came from.
+and it is shown whole once its words and the pictures in sight are all here rather than as
+they arrive. A picture is asked for when it is first in sight, since each is paid for every
+time: further along the strip a picture is a tile of `paper-sunken`, its own size from the
+start, until it is scrolled to and arrives. Opened large, a picture the strip has shown is
+there at once, soft, and sharpens; one it has not is drawn as it comes, on a frame of paper
+at 10 percent already its own shape. A picture that does not come is left out of the sheet as
+though the place never had it, with no broken mark and no gap, and where none came a line at
+the meta step in the strip's place says so and where they can be seen. Every picture and rating in it is credited to where it
+came from.
 
 A trip can move between cities, so every day is in one: its own once it has been moved,
 and the city the trip was opened in until then.

@@ -1,4 +1,4 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
 import { reportFailure } from "@/app/report-failure";
@@ -9,7 +9,7 @@ import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
 import type { RateLimitPolicy } from "@/server/rate-limit/window";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 
-/** A sheet draws ten pictures, and a person opens a handful of places in a sitting. */
+/** A sheet has ten pictures at most, and a person opens a handful of places in a sitting. */
 const POLICY: RateLimitPolicy = { windowSeconds: 60, maxRequests: 300 };
 
 const ROUTE = "places-photo";
@@ -35,17 +35,15 @@ const querySchema = z.object({
 
 /**
  * One picture of a place, served from here so the provider's key never
- * reaches the browser. The browser may keep it for the day; our own table
- * keeps it for the month the terms allow, so a picture is paid for once
- * however many times the place is opened. A place not on the trip is shown
- * to whoever holds the edit key, as its card is.
+ * reaches the browser. Passed on and not kept: the reader's own browser may
+ * hold it for the day, so a place closed and opened again is not paid for
+ * twice, and nobody else does. A place not on the trip is shown to whoever
+ * holds the edit key, as its card is.
  *
  * The bytes go out as they come in. A picture at the viewer's size is over a
  * megabyte and the provider hands it over slowly, and the person waiting is
  * looking at a soft copy until the last of it lands, so nothing here holds
- * the stream: not reading it whole first, and not the copy for our own
- * table, which is filled off the same stream and finished after the answer
- * has gone.
+ * the stream.
  */
 export async function GET(request: Request): Promise<Response> {
   // Counted before anything else is read, so a connection over its limit is
@@ -81,25 +79,19 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   try {
-    const served = await placePhotoFor(id, at, width, createGooglePlacesProvider({ apiKey }));
-    if (served === null) {
+    const image = await placePhotoFor(id, at, width, createGooglePlacesProvider({ apiKey }));
+    if (image === null) {
       return new Response(null, { status: 404 });
     }
-    if (served.kept !== null) {
-      // Already under way; this only keeps the process alive until it is
-      // done, which on a platform that stops a function at its last byte
-      // is the difference between a copy kept and a copy paid for again.
-      after(served.kept);
-    }
     const headers = new Headers({
-      "Content-Type": served.image.contentType,
+      "Content-Type": image.contentType,
       "Cache-Control": "private, max-age=86400",
     });
-    if (served.image.byteLength !== null) {
+    if (image.byteLength !== null) {
       // So the browser knows how far along a picture it is drawing softly is.
-      headers.set("Content-Length", String(served.image.byteLength));
+      headers.set("Content-Length", String(image.byteLength));
     }
-    return new Response(served.image.body, { headers });
+    return new Response(image.body, { headers });
   } catch (cause) {
     reportFailure("Place photo failed", cause);
     return NextResponse.json({ error: "Could not reach the place service." }, { status: 502 });

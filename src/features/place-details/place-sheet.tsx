@@ -17,6 +17,7 @@ import {
 } from "@/ui/icons";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import { PhotoViewer } from "./photo-viewer";
+import { usePicturesInSight } from "./use-pictures-in-sight";
 import "./place-sheet.css";
 import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
@@ -117,7 +118,7 @@ function widthAt(at: number): number {
  * The viewer's choices for one picture, each labelled with the width it
  * really comes back at. The provider scales a picture down and never up, so
  * the list stops at the first width the picture does not reach: past that
- * would be the same picture under another name, paid for and kept twice.
+ * would be the same picture under another name, paid for twice.
  */
 function viewSrcSet(of: Pictured, at: number, photo: PlacePhoto): string {
   const choices: string[] = [];
@@ -314,8 +315,10 @@ export function PlaceSheet({
       ? { status: "refused", sentence: "Nothing more is known about this place." }
       : { status: "asking" },
   );
-  /** Whether every picture the card names has answered, one way or the other. */
+  /** Whether every picture in sight as the sheet opened has answered, one way or the other. */
   const [pictured, setPictured] = useState(false);
+  /** The pictures that have answered, by position, and of those the ones that came. */
+  const [settled, setSettled] = useState<ReadonlyMap<number, "came" | "failed">>(new Map());
   /** Which picture is open across the window, counted from zero, or none. */
   const [viewing, setViewing] = useState<number | null>(null);
   /** What went wrong changing the day, under the button that tried. */
@@ -362,6 +365,21 @@ export function PlaceSheet({
   const watchSheet = useScrollBar("y");
   const watchStrip = useScrollBar("x");
 
+  /**
+   * The card is laid out as soon as it is here, out of sight until its first
+   * pictures are: which those are is a matter of what fits, and that is only
+   * known of a sheet that has been laid out.
+   */
+  const inSight = usePicturesInSight(
+    sheet,
+    asked.status === "answered" && asked.card.photos.length > 0,
+  );
+  // Settled once and for good. A picture the strip is later scrolled to comes
+  // into a sheet already being read, which does not go away to wait for it.
+  // Adjusted during the render, so the sheet is never painted a frame late.
+  if (!pictured && inSight !== null && [...inSight].every((at) => settled.has(at))) {
+    setPictured(true);
+  }
   const ready =
     asked.status === "refused" ||
     (asked.status === "answered" && (asked.card.photos.length === 0 || pictured));
@@ -467,47 +485,52 @@ export function PlaceSheet({
   }, [slug, place.providerPlaceId, lookingWith]);
 
   useEffect(() => {
-    if (asked.status !== "answered" || place.providerPlaceId === null) {
+    if (asked.status !== "answered") {
       return;
     }
-    const of: Pictured = { slug, providerPlaceId: place.providerPlaceId, key: lookingWith };
-    const urls = asked.card.photos.map((_photo, at) => photoUrl(of, at, widthAt(at)));
-    if (urls.length === 0) {
-      return;
-    }
-    let stale = false;
-    const settle = (): void => {
-      if (!stale) {
-        setPictured(true);
-      }
-    };
-    // A picture that fails is as settled as one that loads: the sheet has
-    // nothing more to wait for either way, and the img draws its alt text.
-    const answered = urls.map(
-      (url) =>
-        new Promise<void>((resolve) => {
-          const picture = new Image();
-          picture.onload = () => {
-            resolve();
-          };
-          picture.onerror = () => {
-            resolve();
-          };
-          picture.src = url;
-        }),
-    );
-    void Promise.all(answered).then(settle);
-    const ceiling = setTimeout(settle, PICTURES_WAIT_MS);
+    const ceiling = setTimeout(() => {
+      setPictured(true);
+    }, PICTURES_WAIT_MS);
     return () => {
-      stale = true;
       clearTimeout(ceiling);
     };
-  }, [asked, slug, place.providerPlaceId, lookingWith]);
+  }, [asked.status]);
 
   const card = asked.status === "answered" ? asked.card : null;
-  const hero = card?.photos[0];
+  /**
+   * A picture that did not come is left out, as though the place had never had
+   * it. Only once the sheet is shown: what is left out lets the next one up
+   * into sight, and while the first ones are still being waited for that would
+   * ask for them all, one after another, on a day when none will come.
+   */
+  const leftOut = (at: number): boolean => pictured && settled.get(at) === "failed";
+  const hero = leftOut(0) ? undefined : card?.photos[0];
   const pictures: Pictured = { slug, providerPlaceId: place.providerPlaceId ?? "", key: lookingWith };
   const photoCount = card?.photos.length ?? 0;
+
+  const strip = (card?.photos ?? []).flatMap((photo, at) =>
+    at === 0 || leftOut(at) ? [] : [{ photo, at }],
+  );
+  /**
+   * Whether none of them came, which is Google out of reach or the day's
+   * pictures used up rather than one gone missing. The rest are not tried.
+   */
+  const noneCame = settled.size > 0 && ![...settled.values()].includes("came") && pictured;
+
+  /**
+   * What a picture on the sheet is drawn from: nothing until it has been in
+   * sight. One that fails has answered as surely as one that comes, so the
+   * sheet waits for neither.
+   */
+  const drawnFrom = (at: number) => ({
+    src: inSight?.has(at) === true ? photoUrl(pictures, at, widthAt(at)) : undefined,
+    onLoad: () => {
+      setSettled((now) => new Map(now).set(at, "came"));
+    },
+    onError: () => {
+      setSettled((now) => new Map(now).set(at, "failed"));
+    },
+  });
 
   /**
    * The way out on a phone, where the sheet is the whole window and has no
@@ -591,19 +614,22 @@ export function PlaceSheet({
           <ChevronLeftIcon size={12} strokeWidth={2.75} />
         </button>
 
-        {!ready ? (
-          <div className="relative flex flex-1 items-center justify-center px-6">
+        {ready ? null : (
+          <div className="absolute inset-0 flex items-center justify-center px-6">
             <p aria-live="polite" className="text-meta text-ink-muted">
               {`Looking up ${place.name}.`}
             </p>
             {close}
           </div>
-        ) : (
+        )}
+        {asked.status === "asking" ? null : (
         /* Rounded with the sheet, since it is what clips: the picture at the
-           top would otherwise square off the corners the sheet has. */
+           top would otherwise square off the corners the sheet has. Invisible
+           while it waits for its pictures, which keeps it from the keys and a
+           screen reader as well as from the eye. */
         <div
           ref={watchSheet}
-          className="scroll-line scroll-shy min-h-0 flex-1 overflow-y-auto lg:rounded-panel"
+          className={`scroll-line scroll-shy min-h-0 flex-1 overflow-y-auto lg:rounded-panel ${ready ? "" : "invisible"}`}
         >
           {/* The corner is taken: on a phone by the way back, on a desk by
               the search field floating over the sheet. Either sits over the
@@ -614,9 +640,9 @@ export function PlaceSheet({
               the same 8px under either. On a phone the picture is 300px
               tall, as design 1b draws it. */}
           <div className="relative">
-            {/* Plain img rather than the framework's: the picture is ours,
-                served from our own table at the width it is drawn, and the
-                framework would only fetch it again to make it smaller. */}
+            {/* Plain img rather than the framework's: the picture is served
+                by us at the width it is drawn, and the framework would only
+                fetch it again to make it smaller, and keep what it made. */}
             {hero === undefined ? (
               <div className="h-[68px] lg:h-[76px]" />
             ) : (
@@ -634,7 +660,7 @@ export function PlaceSheet({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={photoUrl(pictures, 0, HERO_WIDTH)}
+                  {...drawnFrom(0)}
                   alt={`${place.name}${hero.by === null ? "" : `, photographed by ${hero.by}`}`}
                   width={hero.width}
                   height={hero.height}
@@ -731,31 +757,41 @@ export function PlaceSheet({
               <p className="text-body text-ink">{card.summary}</p>
             )}
 
-            {card === null || card.photos.length <= 1 ? null : (
+            {noneCame ? (
+              <p className="text-meta text-ink-muted">
+                The photos could not be loaded. Open the place in Google Maps to see them.
+              </p>
+            ) : strip.length === 0 ? null : (
               <ul
                 ref={watchStrip}
                 className="scroll-line scroll-shy -mx-6 flex gap-2 overflow-x-auto px-6 pb-[6px]"
               >
-                {card.photos.slice(1).map((photo, index) => (
+                {strip.map(({ photo, at }) => (
                   <li key={photo.name} className="shrink-0">
                     <button
                       type="button"
-                      data-photo={index + 1}
-                      aria-label={`Open photo ${String(index + 2)} of ${String(photoCount)}`}
+                      data-photo={at}
+                      aria-label={`Open photo ${String(at + 1)} of ${String(photoCount)}`}
                       title={photo.by === null ? undefined : `Photo by ${photo.by}`}
                       onClick={(event) => {
                         openedByKey.current = event.detail === 0;
-                        setViewing(index + 1);
+                        setViewing(at);
                       }}
                       className={`${OPENS} rounded-chip focus-visible:outline-offset-2`}
                     >
+                      {/* A tile of its own size from the start, so nothing
+                          moves as the pictures scrolled to come in. Its words
+                          only once it is here: until then they would be
+                          written across the empty tile. */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={photoUrl(pictures, index + 1, STRIP_WIDTH)}
-                        alt={photo.by === null ? "" : `Photographed by ${photo.by}`}
+                        {...drawnFrom(at)}
+                        alt={
+                          photo.by === null || !settled.has(at) ? "" : `Photographed by ${photo.by}`
+                        }
                         width={photo.width}
                         height={photo.height}
-                        className="h-[88px] w-[132px] rounded-chip object-cover"
+                        className="h-[88px] w-[132px] rounded-chip bg-paper-sunken object-cover"
                       />
                     </button>
                   </li>
@@ -868,7 +904,9 @@ export function PlaceSheet({
             const photo = card.photos[at];
             return photo === undefined ? "" : viewSrcSet(pictures, at, photo);
           }}
-          sheetUrlFor={(at) => photoUrl(pictures, at, widthAt(at))}
+          sheetUrlFor={(at) =>
+            settled.get(at) === "came" ? photoUrl(pictures, at, widthAt(at)) : null
+          }
           onStep={setViewing}
           onClose={() => {
             setViewing(null);

@@ -27,8 +27,9 @@ const querySchema = z.object({
  *
  * A read, so no edit token is asked for: the slug is the whole of what lets
  * anyone see the trip, and the picture shows nothing the page does not. It
- * spends money, so it is limited by address and answered from our own table
- * when the same day was drawn recently.
+ * spends money every time, since a drawn map is passed on and not kept, so it
+ * is limited by address, and the reader's own browser holds it for the hour
+ * an export is being decided in.
  */
 export async function GET(request: Request): Promise<NextResponse> {
   const limit = await consumeRateLimit(ROUTE, request.headers, POLICY);

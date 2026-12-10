@@ -205,9 +205,8 @@ model PlaceCardCache {
   @@index([expiresAt])
 }
 
-/// One picture of a place at one width, kept so the same picture is never
-/// paid for twice. Keyed by the place, which of its pictures, and the width,
-/// because that is what decides the bytes.
+/// Pictures of places, from when they were kept. Nothing is written here any
+/// more and the daily clean-up empties it, which is all it is still here for.
 model PlacePhotoCache {
   /// "<providerPlaceId>/<index>/<width>".
   key         String @id
@@ -258,9 +257,8 @@ model PlaceSearchCache {
   @@index([expiresAt])
 }
 
-/// One drawn map from the static map provider, kept so the same day is never
-/// paid for twice. Keyed by everything that decides the picture: the points,
-/// the routes between them and the size of the sheet it is drawn for.
+/// Drawn maps, from when they were kept. As with the pictures of places,
+/// nothing is written here any more and the daily clean-up empties it.
 model StaticMapCache {
   /// sha256 of the request, less the key.
   key         String @id

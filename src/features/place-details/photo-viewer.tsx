@@ -42,11 +42,12 @@ interface PhotoViewerProps {
    */
   readonly srcSetFor: (at: number) => string;
   /**
-   * The same picture at the width the sheet drew it, which the browser
-   * fetched before the sheet was shown and still holds. Something to look at
-   * while the larger one is on its way.
+   * The same picture at the width the sheet drew it, when the sheet has drawn
+   * it and the browser still holds it: something to look at while the larger
+   * one is on its way. Null for one the sheet has not been scrolled to, which
+   * would be fetched, and paid for, only to be replaced.
    */
-  readonly sheetUrlFor: (at: number) => string;
+  readonly sheetUrlFor: (at: number) => string | null;
   readonly onStep: (at: number) => void;
   readonly onClose: () => void;
 }
@@ -61,19 +62,18 @@ interface PhotoViewerProps {
  * strength, not black, and the controls are the paper the sheet is made of,
  * so this is still the same product with the lights down.
  *
- * The two pictures either side are fetched once the one being looked at has
- * arrived, so stepping is instant and nothing competes with what is on
- * screen. Only the two: stepping is how this is read, and the step after
- * next is a guess too far to spend a fetch on. Each picture is paid for once
- * ever, whoever opens it, so a neighbour fetched and not looked at is not
- * wasted, only early.
+ * The picture is fetched at this size when it is first opened, never before,
+ * and the ones either side are left until they are stepped to. They used to be
+ * fetched ahead, when a picture was paid for once ever. None is kept now, so
+ * one fetched and not looked at is paid for and thrown away.
  *
- * The picture is fetched at this size when it is first opened, never before.
  * Until it arrives the sheet's own copy stands in, scaled up from the width
  * the strip drew it at: the browser has that one already, so the picture is
  * there in the frame the press lands in and only sharpens afterwards. A
  * picture soft for a moment is worth more than a line of text saying one is
  * coming, which is what stood here and what DESIGN.md asks for in its place.
+ * Stepped to a picture the strip never showed, there is no copy to stand in,
+ * and the picture is drawn as it comes, on a frame already its own shape.
  */
 export function PhotoViewer({
   placeName,
@@ -87,54 +87,17 @@ export function PhotoViewer({
 }: PhotoViewerProps) {
   /** Which picture has finished arriving, so a step shows the line and not the last one. */
   const [loaded, setLoaded] = useState<number | null>(null);
+  /** Which picture did not come at this size, so its frame can say so. */
+  const [failed, setFailed] = useState<number | null>(null);
   const closeButton = useRef<HTMLButtonElement | null>(null);
   const photo = photos[at];
   const count = photos.length;
   const shown = loaded === at;
-
-  /**
-   * The pictures either side, by their addresses rather than by the functions
-   * that build them: the caller hands over new ones of those every time it
-   * renders, and these are the same strings until the step changes.
-   */
-  const before = photos[at - 1];
-  const after = photos[at + 1];
-  const beforeSrc = before === undefined ? null : urlFor(at - 1);
-  const beforeSet = before === undefined ? null : srcSetFor(at - 1);
-  const beforeSizes = before === undefined ? null : sizesFor(before);
-  const afterSrc = after === undefined ? null : urlFor(at + 1);
-  const afterSet = after === undefined ? null : srcSetFor(at + 1);
-  const afterSizes = after === undefined ? null : sizesFor(after);
+  const standIn = shown ? null : sheetUrlFor(at);
 
   useEffect(() => {
     closeButton.current?.focus();
   }, []);
-
-  useEffect(() => {
-    if (!shown) {
-      return;
-    }
-    const neighbours: readonly (readonly [string | null, string | null, string | null])[] = [
-      [beforeSrc, beforeSet, beforeSizes],
-      [afterSrc, afterSet, afterSizes],
-    ];
-    for (const [src, srcSet, sizes] of neighbours) {
-      if (src === null || srcSet === null || sizes === null) {
-        continue;
-      }
-      const picture = new Image();
-      // Behind the picture on screen and behind anything else the page is
-      // waiting on. Nobody is looking at these yet.
-      picture.fetchPriority = "low";
-      // Chosen the way the picture on screen is, so the step finds the width
-      // it will draw already here and not a different one.
-      picture.sizes = sizes;
-      picture.srcset = srcSet;
-      picture.src = src;
-    }
-    // Nothing to undo. A fetch left running warms the same cache the step
-    // would have asked for, so calling it off would only throw the work away.
-  }, [shown, beforeSrc, beforeSet, beforeSizes, afterSrc, afterSet, afterSizes]);
 
   if (photo === undefined) {
     return null;
@@ -200,7 +163,7 @@ export function PhotoViewer({
           does not: a press that lands a little wide of it is a press to
           leave, and a press on it is a person looking closer. */}
       <div
-        aria-busy={!shown}
+        aria-busy={!shown && failed !== at}
         // A container, so the box inside can be sized from the room there is
         // on both sides at once.
         className="flex min-h-0 flex-1 items-center justify-center px-5 py-4 [container-type:size]"
@@ -210,14 +173,25 @@ export function PhotoViewer({
           }
         }}
       >
-        <div className="relative max-h-full max-w-full overflow-hidden rounded-chip" style={frame}>
+        <div
+          className="relative max-h-full max-w-full overflow-hidden rounded-chip bg-paper/10"
+          style={frame}
+        >
           {/* The copy the sheet already has, standing in until the larger one
               lands. Taken down rather than faded out: the two are the same
               picture, and this product fades nothing. */}
-          {shown ? null : (
+          {standIn === null ? null : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={sheetUrlFor(at)} alt={described} className={fills} />
+            <img src={standIn} alt={described} className={fills} />
           )}
+          {failed === at && standIn === null ? (
+            <p
+              role="alert"
+              className="absolute inset-0 grid place-items-center px-6 text-center text-small text-paper"
+            >
+              This photo could not be loaded. Close it and try again later.
+            </p>
+          ) : null}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={at}
@@ -231,7 +205,10 @@ export function PhotoViewer({
             onLoad={() => {
               setLoaded(at);
             }}
-            className={`${fills} ${shown ? "" : "hidden"}`}
+            onError={() => {
+              setFailed(at);
+            }}
+            className={`${fills} ${standIn === null && failed !== at ? "" : "hidden"}`}
           />
         </div>
       </div>

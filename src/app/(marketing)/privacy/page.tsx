@@ -82,8 +82,9 @@ export default function PrivacyPage() {
           days.
         </p>
         <p>
-          Travel times, search results, photos and maps from Google are kept for up to a month, so
-          that the same question is not asked twice, and then deleted.
+          Travel times from Google are kept for up to a month, and what it says about a place for a
+          day or two, so that the same question is not asked twice. Then they are deleted. Its
+          photos and map pictures are passed on to you and not kept.
         </p>
       </Section>
 

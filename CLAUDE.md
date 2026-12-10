@@ -40,7 +40,12 @@ authenticates from the browser, so `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` is expo
 purpose and is restricted in the Google Cloud console to that one API and to our own
 referrers. It never authorises Places or Routes. `GOOGLE_MAPS_API_KEY` is the server
 key, is read only by `src/server/places/google-key.ts`, and never reaches the browser.
-Two keys, and the rule above holds for everything the server pays for.
+Two keys, and the rule above holds for everything the server pays for but pictures.
+
+Pictures are never stored, by decision: a place's photos and the drawn maps of an export
+are passed on from Google and kept in no table, file or shared cache of ours. Each is paid
+for every time it is asked for, so the pages ask only for a picture somebody can see. Do
+not cache them to save money, and do not fetch one ahead.
 
 **The time engine.** `src/core` is pure TypeScript. No React, no Next, no Prisma, no
 network, no `Date.now()`. Anything external is an interface in `src/core/ports` with an

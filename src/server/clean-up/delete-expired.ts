@@ -22,7 +22,9 @@ export interface Deleted {
 /**
  * Deletes everything kept only for a while whose while is over: every answer
  * of the providers' past the time it was given, and every request count past
- * use.
+ * use. And every picture, whatever time it was given. Photos and drawn maps
+ * were kept for a month until December 2026 and are not kept at all now, so
+ * any still here is left over from then.
  *
  * Nothing on the site reads a row past its time, so nothing there changes. What
  * changes is that an answer said to be kept for a day or a month is, and that
@@ -38,8 +40,8 @@ export async function deleteExpired(now: Date): Promise<Deleted> {
       db.placeSearchCache.deleteMany(over),
       db.placeDetailsCache.deleteMany(over),
       db.placeCardCache.deleteMany(over),
-      db.placePhotoCache.deleteMany(over),
-      db.staticMapCache.deleteMany(over),
+      db.placePhotoCache.deleteMany(),
+      db.staticMapCache.deleteMany(),
       db.rateLimit.deleteMany({
         where: { windowStart: { lt: new Date(now.getTime() - COUNTS_KEPT_FOR) } },
       }),

@@ -46,7 +46,7 @@ flowchart LR
   A -- "puppeteer-core" --> C["Chromium<br/>PDF export"]
 ```
 
-Every Google call the server pays for goes through the app's own route handlers, is rate limited per IP address, and is cached in Postgres under the inputs that decide its answer. The map is the one exception: it loads in the browser with a key of its own. The time engine that works out each day is plain TypeScript in `src/core`. The PDF is the page's print stylesheet, rendered by a Chromium running inside the function. The MCP server is one more route handler, calling the same server code as the pages.
+Every Google call the server pays for goes through the app's own route handlers, is rate limited per IP address, and is cached in Postgres under the inputs that decide its answer, except photos and map pictures, which are passed on and never stored. The live map is not one of those calls: it loads in the browser, with a key of its own. The time engine that works out each day is plain TypeScript in `src/core`. The PDF is the page's print stylesheet, rendered by a Chromium running inside the function. The MCP server is one more route handler, calling the same server code as the pages.
 
 ## Getting started
 
@@ -120,7 +120,7 @@ NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY="..."
 | `GOOGLE_MAPS_API_KEY` | Yes, to open trips | Place search, travel times, time zones and the PDF's day maps. Without it no trip can be opened, and trips that exist are timed with straight line estimates. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` | For the map | The map in the planner. Without it the map says it is not switched on. |
 | `PDF_CHROME_PATH` | No | The browser the PDF export prints with in development. Unset, it is the Chrome in `/Applications` on a Mac and the packed Chromium on Linux. |
-| `CRON_SECRET` | On the live site | The daily clean-up, which deletes stored answers, photos and maps past their time. Any long random string of letters and numbers; `openssl rand -hex 32` makes one. Without it nothing is ever deleted, and the privacy page says it is. |
+| `CRON_SECRET` | On the live site | The daily clean-up, which deletes stored answers past their time, and the photos and maps that were stored until December 2026. Any long random string of letters and numbers; `openssl rand -hex 32` makes one. Without it nothing is ever deleted, and the privacy page says it is. |
 | `ALERT_WEBHOOK_URL` | No | A Discord channel's webhook, told once an hour about anything that is failing: exports, Google lookups, the clean-up, or an error nothing caught. Without it a failure is only in the function log. |
 
 ### Google Maps Platform

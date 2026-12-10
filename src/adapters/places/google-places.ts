@@ -698,7 +698,8 @@ export function createGooglePlacesProvider(options: GooglePlacesOptions): Places
       const url = new URL(`${PLACES_API}/${name}/media`);
       url.searchParams.set("maxWidthPx", String(maxWidthPx));
 
-      const response = await fetch(url, { method: "GET", headers });
+      // Said out loud, so that no cache between here and there keeps one.
+      const response = await fetch(url, { method: "GET", headers, cache: "no-store" });
       if (response.status === 404) {
         return null;
       }
