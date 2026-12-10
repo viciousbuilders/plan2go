@@ -740,7 +740,9 @@ export function DayTabs({
         )}
       </div>
 
-      <Unfolding value={error}>
+      {/* A stop this strip was asked to take is refused here too, where it was
+          let go: it goes back to a day that may be longer than the window. */}
+      <Unfolding value={error ?? dayDrop.refused}>
         {(words) => (
           <Notice role="alert" className="mb-[7px]">
             {words}

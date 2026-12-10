@@ -841,12 +841,14 @@ export function TripEditor({
           on 40 and comes after it now; every panel over the whole page, the
           questions, the export, a picture, comes after it still and stays
           over it. On a phone the order changes nothing: it and the map stand
-          on layers of their own, 30 and 20. */}
+          on layers of their own, 30 and 20. On its side a phone has it on 40,
+          over the bar of views, which its list comes down across there
+          (place-search.css), and still under every sheet. */}
       {editKey !== null && selected !== undefined ? (
         <div
           className={`print:hidden lg:absolute lg:top-[28px] lg:left-[24px] lg:z-50 lg:w-[376px] ${
             view === "map"
-              ? "max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-30 max-lg:px-[14px] max-lg:pt-[max(12px,env(safe-area-inset-top))]"
+              ? "max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-30 max-lg:px-[14px] max-lg:pt-[max(12px,env(safe-area-inset-top))] max-lg:[@media(height<500px)]:z-40"
               : "max-lg:hidden"
           }`}
         >

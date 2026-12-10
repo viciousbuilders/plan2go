@@ -34,6 +34,12 @@
 
   /* How far the bar in use, and the panels hanging from it, stand off the map. */
   --search-lift: 0 10px 30px var(--search-ink-16);
+
+  /* How tall a panel's rows may stand, which with its edges makes a panel of
+     330px, and how far under the bar anything that hangs from it may reach:
+     the window, less the bar and the map over it, and 16px clear at the foot. */
+  --search-rows: 328px;
+  --search-room: calc(100dvh - 100px);
 }
 
 @keyframes search-words-in {
@@ -310,7 +316,12 @@
    surface and at its height off the map, exactly its width and 8px under it,
    so the bar and what it opens read as one thing. What is in them is the
    product's own list, drawn from the one set of classes below so the two
-   cannot drift apart. */
+   cannot drift apart.
+
+   The rows have a height of their own to keep to, and the panel only the
+   window's. So a message under the rows opens the panel further down and
+   moves none of them, and they give up room for it only in a window too
+   short to hold both (see panel-refusal.tsx). */
 .search-panel {
   position: absolute;
   top: calc(100% + 8px);
@@ -319,7 +330,7 @@
   z-index: 30;
   display: flex;
   flex-direction: column;
-  max-height: 330px;
+  max-height: var(--search-room);
   overflow: hidden;
   border: 1px solid var(--search-ink-10);
   border-radius: var(--radius-panel);
@@ -409,6 +420,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: var(--search-room);
 }
 
 .search-under > .search-panel {
@@ -421,6 +433,7 @@
    match what that mark has on its other side. */
 .search-list {
   min-height: 0;
+  max-height: var(--search-rows);
   padding: 7px 2px 7px 3px;
   overflow-x: hidden;
   overflow-y: auto;
@@ -580,7 +593,16 @@
    is searched for in. Its left and right edges stand where the rows' do, so
    the glass sits in the column the pins do and the words start where the
    names do. */
+/* The field and the cities under it, together as tall as a place's rows are. */
+.search-cities {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: var(--search-rows);
+}
+
 .search-city-field-box {
+  flex: none;
   padding: 7px 2px 0 3px;
 }
 
@@ -625,6 +647,7 @@
    there is more of it. */
 .search-kinds-box {
   position: relative;
+  flex: none;
 }
 
 /* The row stands where the bar's edges do. Its padding is room for the
@@ -742,6 +765,13 @@
  * last rows are still in reach rather than under the bottom of the window.
  */
 @media (width < 1024px) {
+  /* Down to the room left over the bar of views, under the bar at the top of
+     the window. */
+  .place-search {
+    --search-rows: 518px;
+    --search-room: calc(100dvh - 161px);
+  }
+
   .search-input,
   .search-words,
   .search-city-field > input {
@@ -789,12 +819,6 @@
     height: 36px;
   }
 
-  /* Down to the room left over the bar of views, under the bar and the
-     quick searches at the top of the window. */
-  .search-panel {
-    max-height: min(520px, calc(100dvh - 210px));
-  }
-
   /*
    * The rows are a finger's, with a desk's own marks: the bare pin at the
    * front, the name at the body step over the address, and at the end the
@@ -838,6 +862,16 @@
   .search-row-line {
     font-size: var(--text-meta);
     line-height: var(--text-meta--line-height);
+  }
+}
+
+/* A phone on its side, or the shortest held upright: over the bar of views
+   there is not the room for a message and one row, so what the search opens
+   goes down to 8px from the window's foot, over that bar. It stands a layer
+   up for it (see trip-editor.tsx). */
+@media (width < 1024px) and (height < 500px) {
+  .place-search {
+    --search-room: calc(100dvh - 76px);
   }
 }
 

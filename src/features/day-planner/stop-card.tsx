@@ -181,6 +181,8 @@ interface StopCardProps {
    * of the day, after this one; null on every other card and for a reader.
    */
   readonly onAddNext: (() => void) | null;
+  /** Why the stop, moved along its day, went back to where it was, or null. */
+  readonly refused: string | null;
   readonly dragging: boolean;
   readonly dragOver: boolean;
   /**
@@ -276,6 +278,7 @@ export function StopCard({
   actions,
   leaveAt,
   onAddNext,
+  refused,
   dragging,
   dragOver,
   aimed,
@@ -329,12 +332,16 @@ export function StopCard({
    * where it is, so hovering one here does not scroll the list out from under
    * the pointer, and only a card the map or the sheet is pointing at off the
    * fold moves, by the least it can.
+   *
+   * A card sent back by a move that was refused is brought in the same way,
+   * since a long move left it out of sight, with room under it for the reason
+   * that is about to unfold there.
    */
   useEffect(() => {
-    if (hovered || aimed) {
+    if (hovered || aimed || refused !== null) {
       card.current?.scrollIntoView({ block: "nearest" });
     }
-  }, [hovered, aimed]);
+  }, [hovered, aimed, refused]);
 
   const start = (event: DragEvent<HTMLElement>): void => {
     event.dataTransfer.effectAllowed = "move";
@@ -537,7 +544,7 @@ export function StopCard({
       title={actions === null ? undefined : "Drag to reorder, or onto another day"}
       className={`day-stop grid grid-cols-[30px_minmax(0,1fr)] gap-x-[13px] rounded-row border px-4 py-[13px] ${
         actions === null ? "" : "cursor-grab active:cursor-grabbing [&_textarea]:cursor-text"
-      } ${
+      } ${refused === null ? "" : "scroll-mb-16"} ${
         lift !== null ? "relative z-[5] shadow-md" : dragging ? "opacity-35" : ""
       } ${
         /*
@@ -756,7 +763,7 @@ export function StopCard({
           />
         </div>
 
-        <Unfolding value={error} gap={8}>
+        <Unfolding value={error ?? refused} gap={8}>
           {(words) => <Notice role="alert">{words}</Notice>}
         </Unfolding>
 

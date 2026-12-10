@@ -10,11 +10,12 @@ import type { LatLng, Place } from "@/core/model/place";
 import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { CloseIcon, SearchIcon } from "@/ui/icons";
 import { useScrollBar } from "@/ui/use-scroll-bar";
-import { Notice } from "@/ui/notice";
 import { useOutsidePress } from "@/ui/use-outside-press";
 import type { CityMove } from "./city-picker";
 import { CityPicker } from "./city-picker";
 import { cityListWords } from "./place-kinds";
+import type { Refusal } from "./panel-refusal";
+import { PanelRefusal } from "./panel-refusal";
 import { PlaceRows } from "./place-rows";
 import { QuickSearches } from "./quick-searches";
 import type { Suggestion } from "./search-api";
@@ -278,7 +279,7 @@ export function PlaceSearch({
    */
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   /** What went wrong with the last add from a row, under the list. */
-  const [addError, setAddError] = useState<string | null>(null);
+  const [addError, setAddError] = useState<Refusal | null>(null);
   /** The quick search the list is showing in place of the city's best known, or null. */
   const [picked, setPicked] = useState<PlaceKind | null>(null);
   /** Which list the panel was showing, so the render that changes it can be told apart. */
@@ -587,6 +588,18 @@ export function PlaceSearch({
     setAdding((now) => new Set(now).add(providerPlaceId));
 
     /**
+     * Said under the list. The keyboard a phone has up for the field is put
+     * away with it, since it stands over the foot of the list, though not
+     * from a reader who has gone on typing.
+     */
+    const refuse = (words: string): void => {
+      setAddError({ words, placeId: providerPlaceId });
+      if (field.current?.value === query) {
+        field.current.blur();
+      }
+    };
+
+    /**
      * One end of the day, which there is one of: once it is set the field is
      * emptied and the search put away, and the day says where it now starts
      * or ends.
@@ -601,7 +614,7 @@ export function PlaceSearch({
         return left;
       });
       if (outcome.error !== null) {
-        setAddError(outcome.error);
+        refuse(outcome.error);
         return;
       }
       onAnnounce(finding.done(name));
@@ -630,7 +643,7 @@ export function PlaceSearch({
         return left;
       });
       if (outcome.error !== null) {
-        setAddError(outcome.error);
+        refuse(outcome.error);
         return;
       }
       setAdded((soFar) => new Set(soFar).add(providerPlaceId));
@@ -768,6 +781,8 @@ export function PlaceSearch({
   const kindsOut = chips && (placesOpen || (phone && !open));
   /** Whether the panel under the quick searches has anything to hold. */
   const panelled = listed || line !== null || addError !== null;
+  /** Where in the list the row stands whose add was refused, or -1. */
+  const refusedAt = visible.findIndex((place) => place.providerPlaceId === addError?.placeId);
   const showPlaces = placesOpen && panelled;
   if (showPlaces && !placesDrawn) {
     setPlacesDrawn(true);
@@ -948,12 +963,11 @@ export function PlaceSearch({
                   ) : null}
                 </div>
 
-                {/* At the foot of the panel and not the end of the list, which
-                    scrolls: a full list would keep it out of sight. */}
                 {addError === null ? null : (
-                  <Notice role="alert" size="meta" className="mx-[7px] mt-1 mb-[7px] shrink-0">
-                    {addError}
-                  </Notice>
+                  <PanelRefusal
+                    words={addError.words}
+                    rowId={refusedAt === -1 ? null : `${listId}-option-${String(refusedAt)}`}
+                  />
                 )}
               </div>
             ) : null}

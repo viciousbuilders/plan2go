@@ -10,7 +10,8 @@ import { Fold } from "@/ui/fold";
 import { ClockIcon, CloseIcon, PencilIcon, PlusIcon } from "@/ui/icons";
 import { useFoldingList, useFoldingValue } from "@/ui/use-folding";
 import type { PlannedDay } from "./compute-trip";
-import type { DayActions } from "./day-actions";
+import type { DayActions, MoveRefused } from "./day-actions";
+import { moveRefused } from "./day-actions";
 import { useDayDrop } from "./day-drop";
 import { ENDS, MARKS, nearestPoint, useEndEdit } from "./day-ends";
 import { EmptyDay } from "./empty-day";
@@ -76,8 +77,6 @@ interface DayItineraryProps {
   readonly onCarry: (stopId: string | null) => void;
   /** A stop let go on another day and on its way there, which this day no longer shows. */
   readonly leaving: string | null;
-  /** Why the last stop let go on another day did not go, or null. */
-  readonly leaveError: string | null;
   /** Whether the day is changing places with another, and waiting on its times for its new date. */
   readonly rearranging: boolean;
 }
@@ -395,6 +394,11 @@ function EndpointSlot({
     section.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
   }, [picking]);
 
+  /** Whether the row offers an end nobody has set yet. */
+  const offered = endpoint === null && !picking && actions !== null;
+  /** Whether the day's thread runs on from that offer, down to the first stop. */
+  const threadOn = offered && joined && which === "start";
+
   return (
     <div ref={section}>
       {endpoint === null ? null : (
@@ -450,7 +454,7 @@ function EndpointSlot({
           of them are otherwise the same word twice, and under it what kind of
           place goes there. The name and the line under it sit where the
           place's name and address will. */}
-      {endpoint === null && !picking && actions !== null ? (
+      {offered ? (
         /* No room of its own from what is next to it on the day's side; the
            panel's own padding is on the other side. With a stop card there,
            the day's thread runs across the room between them, as it would
@@ -480,17 +484,19 @@ function EndpointSlot({
               <PlusIcon size={15} strokeWidth={TOOL_GLYPH.stroke} />
             </span>
           </button>
-          {joined && which === "start" ? <ThreadToEnd /> : null}
         </div>
       ) : null}
 
+      {/* Straight under the row it is about, and over the thread: past the
+          thread it stood against the first stop, and read as that stop's. */}
       <Unfolding value={error}>
         {(words) => (
-          <Notice role="alert" className="mt-1 mb-2">
+          <Notice role="alert" className={threadOn ? "mt-1" : "mt-1 mb-2"}>
             {words}
           </Notice>
         )}
       </Unfolding>
+      {threadOn ? <ThreadToEnd /> : null}
     </div>
   );
 }
@@ -522,12 +528,12 @@ export function DayItinerary({
   onFindPlace,
   onCarry,
   leaving,
-  leaveError,
   rearranging,
 }: DayItineraryProps) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
-  const [moveError, setMoveError] = useState<string | null>(null);
+  /** Why the last stop moved along the day went back, said on its own card. */
+  const [moveError, setMoveError] = useState<MoveRefused | null>(null);
   const [moving, startMoving] = useTransition();
   const dayDrop = useDayDrop();
   /** Whether a carried stop is over a day in the strip, where the cards are not what it lands on. */
@@ -624,7 +630,6 @@ export function DayItinerary({
   const folding = useFoldingList(stopRows, (row) => row.stop.stopId, day.id, computed);
   /** The offer of a first stop, folding away as one arrives and unfolding as the last goes. */
   const empty = useFoldingValue(day.stops.length === 0 ? formatDayDate(day.date) : null, day.id);
-  const problem = useFoldingValue(moveError ?? leaveError, "");
 
   const clearDrag = (): void => {
     setDragIndex(null);
@@ -654,7 +659,11 @@ export function DayItinerary({
         stopId: dragged.stopId,
         toPosition: toIndex,
       });
-      setMoveError(outcome.error);
+      // In the same step as the old order coming back, so a card sent back is
+      // where it will stay by the time it is brought into sight.
+      startMoving(() => {
+        setMoveError(moveRefused(dragged.stopId, outcome));
+      });
     });
   };
 
@@ -730,6 +739,7 @@ export function DayItinerary({
                    move is being saved it is on whichever card has been
                    dropped last; a last card going keeps it as it folds. */
                 onAddNext={row.last ? onFindPlace : null}
+                refused={moveError?.stopId === key ? moveError.words : null}
                 dragging={going ? key === leaving : dragIndex === row.index}
                 dragOver={!going && overIndex === row.index && overDay === null}
                 aimed={!going && movingTo === row.index && dragIndex === null && !busy}
@@ -773,13 +783,6 @@ export function DayItinerary({
         onOpen={onOpenEndpoint}
       />
 
-      {problem.shown === null ? null : (
-        <Fold fold={problem.fold} onDone={problem.done}>
-          <Notice role="alert" className="mt-3">
-            {problem.shown}
-          </Notice>
-        </Fold>
-      )}
     </div>
   );
 }

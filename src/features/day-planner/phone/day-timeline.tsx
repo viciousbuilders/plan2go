@@ -1,7 +1,7 @@
 "use client";
 
 import type { MouseEvent, ReactNode } from "react";
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import type { Conflict } from "@/core/model/conflict";
 import { conflictsAtStop } from "@/core/model/conflict";
@@ -9,12 +9,13 @@ import type { DayEndpoint, DayPlan } from "@/core/model/day";
 import type { ComputedDay, ComputedStop } from "@/core/time/compute-day";
 import { formatClock } from "@/core/time/minutes";
 import type { FoldWay } from "@/ui/fold";
-import { Fold } from "@/ui/fold";
+import { Fold, Unfolding } from "@/ui/fold";
 import { NoteIcon, PlusIcon, SearchIcon } from "@/ui/icons";
 import { useFoldingList, useFoldingValue } from "@/ui/use-folding";
 import type { PlannedDay } from "../compute-trip";
 import { ConflictNotices } from "../conflict-notice";
-import type { DayActions } from "../day-actions";
+import type { DayActions, MoveRefused } from "../day-actions";
+import { moveRefused } from "../day-actions";
 import { ENDS, MARKS } from "../day-ends";
 import type { EndpointRef } from "../day-itinerary";
 import { movedWithin } from "../day-order";
@@ -49,8 +50,6 @@ interface DayTimelineProps {
   readonly onCarry: ((stopId: string | null) => void) | null;
   /** A stop let go on another day and on its way there, which this day no longer shows. */
   readonly leaving: string | null;
-  /** Why the last stop let go on another day did not go, or null. */
-  readonly leaveError: string | null;
   /** Whether the day is changing places with another, and waiting on its times for its new date. */
   readonly rearranging: boolean;
 }
@@ -246,6 +245,7 @@ function TimelineStop({
   address,
   note,
   conflicts,
+  refused,
   leaveAt,
   at,
   look,
@@ -259,6 +259,8 @@ function TimelineStop({
   readonly address: string | null;
   readonly note: string | null;
   readonly conflicts: readonly Conflict[];
+  /** Why the stop, carried along its day, went back to where it was, or null. */
+  readonly refused: string | null;
   /**
    * What sets the day's leaving time, in place of this stop's arrival: the
    * first stop of a day with no start point, whose arrival is when the day
@@ -274,6 +276,18 @@ function TimelineStop({
   /** Opens the place. Null for the picture, which opens nothing. */
   readonly onOpen: ((event: MouseEvent<HTMLButtonElement>) => void) | null;
 }) {
+  const card = useRef<HTMLDivElement | null>(null);
+  /**
+   * Sent back by a move that was refused, it is brought into sight, since a
+   * stop carried far went back to a part of the day the page had left. Over
+   * the bar of views, with room for the reason that unfolds at its foot.
+   */
+  useEffect(() => {
+    if (refused !== null) {
+      card.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [refused]);
+
   const times = leaveAt !== null || stop.arrival !== null;
   const words = (
     <>
@@ -286,11 +300,12 @@ function TimelineStop({
   );
   return (
     <div
+      ref={card}
       data-stop-at={at ?? undefined}
       aria-hidden={look === "picture" ? true : undefined}
       className={`relative flex gap-3.5 rounded-row py-2 pr-4 pl-2.5 ${
         holdable ? "select-none [-webkit-touch-callout:none]" : ""
-      } ${STOP_LOOK[look]}`}
+      } ${refused === null ? "" : "scroll-mb-[160px]"} ${STOP_LOOK[look]}`}
     >
       {times ? (
         /* Over the button's reach only when it holds the pill that sets the
@@ -331,6 +346,9 @@ function TimelineStop({
           </button>
         )}
         <ConflictNotices stopId={stop.stopId} conflicts={conflicts} gap={8} />
+        <Unfolding value={refused} gap={8}>
+          {(words) => <Notice role="alert">{words}</Notice>}
+        </Unfolding>
         {note === null ? null : (
           <p className="flex items-start gap-[6px] text-small whitespace-pre-line text-neutral-700">
             <NoteIcon size={13} className="mt-[3px] shrink-0" />
@@ -479,11 +497,11 @@ export function DayTimeline({
   onFindEnd,
   onCarry,
   leaving,
-  leaveError,
   rearranging,
 }: DayTimelineProps) {
   const dayRef = useRef<HTMLDivElement | null>(null);
-  const [moveError, setMoveError] = useState<string | null>(null);
+  /** Why the last stop moved along the day went back, said on its own card. */
+  const [moveError, setMoveError] = useState<MoveRefused | null>(null);
   const [moving, startMoving] = useTransition();
   /**
    * The order as it was let go, shown at once while the server works out the
@@ -516,7 +534,11 @@ export function DayTimeline({
     startMoving(async () => {
       reorderShown({ from, to });
       const outcome = await actions.moveStop({ stopId: carried.stopId, toPosition: to });
-      setMoveError(outcome.error);
+      // In the same step as the old order coming back, so a card sent back is
+      // where it will stay by the time it is brought into sight.
+      startMoving(() => {
+        setMoveError(moveRefused(carried.stopId, outcome));
+      });
     });
   };
 
@@ -682,6 +704,7 @@ export function DayTimeline({
         <TimelineStop
           position={row.index + 1}
           {...row.face}
+          refused={moveError?.stopId === key ? moveError.words : null}
           leaveAt={!going && row.index === 0 && day.start === null ? leaveAt : null}
           at={going ? null : row.index}
           look={look}
@@ -697,7 +720,6 @@ export function DayTimeline({
       ),
     });
   }
-  const problem = useFoldingValue(moveError ?? leaveError, "");
   /** The stop being carried, for its picture, drawn wherever the finger has taken it. */
   const carriedStop = lifted === null ? undefined : listed[lifted.index];
 
@@ -792,13 +814,6 @@ export function DayTimeline({
       {busy ? (
         <p className="mt-3 px-[6px] text-micro text-ink-muted">Working out the new times.</p>
       ) : null}
-      {problem.shown === null ? null : (
-        <Fold fold={problem.fold} onDone={problem.done}>
-          <Notice role="alert" className="mt-3">
-            {problem.shown}
-          </Notice>
-        </Fold>
-      )}
 
       {/* The carried stop's picture, over everything on the page wherever
           the finger has taken it, so neither the day nor the strip cuts it
@@ -817,6 +832,7 @@ export function DayTimeline({
               <TimelineStop
                 position={lifted.index + 1}
                 {...faceOf(carriedStop)}
+                refused={null}
                 leaveAt={null}
                 at={null}
                 look="picture"

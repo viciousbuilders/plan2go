@@ -10,9 +10,10 @@ import { formatDistance } from "@/core/model/distance";
 import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { CheckIcon, ChevronDownIcon, PinIcon, SearchIcon } from "@/ui/icons";
 import { CityDot, cityColor } from "@/ui/city-dot";
-import { Notice } from "@/ui/notice";
 import { useOutsidePress } from "@/ui/use-outside-press";
 import { useScrollBar } from "@/ui/use-scroll-bar";
+import type { Refusal } from "./panel-refusal";
+import { PanelRefusal } from "./panel-refusal";
 import { askForPlaces } from "./search-api";
 import { useTypedSearch } from "./use-typed-search";
 
@@ -156,7 +157,8 @@ export function CityPicker({
   const [active, setActive] = useState(0);
   /** The city being written to the day, by name, while it is. */
   const [saving, setSaving] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  /** Why the day did not move to the last city chosen, under the list. */
+  const [error, setError] = useState<Refusal | null>(null);
   /**
    * A city chosen and written, held on the pill until the day comes back in
    * it, with where it is, so the search for a city is asked near it from the
@@ -322,6 +324,8 @@ export function CityPicker({
       }))
     : suggested;
   const activeIndex = active < rows.length ? active : 0;
+  /** Where in the list the city stands that the day did not move to, or -1. */
+  const refusedAt = rows.findIndex((row) => row.providerPlaceId === error?.placeId);
 
   const choose = (row: Row): void => {
     if (row.current) {
@@ -331,6 +335,9 @@ export function CityPicker({
     }
     setSaving(row.name);
     setError(null);
+    // The keyboard a phone has up for the field goes with the choice, or it
+    // would stand over whatever the panel says next.
+    field.current?.blur();
     void onChoose(row.providerPlaceId)
       // A change that never comes back, the connection gone or our own server
       // failing, is answered as a refusal is. Left alone, the panel would stay
@@ -341,7 +348,7 @@ export function CityPicker({
       .then((outcome) => {
         setSaving(null);
         if (outcome.error !== null) {
-          setError(outcome.error);
+          setError({ words: outcome.error, placeId: row.providerPlaceId });
           return;
         }
         const movedTo = outcome.city;
@@ -487,122 +494,123 @@ export function CityPicker({
           }}
           className={`search-panel ${leaving ? "search-panel-leaving" : "search-panel-arriving"}`}
         >
-          <div className="search-city-field-box">
-            <div className="search-city-field">
-              <span className="search-mark">
-                <SearchIcon size={15} strokeWidth={2.75} />
-              </span>
-              <label className="sr-only" htmlFor={`${panelId}-field`}>
-                Search for a city
-              </label>
-              <input
-                ref={field}
-                id={`${panelId}-field`}
-                type="text"
-                maxLength={MAX_SEARCH_LENGTH}
-                role="combobox"
-                autoComplete="off"
-                placeholder="Search for a city"
-                aria-expanded={listed}
-                aria-controls={listId}
-                aria-autocomplete="list"
-                aria-activedescendant={
-                  listed ? `${listId}-option-${String(activeIndex)}` : undefined
-                }
-                value={query}
-                disabled={saving !== null}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setError(null);
-                }}
-                onKeyDown={onKeyDown}
-              />
+          <div className="search-cities">
+            <div className="search-city-field-box">
+              <div className="search-city-field">
+                <span className="search-mark">
+                  <SearchIcon size={15} strokeWidth={2.75} />
+                </span>
+                <label className="sr-only" htmlFor={`${panelId}-field`}>
+                  Search for a city
+                </label>
+                <input
+                  ref={field}
+                  id={`${panelId}-field`}
+                  type="text"
+                  maxLength={MAX_SEARCH_LENGTH}
+                  role="combobox"
+                  autoComplete="off"
+                  placeholder="Search for a city"
+                  aria-expanded={listed}
+                  aria-controls={listId}
+                  aria-autocomplete="list"
+                  aria-activedescendant={
+                    listed ? `${listId}-option-${String(activeIndex)}` : undefined
+                  }
+                  value={query}
+                  disabled={saving !== null}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setError(null);
+                  }}
+                  onKeyDown={onKeyDown}
+                />
+              </div>
+            </div>
+
+            {/* Out of the Tab order: its rows are out of it, so the browser
+                would make the box that scrolls them a stop of its own, and the
+                arrow keys already scroll it from the field. */}
+            <div ref={watchList} tabIndex={-1} className="search-list scroll-line">
+              {line === null ? null : <p className="search-line">{line}</p>}
+
+              {listed ? (
+                <>
+                  <p className="search-heading">{heading}</p>
+                  <ul
+                    id={listId}
+                    role="listbox"
+                    aria-label={searched ? "Cities that match" : heading}
+                    aria-busy={saving !== null}
+                  >
+                    {rows.map((row, index) => (
+                      <li
+                        key={`${row.providerPlaceId}-${row.name}`}
+                        id={`${listId}-option-${String(index)}`}
+                        role="option"
+                        aria-selected={row.current}
+                        onMouseEnter={() => {
+                          setActive(index);
+                        }}
+                        data-active={index === activeIndex ? "" : undefined}
+                        className="search-row"
+                      >
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          disabled={saving !== null}
+                          onClick={() => {
+                            choose(row);
+                          }}
+                          className="search-row-button"
+                        >
+                          {/* A city the trip goes to shows the dot its days
+                              carry, in the pin's place; one it does not go
+                              to yet has no colour, and keeps the pin every
+                              place in the search has. */}
+                          <span className="search-mark">
+                            {row.color === null ? (
+                              <PinIcon size={15} strokeWidth={2.75} />
+                            ) : (
+                              <CityDot slot={row.color} size={9} />
+                            )}
+                          </span>
+                          <span className="search-row-words">
+                            <span className="search-row-name">{row.name}</span>
+                            {row.line === null ? null : (
+                              <span className="search-row-line">{row.line}</span>
+                            )}
+                          </span>
+                          {/* How far it is from the day's city, at the far end
+                              and inside the row's button, so it is chosen with
+                              the rest of the row. The day's own city has its
+                              tick there instead, and is no distance away. */}
+                          {row.current || row.distanceMeters === null ? null : (
+                            <span className="search-row-distance">
+                              {formatDistance(row.distanceMeters)}
+                            </span>
+                          )}
+                        </button>
+                        {/* The tick stands where a place's plus does, so the
+                            city the day is in is marked at the same edge. */}
+                        {row.current ? (
+                          <span className="search-row-end">
+                            <CheckIcon size={14} strokeWidth={3} />
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
             </div>
           </div>
 
-          {/* Out of the Tab order: its rows are out of it, so the browser
-              would make the box that scrolls them a stop of its own, and the
-              arrow keys already scroll it from the field. */}
-          <div ref={watchList} tabIndex={-1} className="search-list scroll-line">
-            {line === null ? null : <p className="search-line">{line}</p>}
-
-            {listed ? (
-              <>
-                <p className="search-heading">{heading}</p>
-                <ul
-                  id={listId}
-                  role="listbox"
-                  aria-label={searched ? "Cities that match" : heading}
-                  aria-busy={saving !== null}
-                >
-                  {rows.map((row, index) => (
-                    <li
-                      key={`${row.providerPlaceId}-${row.name}`}
-                      id={`${listId}-option-${String(index)}`}
-                      role="option"
-                      aria-selected={row.current}
-                      onMouseEnter={() => {
-                        setActive(index);
-                      }}
-                      data-active={index === activeIndex ? "" : undefined}
-                      className="search-row"
-                    >
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        disabled={saving !== null}
-                        onClick={() => {
-                          choose(row);
-                        }}
-                        className="search-row-button"
-                      >
-                        {/* A city the trip goes to shows the dot its days
-                            carry, in the pin's place; one it does not go
-                            to yet has no colour, and keeps the pin every
-                            place in the search has. */}
-                        <span className="search-mark">
-                          {row.color === null ? (
-                            <PinIcon size={15} strokeWidth={2.75} />
-                          ) : (
-                            <CityDot slot={row.color} size={9} />
-                          )}
-                        </span>
-                        <span className="search-row-words">
-                          <span className="search-row-name">{row.name}</span>
-                          {row.line === null ? null : (
-                            <span className="search-row-line">{row.line}</span>
-                          )}
-                        </span>
-                        {/* How far it is from the day's city, at the far end
-                            and inside the row's button, so it is chosen with
-                            the rest of the row. The day's own city has its
-                            tick there instead, and is no distance away. */}
-                        {row.current || row.distanceMeters === null ? null : (
-                          <span className="search-row-distance">
-                            {formatDistance(row.distanceMeters)}
-                          </span>
-                        )}
-                      </button>
-                      {/* The tick stands where a place's plus does, so the
-                          city the day is in is marked at the same edge. */}
-                      {row.current ? (
-                        <span className="search-row-end">
-                          <CheckIcon size={14} strokeWidth={3} />
-                        </span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-          </div>
-
-          {/* At the foot of the panel and not the end of the list, which
-              scrolls: a full list would keep it out of sight. */}
           {error === null ? null : (
-            <Notice role="alert" size="meta" className="mx-[7px] mt-1 mb-[7px] shrink-0">
-              {error}
-            </Notice>
+            <PanelRefusal
+              words={error.words}
+              rowId={refusedAt === -1 ? null : `${listId}-option-${String(refusedAt)}`}
+            />
           )}
         </div>
       ) : null}

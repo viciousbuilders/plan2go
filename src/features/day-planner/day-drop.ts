@@ -14,6 +14,8 @@ export interface DayDrop {
   readonly setOverDay: (index: number | null) => void;
   /** Lets the stop go on a day in the strip, which puts it last on that day. */
   readonly dropOnDay: (index: number) => void;
+  /** Why the last stop let go on a day in the strip did not go there, or null. */
+  readonly refused: string | null;
 }
 
 /** Nothing carried and nowhere to let it go, for a strip drawn with no day under it. */
@@ -22,6 +24,7 @@ const NOTHING_CARRIED: DayDrop = {
   overDay: null,
   setOverDay: () => undefined,
   dropOnDay: () => undefined,
+  refused: null,
 };
 
 export const DayDropContext = createContext<DayDrop>(NOTHING_CARRIED);

@@ -5,6 +5,17 @@ export interface EditOutcome {
   readonly error: string | null;
 }
 
+/** A stop moved along its day that went back to where it was, and why. */
+export interface MoveRefused {
+  readonly stopId: string;
+  readonly words: string;
+}
+
+/** What a move along the day came to, for the stop's own card: null when it went through. */
+export function moveRefused(stopId: string, { error }: EditOutcome): MoveRefused | null {
+  return error === null ? null : { stopId, words: error };
+}
+
 /**
  * Everything a day can be changed by, in one object.
  *

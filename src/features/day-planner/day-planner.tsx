@@ -183,7 +183,9 @@ export function DayPlanner({
   };
 
   return (
-    <DayDropContext value={{ carrying: carried !== null, overDay, setOverDay, dropOnDay }}>
+    <DayDropContext
+      value={{ carrying: carried !== null, overDay, setOverDay, dropOnDay, refused: leaveError }}
+    >
       {/* One block: the trip's name and the days. An editor gets both from
           the settings form, because the trip's name and dates are set there.
           A reader who cannot edit gets the heading and the strip on their
@@ -288,7 +290,6 @@ export function DayPlanner({
               onFindPlace={onFindPlace}
               onCarry={carry}
               leaving={leaving}
-              leaveError={leaveError}
               rearranging={rearranging}
             />
           </div>
@@ -304,7 +305,6 @@ export function DayPlanner({
               onFindEnd={onFindEnd}
               onCarry={actions !== null && days.length > 1 ? carry : null}
               leaving={leaving}
-              leaveError={leaveError}
               rearranging={rearranging}
             />
           </div>

@@ -414,7 +414,10 @@ swaps the two at once; letting go over its own place or anywhere off the strip, 
 pressing Escape, puts it back. The open day stays open wherever it
 went, and while the swap is written, if it is one of the two, it fades under "Working
 out the new times.", since its times are still the ones worked out for its old date.
-A swap refused is said under the strip, where a day that could not be added is. A
+A swap refused is said under the strip, where a day that could not be added is, and so is
+a stop let go on a day that would not take it. A stop moved along its own day and refused
+goes back, is brought into sight and says why on its own card. Neither is said at the end
+of the day, which is as a rule under the foot of the window. A
 reader moves nothing. When the day leaves
 is set on the day itself. Then the day itself: stops on raised cards, legs between them as one line hung on the thread, and the ends of the
 day on shorter rows of sage 100 inside an edge of sage 200, the colour the sheets give an
@@ -776,7 +779,9 @@ on a desk: the list hangs under the quick searches over the map, the bar's width
 "Popular in Sydney · adding to Day 1", since it opens over the days rather than beside
 them. It stands over everything on the map, the day's rows at the foot included, which
 stay where they are under it and still scroll sideways under a finger while it is open,
-which leaves it open. Nothing is dimmed, and nothing is laid over the map: a press
+which leaves it open. It comes down as far as 19px over the bar of views; in a window under
+500px tall, a phone on its side, to 8px from the window's foot and over that bar, since
+what is left above the bar there would not hold a notice and a row. Nothing is dimmed, and nothing is laid over the map: a press
 anywhere outside the search, the map or the rows at its foot, closes the search, and a
 finger that drags the map moves it in the same movement, as a map's own search lets
 it; a tap there does nothing else. The cross at the bar's end, there for as long as the search is open or anything is typed, closes
@@ -1148,7 +1153,16 @@ so the bar and what it opens read as one thing: each hangs from the bar, exactly
 width and 8px under it, or 8px under the quick searches where they stand between the
 two, on the bar's surface inside an edge of ink at 10 percent at the `panel` radius, at
 the same lift as the bar in use, there or not there with no movement, and no taller
-than 330px, past which it scrolls.
+than 330px, past which its rows scroll.
+
+A change from a row that does not happen, a place that was not added or a city the day
+did not move to, says why in a notice at the meta step at the foot of its panel, 7px in
+from the panel's edges and 4px under the rows. Never at the end of the rows, where a full
+list scrolled it out of sight. Where the window has the room the panel grows down past its
+330px to hold it and no row moves, so the plus just pressed is still under the pointer.
+Where it has not, the rows give up the room, and scroll until the row that was pressed
+stands over the notice, to be pressed again. On a phone the keyboard goes as it is said,
+since it stands over the panel's foot, though not from someone who has gone on typing.
 
 The quick searches: before anything is typed, between the bar and the place panel and
 outside the panel, standing on the map on their own, a chip for each kind of place:
