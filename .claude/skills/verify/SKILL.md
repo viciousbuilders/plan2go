@@ -200,6 +200,32 @@ labelled `<name> is on Day N` and titled `On Day N`. An empty day offers
 `button:has-text("Find a place")`, which focuses the search field; a reader without the
 edit key gets no such button.
 
+Either way the card and the tick are there at once, before anything is saved (DESIGN.md,
+"Shown before it is saved"). The leg to it says "Working out how to get there" and its
+times are missing until the page drawn from the save arrives; wait for those words to go
+before reading times, and for `[aria-busy="true"]` to go from the list before reloading.
+A desk's list scrolls to the new card, so a card measured before an add has moved.
+
+## Changes shown before they are saved
+
+Every save goes through one line, `src/features/day-planner/unsaved/saves.ts`, one at a
+time. What the page draws is `shownDays` in `shown-days.ts`: the server's days with the
+unsaved changes made to them.
+
+- See a refusal by holding or aborting the POST whose headers carry `next-action`
+  (`page.route`), which is the connection lost. For the server's own sentences, spend the
+  save budget of an address of your own: send `x-forwarded-for` from the context and set
+  that address's `trip-save` row in `RateLimit` to 60. Without the header every local
+  browser shares one budget, the user's own dev tab included.
+- A refusal is said where it was asked for if that can be seen, and otherwise in the
+  corner, `[role="alert"].fixed`. The answer comes so fast for a spent budget that a
+  sheet just closed is still sliding out.
+- The best check there is: a few dozen random adds, drags, moves to another day, removals
+  and notes with no waiting between them, then compare every day on the screen with a
+  fresh load of the same trip. Run it again with one save in five aborted.
+- A page is drawn after its action has answered, in the same reply, and a second action
+  sent before it is drawn keeps it from being drawn at all. That is why the line waits.
+
 ## Gotchas
 
 - After Escape the field keeps focus, so clicking it again fires no focus event and the
@@ -231,9 +257,10 @@ edit key gets no such button.
   person. A dispatched `dragend` goes to whatever card a locator finds in that place
   afterwards, which hid a drag that never ended: the card taking the moved stop's place
   stayed faded until a reload.
-- A drop reorders on screen at once (`useOptimistic`) and shows "Working out the new
-  times." with `aria-busy` until the server answers; wait for that line to go before
-  reading times.
+- A drop reorders on screen at once and the next card can be dragged straight after it.
+  Legs with new ends say "Working out how to get there" and the times past them are the
+  old ones at `opacity-55`; wait for both to go before reading times. "Working out the
+  new times." is only for two days changing places.
 - `button:has-text("Change")` index 0 is not a leg. Legs start at index 1.
 - A day is swapped by dragging its tab onto another, with pointer events rather than
   the browser's drag, so Playwright's mouse works: `mouse.down()` on the tab, moves
@@ -250,7 +277,7 @@ edit key gets no such button.
   `[data-stop-index]`). While one is held its picture is `body > div.fixed.z-50`, its
   own card has its words at opacity 0, every other card has a dashed outline (the one
   under the finger in terracotta), and the other days carry `data-day-drop`. The move
-  is written once "Working out the new times." goes. Let go over its own place, or over
+  is written once "Working out how to get there" goes. Let go over its own place, or over
   the strip but not a day, nothing moves. A reader has nothing to hold. Mind where a
   drag ends: a short day puts the strip within 150px of its first card.
 - Under the open day, `button:has-text("Reset this day")` (only on a day with something

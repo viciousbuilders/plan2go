@@ -1,5 +1,5 @@
 import type { MouseEvent, PointerEvent, RefObject } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { HOLD_MS, overTheStrip } from "../day-carry";
 import { useDayDrop } from "../day-drop";
 import type { CardSpan } from "../touch-carry";
@@ -22,8 +22,9 @@ import {
  */
 interface Press {
   readonly pointer: number;
-  /** The stop pressed, by its place in the day. */
-  readonly index: number;
+  readonly stopId: string;
+  /** The stop's place in the day, found again if the day is drawn again under it. */
+  index: number;
   /** A finger, which holds the card before it lifts, so a swipe still scrolls the day. */
   readonly finger: boolean;
   /** Where the press went down, in the window. */
@@ -98,6 +99,8 @@ interface StopCarryOptions {
   readonly day: RefObject<HTMLDivElement | null>;
   /** The stops' ids, in the order the day shows them. */
   readonly stopIds: readonly string[];
+  /** What the day is drawn from, a new value each time it is drawn from something new. */
+  readonly drawn: unknown;
   /** Whether a stop can be picked up now. */
   readonly ready: boolean;
   /**
@@ -107,7 +110,7 @@ interface StopCarryOptions {
    */
   readonly onCarry: ((stopId: string | null) => void) | null;
   /** Lets a stop go on another stop's place in the day, which puts it there. */
-  readonly onMove: (from: number, to: number) => void;
+  readonly onMove: (stopId: string, to: number) => void;
 }
 
 /** The strip of days, which runs on sideways under a finger held near either end of it. */
@@ -139,7 +142,14 @@ function stripOf(): HTMLElement | null {
  * place, over the strip but not a day, cut off, or put down with Escape, it
  * goes back and nothing moves.
  */
-export function useStopCarry({ day, stopIds, ready, onCarry, onMove }: StopCarryOptions): StopCarry {
+export function useStopCarry({
+  day,
+  stopIds,
+  drawn,
+  ready,
+  onCarry,
+  onMove,
+}: StopCarryOptions): StopCarry {
   const dayDrop = useDayDrop();
   const press = useRef<Press | null>(null);
   /** Whether the latest press carried a stop, so the click that ends it opens nothing. */
@@ -227,7 +237,7 @@ export function useStopCarry({ day, stopIds, ready, onCarry, onMove }: StopCarry
     held.cards = measure(held.scroller);
     held.lifted = true;
     carried.current = true;
-    onCarry?.(stopIds[held.index] ?? null);
+    onCarry?.(held.stopId);
     follow(held);
     held.frame = requestAnimationFrame(runOn);
     window.addEventListener("keydown", held.putBack);
@@ -257,13 +267,38 @@ export function useStopCarry({ day, stopIds, ready, onCarry, onMove }: StopCarry
     }
     onCarry?.(null);
     if (drop && !held.overStrip && held.overCard !== held.index) {
-      onMove(held.index, held.overCard);
+      onMove(held.stopId, held.overCard);
     }
   };
 
+  /**
+   * The day drawn again under a stop in the air, as the times of the last one
+   * moved arrive, or as that one goes back: the cards are measured again where
+   * they now are, and the stop is found again among them. One that has left
+   * the day meanwhile is nobody's to carry, and is let go.
+   */
+  const findAgain = useEffectEvent((): void => {
+    const held = press.current;
+    if (held === null || !held.lifted) {
+      return;
+    }
+    const index = stopIds.indexOf(held.stopId);
+    if (index === -1) {
+      letGo(false);
+      return;
+    }
+    held.index = index;
+    held.cards = measure(held.scroller);
+    follow(held);
+  });
+  useLayoutEffect(() => {
+    findAgain();
+  }, [drawn]);
+
   const pressDown = (event: PointerEvent<HTMLButtonElement>, index: number): void => {
     carried.current = false;
-    if (!ready || press.current !== null || event.button !== 0) {
+    const stopId = stopIds[index];
+    if (!ready || stopId === undefined || press.current !== null || event.button !== 0) {
       return;
     }
     const finger = event.pointerType !== "mouse";
@@ -275,6 +310,7 @@ export function useStopCarry({ day, stopIds, ready, onCarry, onMove }: StopCarry
     }
     const held: Press = {
       pointer: event.pointerId,
+      stopId,
       index,
       finger,
       fromX: event.clientX,

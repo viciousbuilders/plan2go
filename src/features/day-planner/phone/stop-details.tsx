@@ -8,12 +8,12 @@ import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import type { DayPlan } from "@/core/model/day";
-import type { PlannedDay } from "../compute-trip";
-import type { DayActions } from "../day-actions";
+import type { DayActions, EditOutcome } from "../day-actions";
 import { formatDayDate, formatDayTab } from "../format-day-date";
 import { formatDayTime } from "../format-day-time";
 import { hoursOn } from "../format-opening-hours";
 import { StopNote } from "../stop-note";
+import type { ShownDay } from "../unsaved/shown-days";
 
 /** What can be done to a stop from its sheet. */
 export type StopActions = Pick<DayActions, "setStay" | "setNote" | "moveStop" | "moveStopToDay">;
@@ -172,7 +172,7 @@ function StayStepper({
 
 interface StopDetailsProps {
   /** The day the stop is on, which need not be the day open in the strip. */
-  readonly day: PlannedDay;
+  readonly day: ShownDay;
   /** Where that day is in the trip, counted from zero, for the words that name it. */
   readonly dayIndex: number;
   /** Every day of the trip, in order, for the others the stop can be moved to. */
@@ -180,11 +180,18 @@ interface StopDetailsProps {
   readonly stopId: string;
   /** Null for a reader who holds no edit link, who reads all of this and changes none of it. */
   readonly actions: StopActions | null;
+  /** Whether the sheet this is in is on its way off the page, and nothing more can be said in it. */
+  readonly leaving: boolean;
   /**
    * Told where a moving pill would take the stop while a pointer is on it,
    * and null once nothing is. Never under a finger, which has no hover.
    */
   readonly onAim: (aim: MoveAim | null) => void;
+  /**
+   * Told why a move was refused when the sheet had gone by the time the answer
+   * came, and could not say so itself.
+   */
+  readonly onRefused: (words: string) => void;
 }
 
 /**
@@ -203,9 +210,17 @@ interface StopDetailsProps {
  * would rather press than drag. With neither, nothing is drawn, so the sheet
  * keeps no room for it.
  */
-export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: StopDetailsProps) {
+export function StopDetails({
+  day,
+  dayIndex,
+  days,
+  stopId,
+  actions,
+  leaving,
+  onAim,
+  onRefused,
+}: StopDetailsProps) {
   const [error, setError] = useState<string | null>(null);
-  const [moving, startMoving] = useTransition();
   const [, startWriting] = useTransition();
   const watchDays = useScrollBar("x");
 
@@ -225,6 +240,15 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
     [],
   );
 
+  /** Whether the sheet is still here to be read, for the answer to a move made from it. */
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = !leaving;
+    return () => {
+      here.current = false;
+    };
+  }, [leaving]);
+
   const index = day.computed.stops.findIndex((stop) => stop.stopId === stopId);
   const stop = day.computed.stops[index];
   const planned = day.plan.stops.find((one) => one.id === stopId);
@@ -234,8 +258,15 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
 
   const dayName = `Day ${String(dayIndex + 1)}`;
   const hours = hoursOn(planned.place, day.plan);
-  const when =
-    stop.arrival === null || stop.departure === null
+  /**
+   * Whether its times are still being worked out after a change to the day.
+   * Said in words here, where the day around it is not in sight to say why the
+   * ones it last had no longer stand.
+   */
+  const waiting = day.waiting?.stops.has(stopId) === true;
+  const when = waiting
+    ? `${dayName} · working out the times`
+    : stop.arrival === null || stop.departure === null
       ? `${dayName} · time not known`
       : `${dayName} · arrive ${formatDayTime(stop.arrival)}, leave ${formatDayTime(stop.departure)}`;
 
@@ -245,13 +276,27 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
     });
   };
 
-  const move = (toPosition: number): void => {
-    if (actions === null) {
-      return;
-    }
-    startMoving(async () => {
-      setError((await actions.moveStop({ stopId, toPosition })).error);
+  /**
+   * A move is made as it is pressed, so the pills are there for the next one
+   * at once, and the stop can be taken three places up in three presses. A
+   * refusal, when it comes, is said under them, and by the planner if the
+   * sheet has been put away meanwhile.
+   */
+  const moved = (asked: Promise<EditOutcome>): void => {
+    setError(null);
+    void asked.then((outcome) => {
+      if (here.current) {
+        setError(outcome.error);
+      } else if (outcome.error !== null) {
+        onRefused(outcome.error);
+      }
     });
+  };
+
+  const move = (toPosition: number): void => {
+    if (actions !== null) {
+      moved(actions.moveStop({ stopId, toPosition }));
+    }
   };
 
   /**
@@ -259,20 +304,11 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
    * goes. The sheet stays on the stop, which is now on that day, and says so.
    */
   const moveTo = (other: DayPlan): void => {
-    if (actions === null) {
-      return;
-    }
-    startMoving(async () => {
-      setError(
-        (
-          await actions.moveStopToDay({
-            stopId,
-            dayId: other.id,
-            toPosition: other.stops.length,
-          })
-        ).error,
+    if (actions !== null) {
+      moved(
+        actions.moveStopToDay({ stopId, dayId: other.id, toPosition: other.stops.length }),
       );
-    });
+    }
   };
 
   /** Whether a desk draws anything here: one of the two ways of moving the stop. */
@@ -355,13 +391,13 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
       {/* Headed as the other days are under it, so the two ways of moving
           the stop read as a pair: within this day, and to another one. */}
       {actions === null || day.plan.stops.length < 2 ? null : (
-        <div className="flex flex-col gap-2" aria-busy={moving}>
+        <div className="flex flex-col gap-2" aria-busy={waiting}>
           <p className="text-body font-bold text-ink">Move within this day</p>
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={moving || index === 0}
-              {...aiming({ kind: "place", toPosition: index - 1 }, !moving && index > 0)}
+              disabled={index === 0}
+              {...aiming({ kind: "place", toPosition: index - 1 }, index > 0)}
               onClick={() => {
                 onAim(null);
                 move(index - 1);
@@ -373,10 +409,10 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
             </button>
             <button
               type="button"
-              disabled={moving || index === day.plan.stops.length - 1}
+              disabled={index === day.plan.stops.length - 1}
               {...aiming(
                 { kind: "place", toPosition: index + 1 },
-                !moving && index < day.plan.stops.length - 1,
+                index < day.plan.stops.length - 1,
               )}
               onClick={() => {
                 onAim(null);
@@ -401,7 +437,7 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
           a short upright bar down its right end, beside the sheet's own. On a
           phone it draws no line, as it never has. */}
       {actions === null || days.length < 2 ? null : (
-        <div className="flex flex-col gap-2" aria-busy={moving}>
+        <div className="flex flex-col gap-2" aria-busy={waiting}>
           <p className="text-body font-bold text-ink">Move to another day</p>
           <div
             ref={watchDays}
@@ -412,8 +448,7 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
                 <button
                   key={other.id}
                   type="button"
-                  disabled={moving}
-                  {...aiming({ kind: "day", dayId: other.id }, !moving)}
+                  {...aiming({ kind: "day", dayId: other.id }, true)}
                   onClick={() => {
                     onAim(null);
                     moveTo(other);
@@ -429,7 +464,6 @@ export function StopDetails({ day, dayIndex, days, stopId, actions, onAim }: Sto
         </div>
       )}
 
-      {moving ? <p className="text-micro text-ink-muted">Working out the new times.</p> : null}
       <Unfolding value={error} gap={16}>
         {(words) => (
           <Notice role="alert" size="meta">

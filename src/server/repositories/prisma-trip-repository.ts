@@ -14,6 +14,7 @@ import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import type { TravelMode } from "@/core/model/leg";
 import type { Place } from "@/core/model/place";
 import type { Stop } from "@/core/model/stop";
+import { withStopOrders } from "@/core/model/stop-order";
 import type { Trip } from "@/core/model/trip";
 import { addDays } from "@/core/time/zoned";
 import { db } from "../db";
@@ -37,10 +38,9 @@ import type {
   LegModeUpdate,
   NewStop,
   StopChanged,
-  StopDayMove,
-  StopDayMoved,
-  StopMove,
   StopRemoval,
+  StopsArranged,
+  StopsArrangement,
   StopUpdate,
   NewTrip,
   SettingsUpdated,
@@ -236,51 +236,44 @@ function toTrip(row: TripRow): Trip {
   };
 }
 
-/** What a move reads about the stop it moves: where it is, and how long its day is. */
-const placedStop = {
-  id: true,
-  dayId: true,
-  position: true,
-  day: { select: { _count: { select: { stops: true } } } },
-} satisfies Prisma.StopSelect;
+/** A stop as its place in its day is read, to be given another. */
+interface PlacedStop {
+  readonly id: string;
+  readonly position: number;
+}
 
-type PlacedStop = Prisma.StopGetPayload<{ select: typeof placedStop }>;
+/** Stops going to the same day by the same number of places, which one statement moves together. */
+interface MovedTogether {
+  readonly dayId: string;
+  readonly by: number;
+  readonly stopIds: string[];
+}
 
 /**
- * Moves a stop to another place in its own day, kept inside the day's range.
- *
- * Only the stops between the two places move, and each by one step: down
- * when the stop is dragged past them, up when it is dragged back over
- * them. Three statements however long the day is, because a day's
- * positions are unique and a row on its way to its new place must not
- * land on one that has not moved yet: the block is parked out of the way,
- * closed up by a step, and the stop dropped into the gap that leaves.
+ * The stops whose place changes between two arrangements of the same days,
+ * gathered by where they go and how far. A stop dragged along its day passes
+ * the ones between, and they all close up by one place, so a move is two of
+ * these however long the day is: the stop, and everything it passed.
  */
-async function reorderWithinDay(stop: PlacedStop, toPosition: number): Promise<void> {
-  const from = stop.position;
-  const to = Math.max(0, Math.min(toPosition, stop.day._count.stops - 1));
-  if (from === to) {
-    return;
+function movedTogether(
+  before: readonly { readonly id: string; readonly stops: readonly PlacedStop[] }[],
+  after: readonly { readonly id: string; readonly stops: readonly PlacedStop[] }[],
+): readonly MovedTogether[] {
+  const wasOn = new Map(before.flatMap((day) => day.stops.map((stop) => [stop.id, day.id])));
+  const together = new Map<string, MovedTogether>();
+  for (const day of after) {
+    for (const [position, stop] of day.stops.entries()) {
+      const by = position - stop.position;
+      if (by === 0 && wasOn.get(stop.id) === day.id) {
+        continue;
+      }
+      const key = `${day.id} ${String(by)}`;
+      const moved = together.get(key) ?? { dayId: day.id, by, stopIds: [] };
+      moved.stopIds.push(stop.id);
+      together.set(key, moved);
+    }
   }
-
-  const low = Math.min(from, to);
-  const high = Math.max(from, to);
-  const step = from < to ? -1 : 1;
-  await db.$transaction([
-    db.stop.updateMany({
-      where: { dayId: stop.dayId, position: { gte: low, lte: high } },
-      data: { position: { increment: PARKING_OFFSET } },
-    }),
-    db.stop.updateMany({
-      where: {
-        dayId: stop.dayId,
-        id: { not: stop.id },
-        position: { gte: low + PARKING_OFFSET, lte: high + PARKING_OFFSET },
-      },
-      data: { position: { decrement: PARKING_OFFSET - step } },
-    }),
-    db.stop.update({ where: { id: stop.id }, data: { position: to } }),
-  ]);
+  return [...together.values()];
 }
 
 function isSlugTaken(error: unknown): boolean {
@@ -370,6 +363,7 @@ export const prismaTripRepository: TripRepository = {
 
     await db.stop.create({
       data: {
+        id: stop.stopId,
         dayId: day.id,
         placeId: await placeIdFor(day.tripId, stop.place),
         position: day._count.stops,
@@ -615,78 +609,52 @@ export const prismaTripRepository: TripRepository = {
     return { status: "changed" };
   },
 
-  async moveStop(move: StopMove): Promise<StopChanged> {
-    // Scoped to the tokens the browser holds, so finding the stop is also the
-    // check that this trip may be changed. The day's length comes back on the
-    // same read, which is all the clamp needs.
-    const stop = await db.stop.findFirst({
-      where: {
-        id: move.stopId,
-        day: {
-          trip: { slug: move.slug, editKeyHash: move.editKeyHash },
-        },
+  async arrangeStops({ slug, editKeyHash, orders }: StopsArrangement): Promise<StopsArranged> {
+    // Scoped to the tokens the browser holds, so reading the days is also the
+    // check that this trip may be changed, and a day on another trip moves
+    // nothing rather than being taken on trust.
+    const dayIds = new Set(orders.map((order) => order.dayId));
+    const before = await db.day.findMany({
+      where: { id: { in: [...dayIds] }, trip: { slug, editKeyHash } },
+      select: {
+        id: true,
+        stops: { orderBy: { position: "asc" }, select: { id: true, position: true } },
       },
-      select: placedStop,
+      relationLoadStrategy: "join",
     });
-    if (stop === null) {
+    if (before.length !== dayIds.size) {
       return { status: "refused" };
     }
 
-    await reorderWithinDay(stop, move.toPosition);
-    return { status: "changed" };
-  },
-
-  async moveStopToDay(move: StopDayMove): Promise<StopDayMoved> {
-    // Scoped to the tokens the browser holds, so finding the stop and the day
-    // is also the check that this trip may be changed, and a day on another
-    // trip moves nothing. Each comes back with its day's length, which is all
-    // the clamp needs.
-    const trip = { slug: move.slug, editKeyHash: move.editKeyHash };
-    const [stop, day] = await Promise.all([
-      db.stop.findFirst({ where: { id: move.stopId, day: { trip } }, select: placedStop }),
-      db.day.findFirst({
-        where: { id: move.dayId, trip },
-        select: { id: true, _count: { select: { stops: true } } },
-      }),
-    ]);
-    if (stop === null || day === null) {
-      return { status: "refused" };
-    }
-    if (stop.dayId === day.id) {
-      await reorderWithinDay(stop, move.toPosition);
-      return { status: "changed" };
-    }
-    if (day._count.stops >= MAX_STOPS_PER_DAY) {
+    const after = withStopOrders(before, orders);
+    const overfilled = after.some(
+      (day, at) =>
+        day.stops.length > MAX_STOPS_PER_DAY &&
+        day.stops.length > (before[at]?.stops.length ?? 0),
+    );
+    if (overfilled) {
       return { status: "full" };
     }
+    const moves = movedTogether(before, after);
+    if (moves.length === 0) {
+      return { status: "changed" };
+    }
 
-    // The stop is not on the day yet, so the end of the day is one place
-    // further on than a move within it can reach.
-    const to = Math.max(0, Math.min(move.toPosition, day._count.stops));
-
-    // Five statements however long either day is, each leaving both days'
-    // positions unique, as a removal and a reorder do: the stops from where it
-    // lands are parked out of the way and brought back a step further down,
-    // it is dropped into the gap that leaves, and the stops after where it was
-    // are parked and brought back a step up to close the gap behind it.
+    // A day's positions are unique, and a row on its way to its new place must
+    // not land on one that has not moved yet. So every stop that moves is
+    // parked out of the way first, and each lot of them then brought back to
+    // where it goes, into places that nothing else is in by then.
     await db.$transaction([
       db.stop.updateMany({
-        where: { dayId: day.id, position: { gte: to } },
+        where: { id: { in: moves.flatMap((move) => move.stopIds) } },
         data: { position: { increment: PARKING_OFFSET } },
       }),
-      db.stop.updateMany({
-        where: { dayId: day.id, position: { gte: to + PARKING_OFFSET } },
-        data: { position: { decrement: PARKING_OFFSET - 1 } },
-      }),
-      db.stop.update({ where: { id: stop.id }, data: { dayId: day.id, position: to } }),
-      db.stop.updateMany({
-        where: { dayId: stop.dayId, position: { gt: stop.position } },
-        data: { position: { increment: PARKING_OFFSET } },
-      }),
-      db.stop.updateMany({
-        where: { dayId: stop.dayId, position: { gt: stop.position + PARKING_OFFSET } },
-        data: { position: { decrement: PARKING_OFFSET + 1 } },
-      }),
+      ...moves.map(({ dayId, by, stopIds }) =>
+        db.stop.updateMany({
+          where: { id: { in: stopIds } },
+          data: { dayId, position: { increment: by - PARKING_OFFSET } },
+        }),
+      ),
     ]);
     return { status: "changed" };
   },

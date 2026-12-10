@@ -164,8 +164,7 @@ describe("addStopFromSearch", () => {
         deleteDay: unstubbed,
         updateStop: unstubbed,
         removeStop: unstubbed,
-        moveStop: unstubbed,
-        moveStopToDay: unstubbed,
+        arrangeStops: unstubbed,
       },
     };
   }
@@ -252,6 +251,18 @@ describe("addStopFromSearch", () => {
 
     expect(result).toEqual({ status: "added", placeName: "garden" });
     expect(added).toHaveLength(1);
+  });
+
+  it("gives the stop the name the planner is showing it by, and leaves it to storage without one", async () => {
+    const { repository, added } = repositoryFor(tripOf([day()]));
+    const places = placesKnowingGarden().provider;
+    const travelFor = () => Promise.resolve(tenMinutes());
+    const stopId = "6f1d0a4e-6a51-4c7e-9a53-0c2b8f1f7d11";
+
+    await addStopFromSearch({ ...request(), stopId }, repository, places, travelFor);
+    await addStopFromSearch(request(), repository, places, travelFor);
+
+    expect(added.map((stop) => stop.stopId)).toEqual([stopId, undefined]);
   });
 
   it("adds nothing while the provider does not answer, and says that is why", async () => {

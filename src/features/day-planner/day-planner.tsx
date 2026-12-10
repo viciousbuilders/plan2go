@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useOptimistic, useState, useTransition } from "react";
+import { useState } from "react";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import type { PlannedDay } from "./compute-trip";
 import { DayDropContext } from "./day-drop";
@@ -9,6 +9,7 @@ import { DayFoot } from "./day-foot";
 import type { EndpointRef } from "./day-itinerary";
 import { DayItinerary } from "./day-itinerary";
 import { DayTabs } from "./day-tabs";
+import type { ShownDay } from "./unsaved/shown-days";
 import { GUTTER, HEADING_BAND, HEADING_BODY, HEADING_DATES } from "@/ui/panel-heading";
 import type { DayActions, EditOutcome } from "./day-actions";
 import { formatDateRange, formatTripDates } from "@/core/time/date-range";
@@ -16,7 +17,7 @@ import { DayTimeline } from "./phone/day-timeline";
 
 interface DayPlannerProps {
   readonly title: string;
-  readonly days: readonly PlannedDay[];
+  readonly days: readonly ShownDay[];
   /** The stop under the pointer, here or on the map beside it. */
   readonly hoveredStopId: string | null;
   readonly onHoverStop: (stopId: string | null) => void;
@@ -73,6 +74,8 @@ interface DayPlannerProps {
    * own, under the row offering it. Null for a reader who cannot edit.
    */
   readonly onFindEnd: ((which: "start" | "end") => void) | null;
+  /** Told as a stop on the open day is picked up and as it is let go. */
+  readonly onCarrying: (inTheAir: boolean) => void;
   /**
    * Everything the day can be changed by. Null for a reader who holds no edit
    * token, whose day is read rather than edited.
@@ -136,6 +139,7 @@ export function DayPlanner({
   onAddDay,
   onFindPlace,
   onFindEnd,
+  onCarrying,
   actions,
 }: DayPlannerProps) {
   const selected = days[selectedIndex] ?? days[0];
@@ -146,21 +150,28 @@ export function DayPlanner({
   const [carried, setCarried] = useState<string | null>(null);
   const [overDay, setOverDay] = useState<number | null>(null);
   /**
-   * The stop let go on another day, gone from this one at once while the
-   * server moves it and works out both days' times, which is what a reorder
-   * shows too. The trip as it now is replaces it when the answer lands, and
-   * the stop comes back if the move was refused.
+   * The last stop let go on another day. It is off this one at once, and last
+   * on that one, and folds away here as the stop that was being carried rather
+   * than as one taken off. It comes back if the move is refused.
    */
-  const [leaving, setLeaving] = useOptimistic<string | null>(null);
+  const [sentAway, setSentAway] = useState<string | null>(null);
   const [leaveError, setLeaveError] = useState<string | null>(null);
-  const [, startLeaving] = useTransition();
 
   const carry = (stopId: string | null): void => {
     setCarried(stopId);
+    onCarrying(stopId !== null);
     if (stopId === null) {
       setOverDay(null);
     }
   };
+
+  // A place refused while its card is in the air goes from under the pointer,
+  // and the browser tells a card no longer on the page that the drag is over.
+  // So it is over here too, or the strip would go on offering its days.
+  if (carried !== null && selected?.plan.stops.every((stop) => stop.id !== carried) === true) {
+    setCarried(null);
+    setOverDay(null);
+  }
 
   /** Puts the carried stop last on the day it was let go on, or nowhere for its own day. */
   const dropOnDay = (index: number): void => {
@@ -171,15 +182,12 @@ export function DayPlanner({
       return;
     }
     setLeaveError(null);
-    startLeaving(async () => {
-      setLeaving(stopId);
-      const outcome = await actions.moveStopToDay({
-        stopId,
-        dayId: onto.plan.id,
-        toPosition: onto.plan.stops.length,
+    setSentAway(stopId);
+    void actions
+      .moveStopToDay({ stopId, dayId: onto.plan.id, toPosition: onto.plan.stops.length })
+      .then((outcome) => {
+        setLeaveError(outcome.error);
       });
-      setLeaveError(outcome.error);
-    });
   };
 
   return (
@@ -275,6 +283,7 @@ export function DayPlanner({
               day={selected.plan}
               computed={selected.computed}
               legs={selected.legs}
+              waiting={selected.waiting}
               hoveredStopId={hoveredStopId}
               onHoverStop={onHoverStop}
               onOpenStop={onOpenStop}
@@ -289,7 +298,7 @@ export function DayPlanner({
               actions={actions}
               onFindPlace={onFindPlace}
               onCarry={carry}
-              leaving={leaving}
+              sentAway={sentAway}
               rearranging={rearranging}
             />
           </div>
@@ -298,13 +307,14 @@ export function DayPlanner({
               day={selected.plan}
               computed={selected.computed}
               legs={selected.legs}
+              waiting={selected.waiting}
               onOpenStop={onOpenStop}
               onOpenEndpoint={onOpenEndpoint}
               actions={actions}
               onFindPlace={onFindPlace}
               onFindEnd={onFindEnd}
               onCarry={actions !== null && days.length > 1 ? carry : null}
-              leaving={leaving}
+              sentAway={sentAway}
               rearranging={rearranging}
             />
           </div>

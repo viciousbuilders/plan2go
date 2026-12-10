@@ -393,9 +393,9 @@ neighbouring days ran into one another. A phone's cards keep it 2px out, where t
 strip's room for a ring holds it. The day the stop is over takes the accent's dashed
 edge at 2px over `paper-sunken`, on its own edge in the same way on a desk, as a card
 does under a drop, and on a desk so does the day a pill in a stop's place sheet would send it to,
-while the pointer is on that pill (see Layout). Letting go there puts the stop last on that day. The open day stays open: the
-stop leaves it at once, and the day fades under "Working out the new times." until both
-days have their new times, as after a reorder.
+while the pointer is on that pill (see Layout). Letting go there puts the stop last on that day. The open day stays open and
+the stop leaves it at once, as a stop let go in its own day takes its new place at once
+(see Shown before it is saved).
 A day itself is moved by dragging it onto another day, and the two change places: each
 keeps everything on it, its stops, its two ends, when it leaves and its city, and takes
 the other's number and date, and the days between them stay where they are. Day 2 in
@@ -710,8 +710,8 @@ does under the pointer everywhere else, its ground `terracotta-100` and its word
 glyph `terracotta-700`, so the day or the way a press would send the stop is plain
 before it is pressed; the `neutral-200` it took before was a step off the sheet's
 paper and read as nothing happening. A pill that cannot be pressed, the first stop's
-**Move earlier**, the last's **Move later**, or any of them while a move is being
-written, takes nothing. On a phone, with no
+**Move earlier** or the last's **Move later**, takes nothing. A move is made as it is
+pressed and the pills stay ready, so three presses take a stop three places. On a phone, with no
 pointer to hover with, it keeps `neutral-200`. On a desk the planner beside the sheet
 shows where a pill would send the stop while the pointer is on it, drawn as a drag
 there would be, since pressing does what letting the stop go there would: a day's pill
@@ -735,7 +735,8 @@ the one under the finger is dashed in `terracotta`, the card's ground going to
 over, and above the first or below the last it is that card. Let go on another card,
 the stop takes its place, the cards between closing up, as on a desk; let go on a day,
 it goes to the end of it, as **Move to another day** takes it. Either is shown at once,
-the day faded under "Working out the new times." until the new times come; let go over
+with the times it moves still to come, and the next stop can be picked up straight
+after it; let go over
 its own place, or over the strip but not a day, it goes back. Held near the top or foot
 of the window the page runs on under it, so a strip scrolled out of sight comes back,
 and near either end of the strip, level with it, the strip runs on. A finger that moves
@@ -1064,6 +1065,61 @@ moving and the times below changing are the answer and trying a second mode shou
 mean opening it again. Collapse is what closes it, as the way's name above it does. While the new times are being worked
 out the tiles stay on screen at reduced opacity under a line of text saying what is
 happening, which is what this product does instead of a skeleton.
+
+## Shown before it is saved
+
+A place added and a stop moved are on the screen as they are asked for, and saved after.
+Saving takes a quarter of a second, but working out the new travel times takes a second
+or two, and a day that showed nothing until then, or stood faded and locked, could not
+be planned as fast as it can be thought about. Everything else waits for the server.
+What cannot be taken back, resetting or deleting a day and deleting the trip, waits
+because it should. Taking a stop off, changing how a leg is travelled and setting a
+time say they are being done where they were asked for.
+
+What is certain is drawn as certain, and only what is not looks unfinished. Every time
+up to the first leg that joins two places it did not join before is exact, worked out in
+the browser by the engine the server runs, so a place added to an empty day, or a stop
+dragged to the top of a day that starts at it, has its times at once. That leg says
+"Working out how to get there" at the small step in `ink-muted`, in place of its way and
+its times, and is as deep as a leg with its way on it. On a desk it has no disc, and on a
+phone the bare one a leg that cannot be made has. Past it a stop keeps the times it last
+had on this day, and any conflict found with them, at 55 percent, the strength a whole
+day waiting on its times is drawn at. A stop that was not on the day has no times to
+keep, and the room they will take is left empty. When the day ends and when the next
+place could be set out for go the same way. Nothing moves as the answer lands, and
+nothing is locked meanwhile: the next place can be added and the next stop moved, taken
+off or noted without waiting. The whole day is faded, under "Working out the new times.",
+in one case only, when two days change places and every time on it is the other date's.
+
+A place opened on a phone says it in words, "Day 1 · working out the times", since the
+day around the stop is not in sight to say why its times no longer stand.
+
+On the map the markers take their new numbers at once. A leg being worked out has no
+line, since its pattern is its way. A place added from a row of the search has no marker
+until it has been looked up, since a search finds names and not positions; one added from
+its sheet has. While only the order has changed the map keeps its view, the places being
+the ones it is already looking at, and is framed again once the new roads are known.
+
+Moves made while another is being saved are saved together, as the order each day ends
+up in, so the times are worked out, and paid for, for that and not for every order the
+day passed through.
+
+A change refused goes back, and why is said under the control that was refused, as every
+refusal is: at the foot of the search's list, on the stop's own card, under the strip,
+under the sheet's pills. By the time the answer comes the control may have gone, the list
+put away or the sheet slid off as its place went on the day. Then, and only then, it is
+said in the corner where Saved is said: a block of `terracotta-200` at the `chip` radius
+under `shadow-md`, what did not happen in 600 over why and what to do about it, "Cafe
+Sydney is not on Day 1", both at the meta step in `terracotta-900`, and a 32px round
+button that closes it. It is as wide as the day's cards on a desk, and on a phone as wide
+as the page less its margins, 600px at most, 12px over the bar of views. It stands over
+everything, a sheet opened since included, and stays until it is closed or the next
+change is made. It is not a toast for something already on the screen: nothing else there
+says why the place went.
+
+Closing the page while a change is shown and not yet sent asks first, in the browser's
+own words. That is only while another is being saved: one already sent is saved whether
+or not the page is still there.
 
 ## A place, opened
 
@@ -1567,6 +1623,9 @@ card: it folds away from a card that a stop has been added after and unfolds und
 new last one, and the words a day with nothing on it says fold away as its first stop
 unfolds in their place, and unfold again as its last folds away. Appearing in one frame,
 a stop read as the day having been redrawn; unfolding, it is seen to be the one added.
+On a desk the list scrolls with it as it unfolds, by the least that keeps it in sight,
+until the card stands 16px over the list's foot: a day is as often as not longer than its
+panel, and a stop added to the end of one was added where nobody could see it.
 Only a change moves anything: a day opened, or the page loaded, is drawn as it is. Moved
 by the browser's own animations rather than a stylesheet's (`fold.tsx`), since the
 desk's day and a phone's are both in the page and a stylesheet's never runs in the one

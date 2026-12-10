@@ -6,12 +6,12 @@ import { routeStroke } from "@/features/trip-map/route-style";
 import { ArrowRightIcon } from "@/ui/icons";
 import { outsidePressIsTaken } from "@/ui/use-outside-press";
 import { useSlidingPill } from "@/ui/use-sliding-pill";
-import type { PlannedDay } from "../compute-trip";
 import { MARKS } from "../day-ends";
 import { canSlideDays, slideDay } from "../day-slide";
 import { formatDayDate, formatDayTab } from "../format-day-date";
 import { formatDayTime } from "../format-day-time";
-import { legColor, MODE_ICON, MODE_WORDS } from "../leg-marks";
+import { LAST_KNOWN, legColor, MODE_ICON, MODE_WORDS } from "../leg-marks";
+import type { ShownDay } from "../unsaved/shown-days";
 
 /**
  * What is picked out on a phone's map: a stop, by its id; one end of the open
@@ -36,7 +36,7 @@ function pickKey(pick: Picked): string {
 }
 
 interface MapDayProps {
-  readonly days: readonly PlannedDay[];
+  readonly days: readonly ShownDay[];
   readonly selectedIndex: number;
   readonly onSelect: (index: number) => void;
   /** The place or leg picked out on the map, by its card, its bead or its marker, or null. */
@@ -124,6 +124,17 @@ function StripLeg({
 }
 
 /**
+ * The room a leg takes between two cards, while nobody has worked it out yet:
+ * left empty, since there is no way to draw and the map has no line for it
+ * either, and kept, so the cards stand where they will once there is.
+ */
+function StripLegWaiting() {
+  return (
+    <span aria-hidden="true" className="-mx-[10px] shrink-0" style={{ width: LEG_LENGTH }} />
+  );
+}
+
+/**
  * A card in the row, a stop's or an end's: one size and one shape for both.
  * The surface is each one's own, raised paper for a stop and sage 100 for an
  * end, the colour an end stands on wherever the day is drawn.
@@ -148,7 +159,7 @@ function EndCard({
   onPress,
 }: {
   readonly which: "start" | "end";
-  readonly day: PlannedDay;
+  readonly day: ShownDay;
   readonly on: boolean;
   readonly onPress: () => void;
 }) {
@@ -175,7 +186,11 @@ function EndCard({
       <span className="flex min-w-0 flex-col gap-1">
         <span className="truncate font-display text-place text-ink">{endpoint.place.name}</span>
         {time === null ? null : (
-          <span className="text-meta/none font-semibold whitespace-nowrap text-ink-muted tabular-nums">
+          <span
+            className={`text-meta/none font-semibold whitespace-nowrap text-ink-muted tabular-nums ${
+              which === "end" && day.waiting?.end === true ? LAST_KNOWN : ""
+            }`}
+          >
             {`${verb} ${formatDayTime(time)}`}
           </span>
         )}
@@ -291,6 +306,8 @@ export function MapDay({
       onPick({ kind: "end", which });
     }
   };
+  const legWaiting = (leg: ComputedLeg): boolean =>
+    selected.waiting?.legs.has(leg.index) === true;
   const legPicked = (leg: ComputedLeg): boolean =>
     picked?.kind === "leg" && picked.index === leg.index;
   /** A leg has nothing to open from here, so pressed again it is let go. */
@@ -388,9 +405,12 @@ export function MapDay({
           // The leg arriving at this stop, from the stop before it or from
           // the start of the day, between the two cards.
           const leg = selected.computed.legs[index + legOffset];
+          const waiting = selected.waiting?.stops.has(stop.stopId) === true;
           return (
             <Fragment key={stop.stopId}>
-              {leg === undefined ? null : (
+              {leg === undefined ? null : legWaiting(leg) ? (
+                <StripLegWaiting />
+              ) : (
                 <StripLeg
                   leg={leg}
                   on={legPicked(leg)}
@@ -418,8 +438,21 @@ export function MapDay({
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
                   <span className="truncate font-display text-place text-ink">{stop.placeName}</span>
-                  {stop.arrival === null ? null : (
-                    <span className="flex items-center gap-[5px] text-meta/none font-semibold whitespace-nowrap text-ink-muted tabular-nums">
+                  {stop.arrival === null ? (
+                    // The line its times will stand on, so the name is where
+                    // it will be once they do.
+                    waiting ? (
+                      <span className="text-meta/none">
+                        <span aria-hidden="true">&nbsp;</span>
+                        <span className="sr-only">Working out the time</span>
+                      </span>
+                    ) : null
+                  ) : (
+                    <span
+                      className={`flex items-center gap-[5px] text-meta/none font-semibold whitespace-nowrap text-ink-muted tabular-nums ${
+                        waiting ? LAST_KNOWN : ""
+                      }`}
+                    >
                       {formatDayTime(stop.arrival)}
                       {stop.departure === null ? null : (
                         <>
@@ -444,7 +477,9 @@ export function MapDay({
           </p>
         ) : null}
 
-        {legToEnd === undefined ? null : (
+        {legToEnd === undefined ? null : legWaiting(legToEnd) ? (
+          <StripLegWaiting />
+        ) : (
           <StripLeg
             leg={legToEnd}
             on={legPicked(legToEnd)}

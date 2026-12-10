@@ -7,7 +7,6 @@ import {
   MAX_NOTE_LENGTH,
   MAX_STAY_MINUTES,
   moveStop,
-  moveStopToDay,
   removeStop,
   setStopNote,
   setStopStay,
@@ -139,6 +138,7 @@ export function registerStopTools(server: McpServer): void {
               slug: edit.slug,
               editKeyHash: edit.editKeyHash,
               stopId: target.id,
+              dayId: editing.plan.id,
               toPosition: to - 1,
             },
             prismaTripRepository,
@@ -223,7 +223,7 @@ export function registerStopTools(server: McpServer): void {
             );
           }
 
-          const moved = await moveStopToDay(
+          const moved = await moveStop(
             {
               slug: edit.slug,
               editKeyHash: edit.editKeyHash,

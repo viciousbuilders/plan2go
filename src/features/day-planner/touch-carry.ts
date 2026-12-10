@@ -8,10 +8,11 @@
  * a finger held near its edge, so a stop can be carried further than the
  * window shows.
  *
- * Positions are measured once, when the card is picked up, in the scrolling
- * box's own terms: the distance down its content rather than down the window,
- * so a measure taken before a scroll still holds after it. Nothing on the day
- * moves while a card is carried, only the card.
+ * Positions are measured when the card is picked up, in the scrolling box's own
+ * terms: the distance down its content rather than down the window, so a
+ * measure taken before a scroll still holds after it. Only the card moves while
+ * it is carried, unless the day is drawn again under it, as the times of the
+ * last stop moved arrive, and then they are measured again.
  */
 
 /** Where one card is, top and bottom, down the content of what scrolls. */

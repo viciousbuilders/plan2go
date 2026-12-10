@@ -3,6 +3,13 @@ import type { Place } from "./place";
 
 export type StopId = string;
 
+/**
+ * A new stop gets an hour, until the traveller says otherwise. Here because
+ * the planner draws a place as a stop the moment it is added, before the
+ * server has put it on the day with the same hour. Whole minutes.
+ */
+export const DEFAULT_STAY_MINUTES = 60;
+
 export interface Stop {
   readonly id: StopId;
   readonly place: Place;

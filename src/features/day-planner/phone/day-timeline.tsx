@@ -1,7 +1,7 @@
 "use client";
 
 import type { MouseEvent, ReactNode } from "react";
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Conflict } from "@/core/model/conflict";
 import { conflictsAtStop } from "@/core/model/conflict";
@@ -18,12 +18,13 @@ import type { DayActions, MoveRefused } from "../day-actions";
 import { moveRefused } from "../day-actions";
 import { ENDS, MARKS } from "../day-ends";
 import type { EndpointRef } from "../day-itinerary";
-import { movedWithin } from "../day-order";
 import { formatDayDate } from "../format-day-date";
 import { formatDayTime } from "../format-day-time";
 import { LeaveAt } from "../leave-at";
+import { LAST_KNOWN } from "../leg-marks";
+import type { Waiting } from "../unsaved/shown-days";
 import { Notice } from "@/ui/notice";
-import { TimelineLeg } from "./timeline-leg";
+import { TimelineLeg, TimelineLegWaiting } from "./timeline-leg";
 import type { StopCarry } from "./use-stop-carry";
 import { useStopCarry } from "./use-stop-carry";
 
@@ -32,6 +33,8 @@ interface DayTimelineProps {
   readonly computed: ComputedDay;
   /** Every leg with the ways of covering it. In the computed legs' order. */
   readonly legs: PlannedDay["legs"];
+  /** What on the day is still being worked out after a change to it, or undefined for nothing. */
+  readonly waiting: Waiting | undefined;
   /** A stop opened to see what the place is like, and to change it there. */
   readonly onOpenStop: (stopId: string) => void;
   /** One end of the day opened the same way. */
@@ -48,8 +51,8 @@ interface DayTimelineProps {
    * one day.
    */
   readonly onCarry: ((stopId: string | null) => void) | null;
-  /** A stop let go on another day and on its way there, which this day no longer shows. */
-  readonly leaving: string | null;
+  /** The last stop let go on another day, which goes from this one as the stop being carried. */
+  readonly sentAway: string | null;
   /** Whether the day is changing places with another, and waiting on its times for its new date. */
   readonly rearranging: boolean;
 }
@@ -103,6 +106,7 @@ function EndPill({
   day,
   endpoint,
   time,
+  waiting,
   setTime,
   onOpen,
 }: {
@@ -111,6 +115,8 @@ function EndPill({
   readonly endpoint: DayEndpoint;
   /** When the day passes this end, or null when that could not be worked out. */
   readonly time: string | null;
+  /** Whether that time is the last one known, and being worked out again. */
+  readonly waiting: boolean;
   /** Sets the time rather than reading it; null wherever it is only read. */
   readonly setTime: ReactNode;
   readonly onOpen: (endpoint: EndpointRef) => void;
@@ -128,7 +134,11 @@ function EndPill({
       >
         {setTime ??
           (time === null ? null : (
-            <p className="text-place/none font-bold whitespace-nowrap text-sage-800 tabular-nums">
+            <p
+              className={`text-place/none font-bold whitespace-nowrap text-sage-800 tabular-nums ${
+                waiting ? LAST_KNOWN : ""
+              }`}
+            >
               {time}
             </p>
           ))}
@@ -227,7 +237,9 @@ type StopHandlers = ReturnType<StopCarry["handlers"]>;
  * 10:14", smaller in terracotta 700; then the place's name in the display face
  * over its address in neutral 700. With no start point, for someone who may
  * edit, the first stop's arrival is when the day leaves, and the time and
- * chevron that set it stand in the block in place of the time.
+ * chevron that set it stand in the block in place of the time. While its times
+ * are being worked out again they are the last ones known, faint, and a stop
+ * just put on the day keeps the block for them with nothing on it yet.
  *
  * The whole card is one button that opens the place, where the stay, the note
  * and the stop's place in the day are changed and the stop is taken off: on a
@@ -242,6 +254,7 @@ type StopHandlers = ReturnType<StopCarry["handlers"]>;
 function TimelineStop({
   position,
   stop,
+  waiting,
   address,
   note,
   conflicts,
@@ -256,6 +269,8 @@ function TimelineStop({
   /** Its number in the day, counted from one, read out before its name. */
   readonly position: number;
   readonly stop: ComputedStop;
+  /** Whether its times are still being worked out after a change to the day. */
+  readonly waiting: boolean;
   readonly address: string | null;
   readonly note: string | null;
   readonly conflicts: readonly Conflict[];
@@ -288,7 +303,7 @@ function TimelineStop({
     }
   }, [refused]);
 
-  const times = leaveAt !== null || stop.arrival !== null;
+  const times = leaveAt !== null || stop.arrival !== null || waiting;
   const words = (
     <>
       <span className="sr-only">{`Stop ${String(position)}, `}</span>
@@ -320,12 +335,18 @@ function TimelineStop({
         >
           {leaveAt ??
             (stop.arrival === null ? null : (
-              <p className="text-place/none font-bold text-terracotta-800">
+              <p
+                className={`text-place/none font-bold text-terracotta-800 ${waiting ? LAST_KNOWN : ""}`}
+              >
                 {formatDayTime(stop.arrival)}
               </p>
             ))}
           {stop.departure === null ? null : (
-            <p className="text-meta/none font-semibold whitespace-nowrap text-terracotta-700">
+            <p
+              className={`text-meta/none font-semibold whitespace-nowrap text-terracotta-700 ${
+                waiting ? LAST_KNOWN : ""
+              }`}
+            >
               {`to ${formatDayTime(stop.departure)}`}
             </p>
           )}
@@ -345,7 +366,7 @@ function TimelineStop({
             {words}
           </button>
         )}
-        <ConflictNotices stopId={stop.stopId} conflicts={conflicts} gap={8} />
+        <ConflictNotices stopId={stop.stopId} conflicts={conflicts} gap={8} waiting={waiting} />
         <Unfolding value={refused} gap={8}>
           {(words) => <Notice role="alert">{words}</Notice>}
         </Unfolding>
@@ -378,6 +399,7 @@ function NextPlace({
   number,
   after,
   from,
+  waiting,
   onFind,
 }: {
   /** The number the next stop would get. */
@@ -385,6 +407,8 @@ function NextPlace({
   /** The stop it would come after, and when that stop is left, when both are known. */
   readonly after: string | null;
   readonly from: string | null;
+  /** Whether that time is still being worked out, and faint or not there yet. */
+  readonly waiting: boolean;
   readonly onFind: () => void;
 }) {
   return (
@@ -392,19 +416,27 @@ function NextPlace({
       type="button"
       onClick={onFind}
       aria-label={
-        from === null || after === null
+        from === null || after === null || waiting
           ? `Add a place as stop ${String(number)}`
           : `Add a place as stop ${String(number)}, after leaving ${after} at ${from}`
       }
       className="relative flex w-full gap-3.5 rounded-row border-[1.5px] border-dashed border-terracotta-400 bg-terracotta-100 py-[6.5px] pr-[14.5px] pl-[8.5px] text-left hover:border-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
     >
-      {from === null ? null : (
+      {from === null && !waiting ? null : (
         <span
           aria-hidden="true"
           className={`flex ${TIME_COLUMN} shrink-0 flex-col items-center justify-center gap-1 rounded-chip bg-terracotta-200 px-2 py-2.5 text-center tabular-nums`}
         >
-          <span className="text-meta/none font-semibold text-terracotta-700">from</span>
-          <span className="text-place/none font-bold text-terracotta-800">{from}</span>
+          {from === null ? null : (
+            <>
+              <span className="text-meta/none font-semibold text-terracotta-700">from</span>
+              <span
+                className={`text-place/none font-bold text-terracotta-800 ${waiting ? LAST_KNOWN : ""}`}
+              >
+                {from}
+              </span>
+            </>
+          )}
         </span>
       )}
       <span
@@ -490,67 +522,47 @@ export function DayTimeline({
   day,
   computed,
   legs,
+  waiting,
   onOpenStop,
   onOpenEndpoint,
   actions,
   onFindPlace,
   onFindEnd,
   onCarry,
-  leaving,
+  sentAway,
   rearranging,
 }: DayTimelineProps) {
   const dayRef = useRef<HTMLDivElement | null>(null);
   /** Why the last stop moved along the day went back, said on its own card. */
   const [moveError, setMoveError] = useState<MoveRefused | null>(null);
-  const [moving, startMoving] = useTransition();
   /**
-   * The order as it was let go, shown at once while the server works out the
-   * times it comes to, as on a desk: the cards keep their old times until
-   * then, and the real answer replaces it when it lands, or the old order
-   * comes back if it was refused.
+   * Puts the stop carried in another place in the day, the stops between
+   * closing up, as on a desk: on the screen at once, and ready for the next.
+   * If it is refused, the day is back as it was before this hears of it, so
+   * the card it is said on is where it will stay by the time it is brought
+   * into sight.
    */
-  const [shownStops, reorderShown] = useOptimistic(
-    computed.stops,
-    (shown: readonly ComputedStop[], change: { readonly from: number; readonly to: number }) =>
-      movedWithin(shown, change.from, change.to),
-  );
-  /**
-   * The stops as shown: the order as it was let go, less a stop let go on
-   * another day, which leaves this one at once while the server moves it and
-   * works out both days' times, as on a desk. While either is being written,
-   * or the day changes places with another, the day is busy: faded under the
-   * line saying so, and nothing on it is picked up.
-   */
-  const listed = leaving === null ? shownStops : shownStops.filter((stop) => stop.stopId !== leaving);
-  const busy = rearranging || leaving !== null || moving;
-
-  /** Puts the stop carried from one place in the day in another, the stops between closing up. */
-  const move = (from: number, to: number): void => {
-    const carried = listed[from];
-    if (actions === null || carried === undefined || from === to) {
+  const move = (stopId: string, to: number): void => {
+    if (actions === null) {
       return;
     }
     setMoveError(null);
-    startMoving(async () => {
-      reorderShown({ from, to });
-      const outcome = await actions.moveStop({ stopId: carried.stopId, toPosition: to });
-      // In the same step as the old order coming back, so a card sent back is
-      // where it will stay by the time it is brought into sight.
-      startMoving(() => {
-        setMoveError(moveRefused(carried.stopId, outcome));
-      });
+    void actions.moveStop({ stopId, toPosition: to }).then((outcome) => {
+      setMoveError((said) => moveRefused(said, stopId, outcome));
     });
   };
 
   /**
-   * A stop can be picked up by someone who may edit, while the day is not
-   * busy, when there is somewhere for it to go: another place in the day, or
-   * another day.
+   * A stop can be picked up by someone who may edit, when there is somewhere
+   * for it to go: another place in the day, or another day. Not while the day
+   * itself is changing places with another.
    */
-  const ready = actions !== null && !busy && (listed.length > 1 || onCarry !== null);
+  const ready =
+    actions !== null && !rearranging && (computed.stops.length > 1 || onCarry !== null);
   const carry = useStopCarry({
     day: dayRef,
-    stopIds: listed.map((stop) => stop.stopId),
+    stopIds: computed.stops.map((stop) => stop.stopId),
+    drawn: computed,
     ready,
     onCarry,
     onMove: move,
@@ -600,6 +612,7 @@ export function DayTimeline({
           day={day}
           endpoint={day.start}
           time={formatClock(computed.begins.minutesFromMidnight)}
+          waiting={false}
           setTime={leaveAt}
           onOpen={onOpenEndpoint}
         />
@@ -641,6 +654,7 @@ export function DayTimeline({
     const plan = stops.get(stop.stopId);
     return {
       stop,
+      waiting: waiting?.stops.has(stop.stopId) === true,
       address: plan?.place.address ?? null,
       note: plan?.note ?? null,
       conflicts: conflictsAtStop(computed.conflicts, stop.stopId),
@@ -653,13 +667,16 @@ export function DayTimeline({
    * as it last was while it folds away. A stop added unfolds into the day,
    * its leg with it, and a stop taken off folds away, rather than either
    * appearing or going in one frame and moving the rest of the day at once.
+   * In the order the day is in on the screen, which is the one a stop was just
+   * let go in, whether or not the server has it yet.
    */
-  const stopRows = listed.map((stop, index) => {
+  const stopRows = computed.stops.map((stop, index) => {
     const leg = computed.legs[index + legOffset];
     return {
       stop,
       index,
       leg,
+      legWaiting: leg !== undefined && waiting?.legs.has(leg.index) === true,
       planned: leg === undefined ? undefined : legs[leg.index],
       face: faceOf(stop),
     };
@@ -677,7 +694,11 @@ export function DayTimeline({
         roomy: true,
         fold,
         onFolded,
-        node: <TimelineLeg leg={row.leg} planned={row.planned} onChange={changeLeg} />,
+        node: row.legWaiting ? (
+          <TimelineLegWaiting />
+        ) : (
+          <TimelineLeg leg={row.leg} planned={row.planned} onChange={changeLeg} />
+        ),
       });
     }
     /* A stop on its way off the day is drawn as it was left: as nothing in
@@ -685,7 +706,7 @@ export function DayTimeline({
        it went. It is no place a stop can be carried to. */
     const going = fold === "out";
     const look: StopLook = going
-      ? key === leaving
+      ? key === sentAway
         ? "left"
         : "rest"
       : lifted === null
@@ -721,7 +742,7 @@ export function DayTimeline({
     });
   }
   /** The stop being carried, for its picture, drawn wherever the finger has taken it. */
-  const carriedStop = lifted === null ? undefined : listed[lifted.index];
+  const carriedStop = lifted === null ? undefined : computed.stops[lifted.index];
 
   /** The next place, unfolding under a first stop as it arrives and folding away with the last. */
   const next = useFoldingValue(onFindPlace !== null && day.stops.length > 0 ? "next" : null, day.id);
@@ -737,6 +758,7 @@ export function DayTimeline({
           number={day.stops.length + 1}
           after={last?.placeName ?? null}
           from={onFrom}
+          waiting={last !== undefined && waiting?.stops.has(last.stopId) === true}
           onFind={onFindPlace}
         />
       ),
@@ -747,7 +769,12 @@ export function DayTimeline({
     lines.push({
       key: "leg-to-end",
       roomy: true,
-      node: <TimelineLeg leg={legToEnd} planned={plannedToEnd} onChange={changeLeg} />,
+      node:
+        waiting?.legs.has(legToEnd.index) === true ? (
+          <TimelineLegWaiting />
+        ) : (
+          <TimelineLeg leg={legToEnd} planned={plannedToEnd} onChange={changeLeg} />
+        ),
     });
   }
 
@@ -761,6 +788,7 @@ export function DayTimeline({
           day={day}
           endpoint={day.end}
           time={computed.ends === null ? null : formatDayTime(computed.ends)}
+          waiting={waiting?.end === true}
           setTime={null}
           onOpen={onOpenEndpoint}
         />
@@ -784,11 +812,15 @@ export function DayTimeline({
 
   return (
     <>
-      {/* Faded while the day changes places with another, or a stop moves
-          within it or to another day, under the line a desk says it with:
-          its times are the ones worked out before, until the new ones
-          arrive. */}
-      <div ref={dayRef} className={`relative ${busy ? "opacity-55" : ""}`} aria-busy={busy}>
+      {/* Faded while the day changes places with another, under the line a
+          desk says it with: every time on it is the other date's until the
+          new ones arrive. After a stop is added or moved, what is still being
+          worked out says so for itself, as on a desk. */}
+      <div
+        ref={dayRef}
+        className={`relative ${rearranging ? "opacity-55" : ""}`}
+        aria-busy={rearranging || waiting !== undefined}
+      >
         {/* From the first thing's middle to the last's, behind them all: every
             card and pill is opaque, so the thread shows only in the room
             between them and through the legs, whose discs stand on it. On a
@@ -811,7 +843,7 @@ export function DayTimeline({
           );
         })}
       </div>
-      {busy ? (
+      {rearranging ? (
         <p className="mt-3 px-[6px] text-micro text-ink-muted">Working out the new times.</p>
       ) : null}
 

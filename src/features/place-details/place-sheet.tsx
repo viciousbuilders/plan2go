@@ -182,6 +182,11 @@ interface PlaceSheetProps {
    */
   readonly editKey: string | null;
   /**
+   * Whether the server has the place on the trip. It has not for one found in
+   * a search, or for one added a moment ago that is still being saved.
+   */
+  readonly onTrip: boolean;
+  /**
    * What the button under the name does, or null when there is none, for a
    * reader, who cannot change the trip.
    */
@@ -296,6 +301,7 @@ export function PlaceSheet({
   slug,
   place,
   editKey,
+  onTrip,
   action,
   details = null,
   leaving,
@@ -326,10 +332,11 @@ export function PlaceSheet({
   const [acting, startActing] = useTransition();
   /**
    * The key the card is asked for with: only a place not on the trip needs
-   * one to be looked at, and only an editor has one to give. A value rather
-   * than the action itself, which is built afresh each render.
+   * one to be looked at, and only an editor has one to give. Settled as the
+   * sheet opens. A place saved while it is being looked at no longer needs the
+   * key, and asking again without it would pay for every picture twice.
    */
-  const lookingWith = action?.kind === "add" ? editKey : null;
+  const [lookingWith] = useState(() => (onTrip ? null : editKey));
   const sheet = useRef<HTMLElement | null>(null);
   /** The tab at the window's edge while the sheet is put aside. */
   const back = useRef<HTMLButtonElement | null>(null);

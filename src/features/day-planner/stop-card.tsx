@@ -1,7 +1,7 @@
 "use client";
 
 import type { DragEvent, PointerEvent, ReactNode, RefObject } from "react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { Conflict } from "@/core/model/conflict";
 import type { ComputedStop } from "@/core/time/compute-day";
 import { formatDuration } from "@/core/time/minutes";
@@ -10,6 +10,7 @@ import type { DayActions } from "./day-actions";
 import { useDayDrop } from "./day-drop";
 import { ConflictNotices } from "./conflict-notice";
 import { formatDayTime } from "./format-day-time";
+import { LAST_KNOWN } from "./leg-marks";
 import { StayPicker } from "./stay-picker";
 import { StopNote } from "./stop-note";
 import type { CardSpan } from "./touch-carry";
@@ -75,7 +76,8 @@ interface Carry {
   readonly fromY: number;
   readonly fromScrolled: number;
   readonly scroller: HTMLElement | null;
-  readonly cards: readonly CardSpan[];
+  /** Where every card is, measured as this one is picked up, and again if the day is drawn again. */
+  cards: readonly CardSpan[];
   /** Whether the finger has gone far enough for this to be a carry rather than a press. */
   carried: boolean;
   /** Where the finger is now, in the window. */
@@ -162,6 +164,12 @@ interface StopCardProps {
   /** Where the stop sits in its day, counted from zero, which is what a move needs. */
   readonly index: number;
   readonly stop: ComputedStop;
+  /**
+   * Whether its times are still being worked out after a change to the day, so
+   * the ones on it are the last known, or it has none yet because it has only
+   * just come onto the day.
+   */
+  readonly waiting: boolean;
   readonly address: string | null;
   readonly note: string | null;
   /** When the place is open on this day, or null when we do not know. */
@@ -271,6 +279,7 @@ export function StopCard({
   onOpen,
   index,
   stop,
+  waiting,
   address,
   note,
   openingHours,
@@ -382,6 +391,23 @@ export function StopCard({
       card.current?.scrollIntoView({ block: "nearest" });
     }
   }, [index]);
+
+  /**
+   * The day drawn again under a card in the air, as the times of the last one
+   * moved arrive, has its cards measured again where they now are. This one is
+   * measured in its own place rather than where the finger has it.
+   */
+  useLayoutEffect(() => {
+    const held = carry.current;
+    const element = card.current;
+    if (held === null || !held.carried || element === null) {
+      return;
+    }
+    const { translate } = element.style;
+    element.style.translate = "none";
+    held.cards = spansBeside(element, held.scroller);
+    element.style.translate = translate;
+  }, [stop, index]);
 
   /** A card that goes while it is carried stops running the day on with it. */
   useEffect(
@@ -630,14 +656,26 @@ export function StopCard({
                 one the starter page puts between the two ends of a trip, and
                 stands as far off the pill as off a plain time.
 
+                While they are being worked out again they are the last ones
+                known, faint. A stop just put on the day has none to show, and
+                the leg over it says why: their room is kept for them, as wide
+                as two times and their arrow, so the name beside them does not
+                break again as they arrive.
+
                 A div rather than a paragraph, because the pill hangs its picker
                 from itself and a paragraph may not hold one. */}
             <div
               title={leaveAt === null ? undefined : ""}
-              className="flex items-center gap-[5px] font-display text-time whitespace-nowrap text-terracotta-700 tabular-nums"
+              className={`flex items-center gap-[5px] font-display text-time whitespace-nowrap text-terracotta-700 tabular-nums ${
+                waiting ? `min-h-4 min-w-[98px] justify-end ${LAST_KNOWN}` : ""
+              }`}
             >
               {leaveAt === null && stop.arrival === null ? (
-                "Time not known"
+                waiting ? (
+                  <span className="sr-only">Working out the time</span>
+                ) : (
+                  "Time not known"
+                )
               ) : (
                 <>
                   {leaveAt ?? (stop.arrival === null ? null : formatDayTime(stop.arrival))}
@@ -744,7 +782,7 @@ export function StopCard({
             </span>
           )}
         </div>
-        <ConflictNotices stopId={stop.stopId} conflicts={conflicts} gap={8} />
+        <ConflictNotices stopId={stop.stopId} conflicts={conflicts} gap={8} waiting={waiting} />
 
         {/* Laid out as if the wrapper were not there, since the note's
             offer keeps to its own width in the card's column. */}
@@ -822,7 +860,7 @@ export function StopCard({
             onClick={onAddNext ?? undefined}
             title=""
             aria-label={
-              stop.departure === null
+              stop.departure === null || waiting
                 ? `Add a place as stop ${String(position + 1)}`
                 : `Add a place as stop ${String(position + 1)}, after leaving ${stop.placeName} at ${formatDayTime(stop.departure)}`
             }
@@ -838,7 +876,11 @@ export function StopCard({
               Add a place
             </span>
             {stop.departure === null ? null : (
-              <span className="text-micro/none whitespace-nowrap text-ink-muted tabular-nums">
+              <span
+                className={`text-micro/none whitespace-nowrap text-ink-muted tabular-nums ${
+                  waiting ? LAST_KNOWN : ""
+                }`}
+              >
                 from {formatDayTime(stop.departure)}
               </span>
             )}

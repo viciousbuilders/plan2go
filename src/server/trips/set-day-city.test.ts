@@ -82,8 +82,7 @@ function repository(): { readonly repository: TripRepository; readonly written: 
       setLegMode: unstubbed,
       updateStop: unstubbed,
       removeStop: unstubbed,
-      moveStop: unstubbed,
-      moveStopToDay: unstubbed,
+      arrangeStops: unstubbed,
     },
   };
 }

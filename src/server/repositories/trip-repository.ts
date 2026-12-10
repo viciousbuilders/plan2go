@@ -2,6 +2,8 @@ import type { CityColors } from "@/core/model/city-colors";
 import type { DayCity, DayId, IsoDate } from "@/core/model/day";
 import type { TravelMode } from "@/core/model/leg";
 import type { Place } from "@/core/model/place";
+import type { StopId } from "@/core/model/stop";
+import type { DayOrder } from "@/core/model/stop-order";
 import type { Trip } from "@/core/model/trip";
 
 /** Everything storage needs to open a new trip. The raw token never comes here. */
@@ -39,6 +41,11 @@ export interface NewStop {
   readonly slug: string;
   readonly editKeyHash: EditKeyHash;
   readonly dayId: DayId;
+  /**
+   * What the stop is to be known by, from a planner that has drawn it already
+   * and goes on to speak of it by this. Left out, storage names it.
+   */
+  readonly stopId?: StopId;
   readonly place: Place;
   readonly stayMinutes: number;
   readonly travelMode: TravelMode;
@@ -166,17 +173,15 @@ export interface StopRemoval {
   readonly stopId: string;
 }
 
-/** Where a stop is being dragged to, counted from the top of the day. */
-export interface StopMove {
+/**
+ * Days put in new orders, each as every stop it is to hold, stops going from
+ * one of them to another where the orders say so (see withStopOrders, which
+ * says what becomes of a stop none of them names, or one that has gone).
+ */
+export interface StopsArrangement {
   readonly slug: string;
   readonly editKeyHash: EditKeyHash;
-  readonly stopId: string;
-  readonly toPosition: number;
-}
-
-/** The day a stop is being moved to, and where in it, counted from the top. */
-export interface StopDayMove extends StopMove {
-  readonly dayId: DayId;
+  readonly orders: readonly DayOrder[];
 }
 
 /**
@@ -234,8 +239,8 @@ export type StopChanged =
   | { readonly status: "changed" }
   | { readonly status: "refused" };
 
-/** A stop moved onto another day, which is turned away when that day is already full. */
-export type StopDayMoved = StopChanged | { readonly status: "full" };
+/** Stops put in new orders, which is turned away when it would give a day more than a day holds. */
+export type StopsArranged = StopChanged | { readonly status: "full" };
 
 /**
  * The contract between the app and storage. Implementations translate Prisma
@@ -336,27 +341,14 @@ export interface TripRepository {
   removeStop(removal: StopRemoval): Promise<StopChanged>;
 
   /**
-   * Moves a stop to another place in the order of its day.
+   * Puts the stops of the days named in the orders given, along their own day
+   * or from one of those days to another, all of it or none. How long a stop
+   * lasts and the note on it go with it. Every day stays numbered from the top
+   * without a gap. A day on another trip is refused, and so is an order that
+   * would take a day past as many stops as a day holds.
    *
-   * Fixed times stay with the positions, not with the places: a stop dragged
-   * into the two o'clock slot happens at two o'clock, and the one it displaced
-   * takes whatever time it was moved into. How long a place is worth staying
-   * for belongs to the place and travels with it; when it happens is a property
-   * of the day's shape.
-   *
-   * A move is never refused for the times it produces. Rearranging a day is
-   * allowed to make it impossible, and the day says so where it is read.
+   * Never refused for the times it produces. Rearranging a day is allowed to
+   * make it impossible, and the day says so where it is read.
    */
-  moveStop(move: StopMove): Promise<StopChanged>;
-
-  /**
-   * Moves a stop onto another day of its trip, at a place in that day's order
-   * counted from the top, kept inside the day so a place past the end is the
-   * last. Its time there and its note go with it. The stops after it on the
-   * day it left close the gap and the stops from where it lands make room, so
-   * both days stay numbered from the top without a gap. A day on another trip
-   * moves nothing, and the day it is on already is a move within that day. A
-   * day that already holds as many stops as a day can takes no more.
-   */
-  moveStopToDay(move: StopDayMove): Promise<StopDayMoved>;
+  arrangeStops(arrangement: StopsArrangement): Promise<StopsArranged>;
 }

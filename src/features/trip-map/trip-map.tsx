@@ -122,6 +122,14 @@ const CONTROL =
 /** A glyph on its own sits in a square, so a column of them has one edge. */
 const ICON_CONTROL = `${CONTROL} h-[30px] w-[30px] text-[17px]`;
 
+/** A day as the map is framed on it: where it goes, and the roads between. */
+export interface FramedDay {
+  readonly start: DayEndpoint | null;
+  readonly end: DayEndpoint | null;
+  readonly stops: readonly Stop[];
+  readonly legPaths: readonly (readonly LatLng[] | null)[];
+}
+
 interface TripMapProps {
   /** Whether the map has been opened over the planner beside it, on a desk. */
   readonly expanded: boolean;
@@ -179,6 +187,25 @@ interface TripMapProps {
    * straight line provider knows.
    */
   readonly legPaths: readonly (readonly LatLng[] | null)[];
+  /**
+   * The legs nobody has worked out yet, by their place in travel order, while
+   * a change to the day is being saved. They have no line: the pattern is the
+   * way and the way is not known, and a straight line is what a leg whose road
+   * nobody knows is drawn as, which is an answer and not the want of one.
+   */
+  readonly waitingLegs: ReadonlySet<number>;
+  /**
+   * The stops whose place has not been looked up yet. Counted in the numbers,
+   * so every other marker has the number its card has, and drawn nowhere.
+   */
+  readonly unplaced: ReadonlySet<string>;
+  /**
+   * The day the map is framed on, which is the day it draws but for one case.
+   * While stops are only being put in another order the places are the ones
+   * the map is already looking at, so the numbers change and the view does
+   * not, until the new roads are known and it is framed on those.
+   */
+  readonly framed: FramedDay;
   /**
    * A place being looked at from a search, or null. Pinned, and the map goes
    * to it: the point of looking is to see where it is against the rest of
@@ -397,6 +424,9 @@ export function TripMap({
   stops,
   endTravelMode,
   legPaths,
+  waitingLegs,
+  unplaced,
+  framed,
   centre,
   candidate,
   covered,
@@ -562,6 +592,9 @@ export function TripMap({
     const palette = getComputedStyle(document.documentElement);
     const casing = palette.getPropertyValue("--color-paper").trim();
     routeLegs(start, end, stops, endTravelMode).forEach((leg, index) => {
+      if (waitingLegs.has(index)) {
+        return;
+      }
       const stroke = routeStroke(leg.mode);
       const color = palette.getPropertyValue(legInk(index)).trim();
       // The road, when whoever answered the leg knew it, and otherwise the line
@@ -671,6 +704,9 @@ export function TripMap({
     // Counted the same way the panel counts, so a place is called the same
     // thing in both.
     stops.forEach((stop, at) => {
+      if (unplaced.has(stop.id)) {
+        return;
+      }
       const point = {
         lat: stop.place.position.lat,
         lng: stop.place.position.lng,
@@ -696,7 +732,7 @@ export function TripMap({
         placeDomMarker(maps, map, point, candidateMarkerElement(candidate.name)),
       );
     }
-  }, [state, start, end, stops, endTravelMode, legPaths, candidate]);
+  }, [state, start, end, stops, endTravelMode, legPaths, waitingLegs, unplaced, candidate]);
 
   /**
    * Where the map looks, apart from what it draws. A sheet opening over the
@@ -738,7 +774,7 @@ export function TripMap({
       return;
     }
 
-    const points = dayPoints(start, end, stops);
+    const points = dayPoints(framed.start, framed.end, framed.stops);
     const only = points[0];
     if (only === undefined) {
       // Nothing on this day, so it shows the city the day is in rather than
@@ -762,7 +798,7 @@ export function TripMap({
     for (const point of points) {
       bounds.extend(point);
     }
-    for (const path of legPaths) {
+    for (const path of framed.legPaths) {
       for (const point of path ?? []) {
         bounds.extend(point);
       }
@@ -773,7 +809,7 @@ export function TripMap({
         ? { top: FIT_PADDING, right: FIT_PADDING, bottom: FIT_PADDING, left: FIT_PADDING + seen }
         : phonePadding(map.getDiv().clientHeight, searchOnTop),
     );
-  }, [state, start, end, stops, legPaths, centre, candidate, covered, searchOnTop]);
+  }, [state, framed, centre, candidate, covered, searchOnTop]);
 
   const drawnLegs = routeLegs(start, end, stops, endTravelMode).length;
 

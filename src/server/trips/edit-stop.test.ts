@@ -3,19 +3,18 @@ import type { DayEndpoint, DayPlan } from "@/core/model/day";
 import type { LegResolution, TravelRequest } from "@/core/model/leg";
 import type { Place } from "@/core/model/place";
 import type { Stop } from "@/core/model/stop";
+import type { DayOrder } from "@/core/model/stop-order";
 import type { Trip } from "@/core/model/trip";
 import type {
   LegModeUpdate,
-  StopChanged,
-  StopDayMove,
-  StopDayMoved,
-  StopMove,
+  StopsArranged,
+  StopsArrangement,
   TripRepository,
 } from "../repositories/trip-repository";
-import { moveStopToDay } from "./edit-stop";
+import { arrangeStops, moveStop } from "./edit-stop";
 import type { TravelFor } from "./leg-modes";
 
-const NOT_STUBBED = "This stub only answers moving a stop.";
+const NOT_STUBBED = "This stub only answers putting stops in order.";
 
 const SLUG = "amber-quay-4k7n2q9mrv";
 const HASH = "b7f1c0d4e5a6";
@@ -72,24 +71,20 @@ const C = stop("c");
 const D = stop("d");
 const E = stop("e");
 
-/** Keeps every move and every mode written, and answers reads from the trip it was given. */
+/** Keeps every order and every mode written, and answers reads from the trip it was given. */
 function repositoryFor(
   trip: Trip,
-  answer: StopChanged = { status: "changed" },
-  dayAnswer: StopDayMoved = answer,
+  answer: StopsArranged = { status: "changed" },
 ): {
   readonly repository: TripRepository;
-  readonly dayMoves: StopDayMove[];
-  readonly moves: StopMove[];
+  readonly arrangements: StopsArrangement[];
   readonly modes: LegModeUpdate[];
 } {
-  const dayMoves: StopDayMove[] = [];
-  const moves: StopMove[] = [];
+  const arrangements: StopsArrangement[] = [];
   const modes: LegModeUpdate[] = [];
   const unstubbed = (): Promise<never> => Promise.reject(new Error(NOT_STUBBED));
   return {
-    dayMoves,
-    moves,
+    arrangements,
     modes,
     repository: {
       findBySlug: () => Promise.resolve(trip),
@@ -111,86 +106,150 @@ function repositoryFor(
       },
       updateStop: unstubbed,
       removeStop: unstubbed,
-      moveStop: (move) => {
-        moves.push(move);
+      arrangeStops: (arrangement) => {
+        arrangements.push(arrangement);
         return Promise.resolve(answer);
-      },
-      moveStopToDay: (move) => {
-        dayMoves.push(move);
-        return Promise.resolve(dayAnswer);
       },
     },
   };
 }
 
-/** Every way answered, the drive the quickest. */
-function driveFastest(request: TravelRequest): Promise<LegResolution> {
+/** Every way answered, the drive the quickest, with what was asked kept. */
+function driveFastest(): { readonly travelFor: TravelFor; readonly asked: TravelRequest[] } {
   const minutes = { walk: 40, drive: 12, transit: 25 } as const;
-  return Promise.resolve({
-    status: "resolved",
-    estimate: {
-      mode: request.mode,
-      durationMinutes: minutes[request.mode],
-      distanceMeters: 3000,
-      source: "google-routes",
-      path: null,
-      rides: null,
-    },
-  });
+  const asked: TravelRequest[] = [];
+  const estimate = (request: TravelRequest): Promise<LegResolution> => {
+    asked.push(request);
+    return Promise.resolve({
+      status: "resolved",
+      estimate: {
+        mode: request.mode,
+        durationMinutes: minutes[request.mode],
+        distanceMeters: 3000,
+        source: "google-routes",
+        path: null,
+        rides: null,
+      },
+    });
+  };
+  return { asked, travelFor: () => Promise.resolve({ name: "stub", estimate }) };
 }
-
-const travelFor: TravelFor = () => Promise.resolve({ name: "stub", estimate: driveFastest });
 
 /** The modes written, by day and by the stop each leg arrives at, in an order that does not depend on timing. */
 function written(modes: readonly LegModeUpdate[]): readonly string[] {
   return modes.map(({ dayId, stopId, mode }) => `${dayId} ${stopId ?? "end"} ${mode}`).sort();
 }
 
-describe("moveStopToDay", () => {
-  it("moves the stop and gives the quickest way to each leg either day now runs differently", async () => {
-    const { repository, dayMoves, modes } = repositoryFor(
-      tripOf([day("one", [A, B, C]), day("two", [D, E], { end: HOTEL })]),
-    );
+const KEYED = { slug: SLUG, editKeyHash: HASH };
 
-    await moveStopToDay(
-      { slug: SLUG, editKeyHash: HASH, stopId: "b", dayId: "two", toPosition: 1 },
-      repository,
-      travelFor,
-    );
+describe("arrangeStops", () => {
+  const trip = tripOf([
+    day("one", [A, B, C]),
+    day("two", [D, E], { end: HOTEL }),
+    day("three", [stop("f")]),
+  ]);
 
-    expect(dayMoves).toEqual([
-      { slug: SLUG, editKeyHash: HASH, stopId: "b", dayId: "two", toPosition: 1 },
-    ]);
+  it("writes the orders it was given, and the quickest way to each leg they run differently", async () => {
+    const { repository, arrangements, modes } = repositoryFor(trip);
+    const orders: readonly DayOrder[] = [
+      { dayId: "one", stopIds: ["a", "c"] },
+      { dayId: "two", stopIds: ["d", "b", "e"] },
+    ];
+
+    const arranged = await arrangeStops({ ...KEYED, orders }, repository, driveFastest().travelFor);
+
+    expect(arranged).toEqual({ status: "changed" });
+    expect(arrangements).toEqual([{ ...KEYED, orders }]);
     // C now comes from A. On the second day B comes from D and E from B, and
     // the way to the hotel still leaves E, so whatever was chosen for it stands.
     expect(written(modes)).toEqual(["one c drive", "two b drive", "two e drive"]);
   });
 
-  it("puts the stop last for a place past the end of the day, and relays the way out from it", async () => {
-    const { repository, dayMoves, modes } = repositoryFor(
-      tripOf([day("one", [A, B, C]), day("two", [D, E], { end: HOTEL })]),
-    );
+  it("times a day once for where its stops end up, however many of them moved", async () => {
+    const { repository, modes } = repositoryFor(trip);
+    const { travelFor, asked } = driveFastest();
 
-    await moveStopToDay(
-      { slug: SLUG, editKeyHash: HASH, stopId: "b", dayId: "two", toPosition: 9 },
+    // A taken to the end and then B, one after the other: C, A, B.
+    await arrangeStops(
+      { ...KEYED, orders: [{ dayId: "one", stopIds: ["c", "a", "b"] }] },
       repository,
       travelFor,
     );
 
-    // The place goes to storage as asked, which keeps it inside the day too.
-    expect(dayMoves[0]?.toPosition).toBe(9);
+    // B still comes from A, as it did to begin with, so only the way from C
+    // to A is new, and all that was asked is the three ways of covering it.
+    expect(written(modes)).toEqual(["one a drive"]);
+    expect(asked).toHaveLength(3);
+  });
+
+  it("asks about nothing when the orders are the ones the days have", async () => {
+    const { repository, modes } = repositoryFor(trip);
+    const { travelFor, asked } = driveFastest();
+
+    await arrangeStops(
+      { ...KEYED, orders: [{ dayId: "one", stopIds: ["a", "b", "c"] }] },
+      repository,
+      travelFor,
+    );
+
+    expect(modes).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  it("changes no way of travelling when the key is refused or a day would be overfilled", async () => {
+    const orders: readonly DayOrder[] = [{ dayId: "one", stopIds: ["c", "b", "a"] }];
+    for (const status of ["refused", "full"] as const) {
+      const { repository, modes } = repositoryFor(trip, { status });
+      const { travelFor, asked } = driveFastest();
+
+      const arranged = await arrangeStops({ ...KEYED, orders }, repository, travelFor);
+
+      expect(arranged).toEqual({ status });
+      expect(modes).toEqual([]);
+      expect(asked).toEqual([]);
+    }
+  });
+});
+
+describe("moveStop", () => {
+  const trip = tripOf([day("one", [A, B, C]), day("two", [D, E], { end: HOTEL })]);
+
+  it("takes a stop to another day, at its place there", async () => {
+    const { repository, arrangements, modes } = repositoryFor(trip);
+
+    await moveStop(
+      { ...KEYED, stopId: "b", dayId: "two", toPosition: 1 },
+      repository,
+      driveFastest().travelFor,
+    );
+
+    expect(arrangements[0]?.orders).toEqual([
+      { dayId: "one", stopIds: ["a", "c"] },
+      { dayId: "two", stopIds: ["d", "b", "e"] },
+    ]);
+    expect(written(modes)).toEqual(["one c drive", "two b drive", "two e drive"]);
+  });
+
+  it("puts the stop last for a place past the end of the day, and relays the way out from it", async () => {
+    const { repository, arrangements, modes } = repositoryFor(trip);
+
+    await moveStop(
+      { ...KEYED, stopId: "b", dayId: "two", toPosition: 9 },
+      repository,
+      driveFastest().travelFor,
+    );
+
+    expect(arrangements[0]?.orders[1]).toEqual({ dayId: "two", stopIds: ["d", "e", "b"] });
     expect(written(modes)).toEqual(["one c drive", "two b drive", "two end drive"]);
   });
 
   it("says nothing of the way to a stop that becomes a day's first with nothing before it", async () => {
-    const { repository, modes } = repositoryFor(
-      tripOf([day("one", [A, B, C]), day("two", [D, E])]),
-    );
+    const { repository, modes } = repositoryFor(trip);
 
-    await moveStopToDay(
-      { slug: SLUG, editKeyHash: HASH, stopId: "c", dayId: "two", toPosition: 0 },
+    await moveStop(
+      { ...KEYED, stopId: "c", dayId: "two", toPosition: 0 },
       repository,
-      travelFor,
+      driveFastest().travelFor,
     );
 
     // C left the end of the first day, which closes nothing over it, and
@@ -198,54 +257,30 @@ describe("moveStopToDay", () => {
     expect(written(modes)).toEqual(["two d drive"]);
   });
 
-  it("changes no way of travelling when the key is refused", async () => {
-    const { repository, modes } = repositoryFor(
-      tripOf([day("one", [A, B, C]), day("two", [D, E])]),
-      { status: "refused" },
-    );
+  it("moves the stop along its day when the day named is the one it is on", async () => {
+    const { repository, arrangements, modes } = repositoryFor(trip);
 
-    const moved = await moveStopToDay(
-      { slug: SLUG, editKeyHash: HASH, stopId: "b", dayId: "two", toPosition: 0 },
+    await moveStop(
+      { ...KEYED, stopId: "a", dayId: "one", toPosition: 2 },
       repository,
-      travelFor,
+      driveFastest().travelFor,
     );
 
-    expect(moved).toEqual({ status: "refused" });
-    expect(modes).toEqual([]);
-  });
-
-  it("changes no way of travelling on either day when the day it would join is full", async () => {
-    const { repository, modes } = repositoryFor(
-      tripOf([day("one", [A, B, C]), day("two", [D, E])]),
-      { status: "changed" },
-      { status: "full" },
-    );
-
-    const moved = await moveStopToDay(
-      { slug: SLUG, editKeyHash: HASH, stopId: "b", dayId: "two", toPosition: 0 },
-      repository,
-      travelFor,
-    );
-
-    expect(moved).toEqual({ status: "full" });
-    expect(modes).toEqual([]);
-  });
-
-  it("moves the stop within its day when the day named is the one it is on", async () => {
-    const { repository, dayMoves, moves, modes } = repositoryFor(
-      tripOf([day("one", [A, B, C]), day("two", [D, E])]),
-    );
-
-    await moveStopToDay(
-      { slug: SLUG, editKeyHash: HASH, stopId: "a", dayId: "one", toPosition: 2 },
-      repository,
-      travelFor,
-    );
-
-    expect(dayMoves).toEqual([]);
-    expect(moves).toEqual([{ slug: SLUG, editKeyHash: HASH, stopId: "a", toPosition: 2 }]);
-    // B, C, A: B now opens the day with nothing before it and C still comes
-    // from B, so the way into A is the one leg with new ends.
+    expect(arrangements[0]?.orders).toEqual([{ dayId: "one", stopIds: ["b", "c", "a"] }]);
+    // B now opens the day with nothing before it and C still comes from B, so
+    // the way into A is the one leg with new ends.
     expect(written(modes)).toEqual(["one a drive"]);
+  });
+
+  it("refuses a stop or a day that is not on the trip, and writes nothing", async () => {
+    const { repository, arrangements } = repositoryFor(trip);
+    const { travelFor } = driveFastest();
+
+    const noStop = { ...KEYED, stopId: "z", dayId: "one", toPosition: 0 };
+    const noDay = { ...KEYED, stopId: "a", dayId: "nine", toPosition: 0 };
+
+    expect(await moveStop(noStop, repository, travelFor)).toEqual({ status: "refused" });
+    expect(await moveStop(noDay, repository, travelFor)).toEqual({ status: "refused" });
+    expect(arrangements).toEqual([]);
   });
 });

@@ -1,6 +1,8 @@
-import type { DayId, DayPlan } from "@/core/model/day";
-import type { Stop } from "@/core/model/stop";
-import type { StopChanged, StopDayMoved, TripRepository } from "../repositories/trip-repository";
+import type { DayPlan } from "@/core/model/day";
+import type { DayOrder, StopMove } from "@/core/model/stop-order";
+import { ordersAfterMove, withStopOrders } from "@/core/model/stop-order";
+import type { Trip } from "@/core/model/trip";
+import type { StopChanged, StopsArranged, TripRepository } from "../repositories/trip-repository";
 import type { TravelFor } from "./leg-modes";
 import { refreshLegModes } from "./leg-modes";
 
@@ -130,118 +132,76 @@ export async function removeStop(
   return removed;
 }
 
-/** The order the day is left in. The same clamp storage applies to a drop. */
-function reordered(day: DayPlan, stopId: string, toPosition: number): DayPlan {
-  const from = day.stops.findIndex((stop) => stop.id === stopId);
-  const to = Math.max(0, Math.min(toPosition, day.stops.length - 1));
-  const moved = day.stops.slice();
-  const [taken] = moved.splice(from, 1);
-  if (from === -1 || taken === undefined) {
-    return day;
-  }
-  moved.splice(to, 0, taken);
-  return { ...day, stops: moved };
+/** A change to the order of a trip's stops: each day it touches, with every stop it is to hold. */
+export interface StopsEdit {
+  readonly slug: string;
+  /** The hash of the key out of the edit link. No key, no write. */
+  readonly editKeyHash: string;
+  readonly orders: readonly DayOrder[];
 }
 
 /**
- * Moves a stop up or down its day. The position is where it lands counted from
- * the top, and storage puts it inside the day's own range, so a drop past
- * either end is the nearest legal place rather than an error.
- *
- * Every leg the new order gives different ends to gets the fastest way of
- * covering it. The legs that still run between the same two places keep the
- * mode they had, which may have been chosen on purpose.
+ * Writes the orders, then puts the fastest mode on every leg they give
+ * different ends to: on a day a stop left, the one that closes over where it
+ * was, and where it landed, the one into it and the one out of it. Each day is
+ * walked once, from how it stood to how it ends up, however many stops moved
+ * on it, so several moved one after another are timed once between them and
+ * not once each. A leg that still runs between the same two places keeps the
+ * mode it had, which may have been chosen on purpose.
+ */
+async function arrange(
+  trip: Trip | null,
+  edit: StopsEdit,
+  repository: TripRepository,
+  travelFor: TravelFor,
+): Promise<StopsArranged> {
+  const arranged = await repository.arrangeStops(edit);
+  if (arranged.status !== "changed" || trip === null) {
+    return arranged;
+  }
+
+  const { slug, editKeyHash } = edit;
+  const days = withStopOrders(trip.days, edit.orders);
+  await Promise.all(
+    days.map((after, at) => {
+      const before = trip.days[at];
+      return before === undefined || before === after
+        ? undefined
+        : refreshLegModes({ slug, editKeyHash, before, after }, repository, travelFor);
+    }),
+  );
+  return arranged;
+}
+
+/**
+ * Puts the stops of some of a trip's days in the orders given, as the planner
+ * shows them: along a day, from one day to another, or several moves of either
+ * kind at once. Turned away whole when it would give a day more stops than a
+ * day holds.
+ */
+export async function arrangeStops(
+  edit: StopsEdit,
+  repository: TripRepository,
+  travelFor: TravelFor,
+): Promise<StopsArranged> {
+  return arrange(await repository.findBySlug(edit.slug), edit, repository, travelFor);
+}
+
+/**
+ * Moves one stop, named with the day it is to be on and its place there
+ * counted from the top, so a place past the end puts it last. The same day is
+ * a move along it. How long it is worth staying and the note on it go with it;
+ * they are the place's, whichever day it is seen on.
  */
 export async function moveStop(
-  edit: StopEdit & { readonly toPosition: number },
+  { slug, editKeyHash, ...move }: StopEdit & StopMove,
   repository: TripRepository,
   travelFor: TravelFor,
-): Promise<StopChanged> {
-  const before = await dayHolding(edit.slug, edit.stopId, repository);
-
-  const moved = await repository.moveStop({
-    slug: edit.slug,
-    editKeyHash: edit.editKeyHash,
-    stopId: edit.stopId,
-    toPosition: edit.toPosition,
-  });
-  if (moved.status === "refused" || before === undefined) {
-    return moved;
+): Promise<StopsArranged> {
+  const trip = await repository.findBySlug(slug);
+  const orders = ordersAfterMove(trip?.days ?? [], move);
+  if (orders.length === 0) {
+    return { status: "refused" };
   }
-
-  await refreshLegModes(
-    {
-      slug: edit.slug,
-      editKeyHash: edit.editKeyHash,
-      before,
-      after: reordered(before, edit.stopId, edit.toPosition),
-    },
-    repository,
-    travelFor,
-  );
-  return moved;
-}
-
-/** The day with a stop put into it where storage puts it: inside the day, so past the end is last. */
-function joined(day: DayPlan, stop: Stop, toPosition: number): DayPlan {
-  const at = Math.max(0, Math.min(toPosition, day.stops.length));
-  return { ...day, stops: [...day.stops.slice(0, at), stop, ...day.stops.slice(at)] };
-}
-
-/**
- * Moves a stop onto another day of its trip. The position is where it lands
- * on that day counted from the top, and storage keeps it inside the day, so a
- * drop past the end puts it last. How long it is worth staying and the note
- * on it go with it; they are the place's, whichever day it is seen on. Named
- * with the day it is on already, it is a move within that day.
- *
- * Both days are left with legs running between places they did not before:
- * on the day it left, the one that now closes over where it was, and on the
- * day it joined, the one into it and the one out of it. Each is given the
- * fastest way, as after a reorder, and every other leg keeps the mode it had.
- * A day that already holds as many stops as a day can is left as it is, and
- * so is the day the stop was on.
- */
-export async function moveStopToDay(
-  edit: StopEdit & { readonly dayId: DayId; readonly toPosition: number },
-  repository: TripRepository,
-  travelFor: TravelFor,
-): Promise<StopDayMoved> {
-  const trip = await repository.findBySlug(edit.slug);
-  const from = trip?.days.find((day) => day.stops.some((stop) => stop.id === edit.stopId));
-  if (from?.id === edit.dayId) {
-    return moveStop(edit, repository, travelFor);
-  }
-  const onto = trip?.days.find((day) => day.id === edit.dayId);
-
-  const moved = await repository.moveStopToDay({
-    slug: edit.slug,
-    editKeyHash: edit.editKeyHash,
-    stopId: edit.stopId,
-    dayId: edit.dayId,
-    toPosition: edit.toPosition,
-  });
-  const stop = from?.stops.find((candidate) => candidate.id === edit.stopId);
-  if (moved.status !== "changed" || from === undefined || onto === undefined || stop === undefined) {
-    return moved;
-  }
-
-  const scope = { slug: edit.slug, editKeyHash: edit.editKeyHash };
-  await Promise.all([
-    refreshLegModes(
-      {
-        ...scope,
-        before: from,
-        after: { ...from, stops: from.stops.filter((candidate) => candidate.id !== edit.stopId) },
-      },
-      repository,
-      travelFor,
-    ),
-    refreshLegModes(
-      { ...scope, before: onto, after: joined(onto, stop, edit.toPosition) },
-      repository,
-      travelFor,
-    ),
-  ]);
-  return moved;
+  return arrange(trip, { slug, editKeyHash, orders }, repository, travelFor);
 }

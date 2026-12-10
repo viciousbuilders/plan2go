@@ -8,7 +8,7 @@ import { ArrowUpRightIcon, ChevronDownIcon, ChevronUpIcon } from "@/ui/icons";
 import type { LegOption, PlannedLeg } from "./compute-trip";
 import { formatDistance } from "@/core/model/distance";
 import type { DayActions } from "./day-actions";
-import { legColor, legDisc, MODE_ICON, MODE_WORDS } from "./leg-marks";
+import { legColor, legDisc, MODE_ICON, MODE_WORDS, WORKING_OUT_THE_WAY } from "./leg-marks";
 import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
 import "./leg-row.css";
@@ -462,6 +462,26 @@ export function LegRow({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * A leg being worked out, between two places a change has just put one after
+ * the other: the thread running on from card to card, and beside it the one
+ * line saying so. No disc and no way's name, as on a leg that cannot be made,
+ * since no way is settled yet and the map has no line for it either. As deep
+ * as a leg with its way on it, so nothing on the day moves as the answer lands.
+ */
+export function LegRowWaiting() {
+  return (
+    <div className="grid grid-cols-[30px_minmax(0,1fr)] gap-x-[13px] pr-[17px] pl-1">
+      <div className="flex justify-center py-[2px]">
+        <span className="thread" aria-hidden="true" />
+      </div>
+      <p className="flex min-h-[58px] min-w-0 items-center text-small text-ink-muted">
+        {WORKING_OUT_THE_WAY}
+      </p>
     </div>
   );
 }

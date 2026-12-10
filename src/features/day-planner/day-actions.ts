@@ -11,9 +11,22 @@ export interface MoveRefused {
   readonly words: string;
 }
 
-/** What a move along the day came to, for the stop's own card: null when it went through. */
-export function moveRefused(stopId: string, { error }: EditOutcome): MoveRefused | null {
-  return error === null ? null : { stopId, words: error };
+/**
+ * What is said of a move along the day once the answer to another is in: that
+ * one's refusal on its own stop, or with it gone through nothing about that
+ * stop, and whatever was already said of any other. Stops are moved one after
+ * another without waiting, so the answer to one can come after another has
+ * been sent back.
+ */
+export function moveRefused(
+  said: MoveRefused | null,
+  stopId: string,
+  { error }: EditOutcome,
+): MoveRefused | null {
+  if (error !== null) {
+    return { stopId, words: error };
+  }
+  return said?.stopId === stopId ? null : said;
 }
 
 /**
@@ -61,7 +74,11 @@ export interface DayActions {
 
   readonly removeStop: (input: { readonly stopId: string }) => Promise<EditOutcome>;
 
-  /** Where the stop lands, counted from the top of the day. */
+  /**
+   * Where the stop lands, counted from the top of the day. On the screen as it
+   * is asked for, with its times to follow, so another can be moved straight
+   * after it; a refusal puts it back.
+   */
   readonly moveStop: (input: {
     readonly stopId: string;
     readonly toPosition: number;
@@ -69,7 +86,8 @@ export interface DayActions {
 
   /**
    * A stop taken to another day of the trip, landing at a place in that day's
-   * order counted from the top. Its time there and its note go with it.
+   * order counted from the top. Its time there and its note go with it. Shown
+   * at once, as a move along the day is.
    */
   readonly moveStopToDay: (input: {
     readonly stopId: string;

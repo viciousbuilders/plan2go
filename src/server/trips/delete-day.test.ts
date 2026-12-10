@@ -71,8 +71,7 @@ function repositoryFor(
       setLegMode: unstubbed,
       updateStop: unstubbed,
       removeStop: unstubbed,
-      moveStop: unstubbed,
-      moveStopToDay: unstubbed,
+      arrangeStops: unstubbed,
     },
   };
 }

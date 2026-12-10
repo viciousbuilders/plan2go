@@ -11,7 +11,7 @@ import { Unfolding } from "@/ui/fold";
 import { usePhoneSheet } from "@/ui/use-phone-sheet";
 import type { LegOption, PlannedLeg } from "../compute-trip";
 import type { DayActions } from "../day-actions";
-import { MODE_ICON, MODE_WORDS } from "../leg-marks";
+import { MODE_ICON, MODE_WORDS, WORKING_OUT_THE_WAY } from "../leg-marks";
 
 interface TimelineLegProps {
   readonly leg: ComputedLeg;
@@ -366,6 +366,24 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * A leg being worked out, between two places a change has just put one after
+ * the other, on the line a leg stands on: a bare disc on the thread, as a leg
+ * that cannot be made has, and the words saying what is being done about it.
+ * As tall as a leg with its way on it, so nothing under it moves as the answer
+ * lands.
+ */
+export function TimelineLegWaiting() {
+  return (
+    <div className="relative flex items-center gap-3 py-3 pl-[11px]">
+      <span aria-hidden="true" className="size-[26px] shrink-0 rounded-pill bg-neutral-200" />
+      <p className="flex min-h-8 min-w-0 items-center text-small text-ink-muted">
+        {WORKING_OUT_THE_WAY}
+      </p>
     </div>
   );
 }

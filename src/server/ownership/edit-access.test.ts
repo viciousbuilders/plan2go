@@ -40,8 +40,7 @@ function stubRepository(overrides: Partial<TripRepository>): TripRepository {
     setLegMode: () => Promise.reject<LegModeSet>(new Error(NOT_STUBBED)),
     updateStop: () => Promise.reject<StopChanged>(new Error(NOT_STUBBED)),
     removeStop: () => Promise.reject<StopChanged>(new Error(NOT_STUBBED)),
-    moveStop: () => Promise.reject<StopChanged>(new Error(NOT_STUBBED)),
-    moveStopToDay: () => Promise.reject<StopChanged>(new Error(NOT_STUBBED)),
+    arrangeStops: () => Promise.reject<StopChanged>(new Error(NOT_STUBBED)),
     ...overrides,
   };
 }

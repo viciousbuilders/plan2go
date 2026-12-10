@@ -1,11 +1,12 @@
 import type { DayPlan } from "@/core/model/day";
 import { TRAVEL_MODES } from "@/core/model/leg";
 import type { LegResolution, TravelMode } from "@/core/model/leg";
-import type { LatLng, Place } from "@/core/model/place";
+import type { LatLng } from "@/core/model/place";
 import type { TravelProvider } from "@/core/ports/travel-provider";
 import { legTargets } from "@/core/time/day-points";
 import { fastestMode } from "@/core/time/fastest-mode";
 import { answerLegsInOrder } from "@/core/time/leg-requests";
+import { legsWithNewEnds } from "@/core/time/relaid-legs";
 import type { TripRepository } from "../repositories/trip-repository";
 
 /** What a leg falls back to when there is nothing to measure. */
@@ -59,62 +60,6 @@ export async function fastestTravelMode(
     return DEFAULT_TRAVEL_MODE;
   }
   return (await fastestWay(from, to, travel, departAt)).mode;
-}
-
-/**
- * What each leg of a day arrives at, and the place it comes from. Keyed by the
- * row that owns the leg's mode: a stop by its id, and the leg out to where the
- * day ends by null, which is how storage addresses it too.
- */
-type Origins = ReadonlyMap<string | null, Place | null>;
-
-function originsOf(day: DayPlan): Origins {
-  const origins = new Map<string | null, Place | null>();
-  let previous: Place | null = day.start === null ? null : day.start.place;
-
-  for (const stop of day.stops) {
-    origins.set(stop.id, previous);
-    previous = stop.place;
-  }
-  if (day.end !== null) {
-    origins.set(null, previous);
-  }
-  return origins;
-}
-
-/** A leg the day's new order has given different ends to. */
-export interface RelaidLeg {
-  /** The stop the leg arrives at, or null for the leg out to where the day ends. */
-  readonly target: string | null;
-  readonly from: Place;
-  readonly to: Place;
-}
-
-/**
- * The legs that now run between different places than they did.
- *
- * A leg whose two ends are the places it already had is not in the list, so a
- * mode chosen deliberately survives a change elsewhere in the day. A leg with
- * nothing before it is not either: the first stop of a day with no start point
- * has nothing travelling to it.
- */
-export function legsWithNewEnds(before: DayPlan, after: DayPlan): readonly RelaidLeg[] {
-  const was = originsOf(before);
-  const now = originsOf(after);
-  const arrivals = new Map(after.stops.map((stop) => [stop.id, stop.place]));
-
-  const relaid: RelaidLeg[] = [];
-  for (const [target, from] of now) {
-    const previous = was.get(target) ?? null;
-    if (from === null || previous?.id === from.id) {
-      continue;
-    }
-    const to = target === null ? after.end?.place : arrivals.get(target);
-    if (to !== undefined) {
-      relaid.push({ target, from, to });
-    }
-  }
-  return relaid;
 }
 
 interface RefreshRequest {

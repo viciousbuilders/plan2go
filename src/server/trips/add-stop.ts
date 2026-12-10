@@ -2,7 +2,8 @@ import type { DayId, DayPlan } from "@/core/model/day";
 import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import type { TravelMode } from "@/core/model/leg";
 import type { LatLng, Place } from "@/core/model/place";
-import type { Stop } from "@/core/model/stop";
+import type { Stop, StopId } from "@/core/model/stop";
+import { DEFAULT_STAY_MINUTES } from "@/core/model/stop";
 import type { PlacesProvider } from "@/core/ports/places-provider";
 import type { TravelProvider } from "@/core/ports/travel-provider";
 import { legPoints } from "@/core/time/day-points";
@@ -13,9 +14,6 @@ import type { TravelFor } from "./leg-modes";
 import { fastestTravelMode } from "./leg-modes";
 import type { PlaceNotLookedUp } from "./look-up-place";
 import { lookUpPlace } from "./look-up-place";
-
-/** A new stop gets an hour, until the traveller says otherwise. */
-const DEFAULT_STAY_MINUTES = 60;
 
 /** What the new stop goes by while it is only being measured, before storage gives it an id. */
 const MEASURED_ID = "being-added";
@@ -61,6 +59,8 @@ export interface AddStopRequest {
   /** The hash of the key out of the edit link. No key, no write. */
   readonly editKeyHash: string;
   readonly dayId: DayId;
+  /** What the stop is to be known by, from a planner that is showing it already. Left out, storage names it. */
+  readonly stopId?: StopId;
   readonly providerPlaceId: string;
   readonly session: string | null;
 }
@@ -169,6 +169,7 @@ export async function addStopFromSearch(
     slug: request.slug,
     editKeyHash: request.editKeyHash,
     dayId: request.dayId,
+    stopId: request.stopId,
     place,
     stayMinutes: DEFAULT_STAY_MINUTES,
     travelMode: wayIn,

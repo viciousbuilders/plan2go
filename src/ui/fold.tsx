@@ -31,6 +31,12 @@ interface FoldProps {
    * round it is its own margin, which it folds with it.
    */
   readonly gap?: number;
+  /**
+   * Kept in sight as it unfolds, by the least whatever it scrolls in can move:
+   * for something just put on the end of a list longer than its box, which
+   * would otherwise arrive where nobody is looking.
+   */
+  readonly inSight?: boolean;
   readonly children: ReactNode;
 }
 
@@ -56,7 +62,14 @@ interface FoldProps {
  * runs, or ends, in the one that is hidden. A reader who has asked for less
  * motion is shown it at once.
  */
-export function Fold({ className, fold, onDone, gap = 0, children }: FoldProps) {
+export function Fold({
+  className,
+  fold,
+  onDone,
+  gap = 0,
+  inSight = false,
+  children,
+}: FoldProps) {
   const outer = useRef<HTMLDivElement | null>(null);
   const done = useRef(onDone);
   useEffect(() => {
@@ -69,7 +82,14 @@ export function Fold({ className, fold, onDone, gap = 0, children }: FoldProps) 
     if (fold === null || box === null || !(inner instanceof HTMLElement)) {
       return;
     }
+    const followed = inSight && fold === "in";
+    const bringIntoSight = (): void => {
+      if (followed) {
+        box.scrollIntoView({ block: "nearest" });
+      }
+    };
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      bringIntoSight();
       done.current?.(fold);
       return;
     }
@@ -84,18 +104,30 @@ export function Fold({ className, fold, onDone, gap = 0, children }: FoldProps) 
     const shut = { gridTemplateRows: "0fr", marginTop: `${String(-gap)}px` };
     const open = { gridTemplateRows: "1fr", marginTop: "0px" };
     const motion = box.animate(fold === "in" ? [shut, open] : [open, shut], TIMING);
+    // Frame by frame, since it can only be scrolled to as far as it has grown.
+    let frame = 0;
+    const follow = (): void => {
+      bringIntoSight();
+      frame = requestAnimationFrame(follow);
+    };
+    if (followed) {
+      follow();
+    }
     motion.onfinish = () => {
+      cancelAnimationFrame(frame);
       if (fold === "in") {
         motion.cancel();
         still();
+        bringIntoSight();
       }
       done.current?.(fold);
     };
     return () => {
+      cancelAnimationFrame(frame);
       motion.cancel();
       still();
     };
-  }, [fold, gap]);
+  }, [fold, gap, inSight]);
 
   return (
     <div ref={outer} className={className} inert={fold === "out"}>

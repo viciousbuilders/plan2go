@@ -59,11 +59,6 @@ const previewSchema = object({
   }),
 });
 
-interface AddPlaceOutcome {
-  readonly added: string | null;
-  readonly error: string | null;
-}
-
 /**
  * The search finding one end of the open day rather than its next stop: what
  * it says while it does, and how the end is set. Words rather than the end
@@ -150,16 +145,21 @@ interface PlaceSearchProps {
    */
   readonly onClear: () => void;
   /**
-   * A place put straight on the day from its row, for one the reader already
-   * knows. Passed in rather than imported, because a feature may not reach
-   * into the route that owns the mutation.
+   * A place put straight on the open day from its row, for one the reader
+   * already knows: on the day as it is pressed, and answered once it has been
+   * saved or refused. Passed in rather than imported, because a feature may
+   * not reach into the route that owns the mutation. Several can be pressed
+   * without waiting, and whoever holds the trip saves them in that order.
    */
   readonly onAdd: (input: {
-    slug: string;
-    dayId: string;
-    providerPlaceId: string;
-    session: string | null;
-  }) => Promise<AddPlaceOutcome>;
+    readonly place: Suggestion;
+    readonly session: string | null;
+  }) => Promise<{ readonly error: string | null }>;
+  /**
+   * Told a place did not go on the day after all, when the list its row was in
+   * has been put away by then and there is nowhere here to say so.
+   */
+  readonly onRefused: (name: string, words: string) => void;
   /**
    * Say what just happened, for a reader who cannot see the page change. Said
    * by whoever holds the bar, where the sheet's add is said too, so the two
@@ -251,6 +251,7 @@ export function PlaceSearch({
   onChoose,
   onClear,
   onAdd,
+  onRefused,
   onAnnounce,
   end,
   onPutAway,
@@ -269,7 +270,10 @@ export function PlaceSearch({
   const [lookingUp, setLookingUp] = useState<string | null>(null);
   /** What went wrong with the last look, until the next search or choice. */
   const [lookError, setLookError] = useState<string | null>(null);
-  /** Places on their way to the day from their rows, by provider identifier. */
+  /**
+   * Places pressed and still being saved, by provider identifier. Each is on
+   * the day already as far as anyone can see, so its row has its tick.
+   */
   const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
   /**
    * Places put on the day from their rows while the list now showing has
@@ -304,14 +308,6 @@ export function PlaceSearch({
    * behind.
    */
   const newestLook = useRef(0);
-  /**
-   * Adds from rows go one at a time, in the order they were pressed. The way
-   * to a new stop is measured from the stop before it, so the server has to
-   * see them in that order: fired together, two places pressed a moment
-   * apart would both be measured from whatever the day ended with before
-   * either landed.
-   */
-  const queue = useRef<Promise<void>>(Promise.resolve());
   /**
    * Whether the next mouseup in the field is the one that follows focus
    * taking the whole of a held name. Left to the browser it would put the
@@ -363,6 +359,11 @@ export function PlaceSearch({
   const placesOpen = panel === "places";
   /** Anything hangs from the bar, its places or its cities. */
   const open = panel !== null;
+  /** Whether the list is up now, for an answer that comes a while after its row was pressed. */
+  const listUp = useRef(false);
+  useEffect(() => {
+    listUp.current = placesOpen;
+  });
 
   const typed = useTypedSearch(
     words,
@@ -576,9 +577,10 @@ export function PlaceSearch({
    * was done under goes with it, since the details call it ends is the one
    * the add makes; the next search starts a new one.
    *
-   * A change that never comes back, the connection gone or our own server
-   * failing, is answered here as a refusal is. Nothing else is waiting on it,
-   * so left alone the row would go on saying it was adding for good.
+   * The place is on the day before this has an answer, so the row is ticked
+   * and the next can be pressed. Refused, it comes off the day, the row offers
+   * it again, and why is said under the list, or by whoever holds the trip if
+   * the list has been put away.
    */
   const addNow = (suggestion: Suggestion): void => {
     const { providerPlaceId, name } = suggestion;
@@ -599,20 +601,28 @@ export function PlaceSearch({
       }
     };
 
-    /**
-     * One end of the day, which there is one of: once it is set the field is
-     * emptied and the search put away, and the day says where it now starts
-     * or ends.
-     */
-    const setEnd = async (finding: EndSearch): Promise<void> => {
-      const outcome = await finding.onSet({ providerPlaceId, session: chosenIn }).catch(() => ({
-        error: `Could not set ${finding.heading}. Check your connection and try it again.`,
-      }));
+    const answered = (): void => {
       setAdding((now) => {
         const left = new Set(now);
         left.delete(providerPlaceId);
         return left;
       });
+    };
+
+    /**
+     * One end of the day, which there is one of: once it is set the field is
+     * emptied and the search put away, and the day says where it now starts
+     * or ends.
+     *
+     * A change that never comes back, the connection gone or our own server
+     * failing, is answered here as a refusal is. Nothing else is waiting on
+     * it, so left alone the row would go on saying it was being set for good.
+     */
+    const setEnd = async (finding: EndSearch): Promise<void> => {
+      const outcome = await finding.onSet({ providerPlaceId, session: chosenIn }).catch(() => ({
+        error: `Could not set ${finding.heading}. Check your connection and try it again.`,
+      }));
+      answered();
       if (outcome.error !== null) {
         refuse(outcome.error);
         return;
@@ -625,34 +635,20 @@ export function PlaceSearch({
       setPlacesDrawn(false);
     };
     if (end !== null) {
-      const set = (): Promise<void> => setEnd(end);
-      queue.current = queue.current.then(set, set);
+      void setEnd(end);
       return;
     }
 
-    const add = async (): Promise<void> => {
-      const outcome = await onAdd({ slug, dayId, providerPlaceId, session: chosenIn }).catch(
-        () => ({
-          added: null,
-          error: `Could not add ${name}. Check your connection and try it again.`,
-        }),
-      );
-      setAdding((now) => {
-        const left = new Set(now);
-        left.delete(providerPlaceId);
-        return left;
-      });
-      if (outcome.error !== null) {
-        refuse(outcome.error);
-        return;
+    void onAdd({ place: suggestion, session: chosenIn }).then(({ error }) => {
+      answered();
+      if (error === null) {
+        setAdded((soFar) => new Set(soFar).add(providerPlaceId));
+      } else if (listUp.current) {
+        refuse(error);
+      } else {
+        onRefused(name, error);
       }
-      setAdded((soFar) => new Set(soFar).add(providerPlaceId));
-      onAnnounce(`Added ${outcome.added ?? name} to ${dayName}`);
-    };
-    // Behind whatever is already going, and behind it whether that one
-    // landed or was refused: a refusal is this trip answering, not a reason
-    // to stop measuring the next leg from the right place.
-    queue.current = queue.current.then(add, add);
+    });
   };
 
   /**

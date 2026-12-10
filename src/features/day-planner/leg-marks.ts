@@ -9,6 +9,20 @@ export const MODE_WORDS: Readonly<Record<TravelMode, string>> = {
   transit: "Public transport",
 };
 
+/**
+ * What stands on a leg nobody has worked out yet, between two places just put
+ * one after the other, until the server says how long each way takes.
+ */
+export const WORKING_OUT_THE_WAY = "Working out how to get there";
+
+/**
+ * How a time is drawn while it is being worked out again: the last one known,
+ * at the strength a whole day waiting on its times is drawn at. Only the times
+ * a change has put in doubt, and what was found with them; everything else on
+ * the day is as sure as it was, and drawn so.
+ */
+export const LAST_KNOWN = "opacity-55";
+
 /** The mode as a glyph, the same one on screen and on paper. */
 export const MODE_ICON: Readonly<Record<TravelMode, typeof WalkIcon>> = {
   walk: WalkIcon,

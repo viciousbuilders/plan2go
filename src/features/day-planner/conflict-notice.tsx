@@ -5,6 +5,7 @@ import { Fold } from "@/ui/fold";
 import { Notice } from "@/ui/notice";
 import { useFoldingList } from "@/ui/use-folding";
 import { conflictSentence } from "./conflict-sentence";
+import { LAST_KNOWN } from "./leg-marks";
 
 interface ConflictNoticeProps {
   readonly conflict: Conflict;
@@ -26,6 +27,11 @@ interface ConflictNoticesProps {
   readonly conflicts: readonly Conflict[];
   /** The gap the card's column keeps between its blocks, which a note folds in from and out to. */
   readonly gap: number;
+  /**
+   * Whether the times they were found with are being worked out again, so each
+   * is the last one known and drawn as faint as those times are.
+   */
+  readonly waiting: boolean;
 }
 
 /**
@@ -38,7 +44,7 @@ interface ConflictNoticesProps {
  * Each is named by its kind, so a conflict that stays while another goes is
  * the same note, its numbers changed, rather than a new one.
  */
-export function ConflictNotices({ stopId, conflicts, gap }: ConflictNoticesProps) {
+export function ConflictNotices({ stopId, conflicts, gap, waiting }: ConflictNoticesProps) {
   const named = conflicts.map((conflict, at) => ({
     key: `${conflict.kind}-${String(conflicts.slice(0, at).filter((one) => one.kind === conflict.kind).length)}`,
     conflict,
@@ -49,6 +55,7 @@ export function ConflictNotices({ stopId, conflicts, gap }: ConflictNoticesProps
       {folding.rows.map(({ key, item, fold }) => (
         <Fold
           key={key}
+          className={waiting ? LAST_KNOWN : undefined}
           fold={fold}
           gap={gap}
           onDone={(way) => {

@@ -1,0 +1,302 @@
+import type { DayOrder } from "@/core/model/stop-order";
+import type { EditOutcome } from "../day-actions";
+import type { AddedStop, ArrangedStops, UnsavedChange } from "./shown-days";
+
+/**
+ * The longest a change waits for the page drawn from the one before it, in
+ * case that page never comes. The server answers first and draws the page
+ * after, working out any time that moved, so it can be a second or more behind
+ * its answer; this is well past the slowest of them.
+ */
+const LONGEST_PAGE_MS = 5000;
+
+/** The longest an order waits for a stop in the air to be let go, in case word of that never comes. */
+const LONGEST_CARRY_MS = 5000;
+
+/** What the line of changes comes to, for the page to be drawn from. */
+export interface SavesState {
+  /** The changes shown before they are saved, oldest first. */
+  readonly unsaved: readonly UnsavedChange[];
+  /** How many times a change has been written down and the page drawn from it has arrived. */
+  readonly saved: number;
+  /** Whether any change has yet to go out, and would be lost if the page were closed now. */
+  readonly unsent: boolean;
+}
+
+/** Every change made to the trip on its way to the server, in the order they were made. */
+export interface Saves {
+  readonly state: () => SavesState;
+  /** Told each time the state is a new one. Answers with how to stop being told. */
+  readonly subscribe: (listener: () => void) => () => void;
+  /**
+   * A change to be sent when its turn comes, answered with what the server
+   * said of it. One that says how it is `shown` is on the screen from now on,
+   * and off it again if it is refused; any other is seen once it is saved.
+   */
+  readonly save: <Outcome extends EditOutcome>(
+    send: () => Promise<Outcome>,
+    shown?: AddedStop,
+  ) => Promise<Outcome>;
+  /**
+   * Days put in other orders: on the screen from now on, and sent together
+   * with any orders still waiting, as where the days end up.
+   */
+  readonly arrange: (orders: readonly DayOrder[], send: SendOrders) => Promise<EditOutcome>;
+  /** Told as a stop is picked up and as it is let go. */
+  readonly carrying: (inTheAir: boolean) => void;
+  /** Told each time a page drawn by the server has reached the screen. */
+  readonly pageArrived: () => void;
+}
+
+export type SendOrders = (orders: readonly DayOrder[]) => Promise<EditOutcome>;
+
+/** Whoever asked for a change, told what became of it. */
+interface Asker<Outcome> {
+  readonly answer: (outcome: Outcome) => void;
+  readonly fail: (cause: unknown) => void;
+}
+
+/** What became of a change that went out: whether it was refused, and how its askers are told. */
+interface Answered {
+  readonly refused: boolean;
+  readonly tell: () => void;
+}
+
+/** Waiting its turn, gone to the server, or written down there and waiting for the page drawn from it. */
+type Stage = "waiting" | "sent" | "written";
+
+interface OneChange {
+  readonly kind: "one";
+  stage: Stage;
+  readonly shown: AddedStop | null;
+  readonly send: () => Promise<Answered>;
+}
+
+interface Arrangement {
+  readonly kind: "orders";
+  stage: Stage;
+  shown: ArrangedStops;
+  send: SendOrders;
+  readonly askers: Asker<EditOutcome>[];
+}
+
+type Entry = OneChange | Arrangement;
+
+/** What was said to the askers of a change, or why nothing was. */
+function answering<Outcome extends EditOutcome>(
+  going: Promise<Outcome>,
+  askers: readonly Asker<Outcome>[],
+): Promise<Answered> {
+  return going.then(
+    (outcome) => ({
+      refused: outcome.error !== null,
+      tell: () => {
+        askers.forEach((asker) => {
+          asker.answer(outcome);
+        });
+      },
+    }),
+    (cause: unknown) => ({
+      refused: true,
+      tell: () => {
+        askers.forEach((asker) => {
+          asker.fail(cause);
+        });
+      },
+    }),
+  );
+}
+
+/** Orders with later ones laid over them, a day's later order taking its earlier one's place. */
+function laidOver(earlier: ArrangedStops, later: readonly DayOrder[]): ArrangedStops {
+  const orders = new Map([...earlier.orders, ...later].map((order) => [order.dayId, order]));
+  return { kind: "arranged", orders: [...orders.values()] };
+}
+
+/**
+ * The line every change to the trip is sent in, one at a time, so each reaches
+ * the server after the ones it was made on top of: a note on a stop after the
+ * stop, and a place after the place it is measured from.
+ *
+ * A change shown first is followed by its page as well as its answer, since the
+ * page is what fills in the times it was shown without. Another sent before
+ * that page is drawn keeps it from being drawn at all, and places added one
+ * after another would then all wait for the last. So the next change lets the
+ * page come first, as long as every change still waiting is on the screen
+ * already and has nobody waiting on it. One that is not has somebody watching
+ * a control for it, and the page cannot be drawn while they are: it goes
+ * straight on, and the one page that follows is drawn from both.
+ *
+ * Orders wait together. The first goes out at once; stops moved again while it
+ * is on its way are one order by the time it is back, so the day is timed for
+ * where they all went rather than for every place they passed through, and
+ * paid for once. Not while another stop is in the air, since letting it go is
+ * about to change the order again.
+ *
+ * An order refused with a later one waiting is not a move undone. The later
+ * one was made on top of it and carries it, so whoever asked for the first
+ * hears what becomes of the second.
+ */
+export function createSaves(): Saves {
+  let line: readonly Entry[] = [];
+  let state: SavesState = { unsaved: [], saved: 0, unsent: false };
+  let saved = 0;
+  /** Whether a change is at the server, with its answer still to come. */
+  let asking = false;
+  /** Set while the page drawn from a change that was shown first is still to come. */
+  let pageDue: ReturnType<typeof setTimeout> | null = null;
+  let inTheAir = false;
+  let carry: ReturnType<typeof setTimeout> | undefined;
+  const listeners = new Set<() => void>();
+
+  /** Says the state again if it is a new one, what is shown being the same list while it is the same. */
+  const settle = (): void => {
+    const shown = line.flatMap((entry) => (entry.shown === null ? [] : [entry.shown]));
+    const same =
+      shown.length === state.unsaved.length &&
+      shown.every((change, at) => change === state.unsaved[at]);
+    const unsent = line.some((entry) => entry.stage === "waiting");
+    if (same && unsent === state.unsent && saved === state.saved) {
+      return;
+    }
+    state = { unsaved: same ? state.unsaved : shown, saved, unsent };
+    listeners.forEach((listener) => {
+      listener();
+    });
+  };
+
+  const waitingOrders = (): Arrangement | undefined =>
+    line.find(
+      (entry): entry is Arrangement => entry.kind === "orders" && entry.stage === "waiting",
+    );
+
+  const pageCame = (): void => {
+    if (pageDue !== null) {
+      clearTimeout(pageDue);
+      pageDue = null;
+    }
+    sendNext();
+  };
+
+  const finished = (entry: Entry, { refused, tell }: Answered): void => {
+    asking = false;
+    if (!refused) {
+      entry.stage = "written";
+      settle();
+      tell();
+      if (entry.shown !== null) {
+        pageDue ??= setTimeout(pageCame, LONGEST_PAGE_MS);
+      }
+      sendNext();
+      return;
+    }
+    line = line.filter((one) => one !== entry);
+    const later = entry.kind === "orders" ? waitingOrders() : undefined;
+    if (entry.kind === "orders" && later !== undefined) {
+      later.shown = laidOver(entry.shown, later.shown.orders);
+      later.askers.unshift(...entry.askers);
+      settle();
+    } else {
+      // Off the screen first, so what is said about it is said of where it went back to.
+      settle();
+      tell();
+    }
+    sendNext();
+  };
+
+  const sendNext = (): void => {
+    const waiting = line.filter((entry) => entry.stage === "waiting");
+    const next = waiting[0];
+    if (asking || next === undefined || (next.kind === "orders" && inTheAir)) {
+      return;
+    }
+    if (pageDue !== null && waiting.every((entry) => entry.shown !== null)) {
+      return;
+    }
+    asking = true;
+    next.stage = "sent";
+    settle();
+    const answered =
+      next.kind === "one"
+        ? next.send()
+        : answering(next.send(next.shown.orders), next.askers);
+    void answered.then((answer) => {
+      finished(next, answer);
+    });
+  };
+
+  const join = (entry: Entry): void => {
+    line = [...line, entry];
+    settle();
+    sendNext();
+  };
+
+  return {
+    state: () => state,
+
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+
+    save: (send, shown) =>
+      new Promise((answer, fail) => {
+        join({
+          kind: "one",
+          stage: "waiting",
+          shown: shown ?? null,
+          send: () => answering(send(), [{ answer, fail }]),
+        });
+      }),
+
+    arrange: (orders, send) =>
+      new Promise((answer, fail) => {
+        // Only orders nothing was asked for after: a stop added since would be
+        // named in an order sent ahead of it.
+        const last = line[line.length - 1];
+        if (last?.kind === "orders" && last.stage === "waiting") {
+          last.shown = laidOver(last.shown, orders);
+          last.send = send;
+          last.askers.push({ answer, fail });
+          settle();
+          sendNext();
+          return;
+        }
+        join({
+          kind: "orders",
+          stage: "waiting",
+          shown: { kind: "arranged", orders },
+          send,
+          askers: [{ answer, fail }],
+        });
+      }),
+
+    carrying: (on) => {
+      clearTimeout(carry);
+      inTheAir = on;
+      if (on) {
+        carry = setTimeout(() => {
+          inTheAir = false;
+          sendNext();
+        }, LONGEST_CARRY_MS);
+        return;
+      }
+      // Once whoever is letting the stop go has said where, which is the order
+      // the ones waiting go out with.
+      queueMicrotask(sendNext);
+    },
+
+    pageArrived: () => {
+      const left = line.filter((entry) => entry.stage !== "written");
+      if (left.length === line.length) {
+        return;
+      }
+      line = left;
+      saved += 1;
+      settle();
+      pageCame();
+    },
+  };
+}

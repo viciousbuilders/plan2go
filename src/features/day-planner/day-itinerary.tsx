@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { conflictsAtStop } from "@/core/model/conflict";
 import type { DayEndpoint, DayId, DayPlan } from "@/core/model/day";
 import type { PlaceId } from "@/core/model/place";
-import type { ComputedDay, ComputedStop } from "@/core/time/compute-day";
+import type { ComputedDay } from "@/core/time/compute-day";
 import { formatClock } from "@/core/time/minutes";
 import { Fold } from "@/ui/fold";
 import { ClockIcon, CloseIcon, PencilIcon, PlusIcon } from "@/ui/icons";
@@ -19,8 +19,10 @@ import { EndpointPicker } from "./endpoint-picker";
 import { formatDayDate } from "./format-day-date";
 import { hoursOn } from "./format-opening-hours";
 import { LeaveAt } from "./leave-at";
-import { LegRow } from "./leg-row";
+import { LAST_KNOWN } from "./leg-marks";
+import { LegRow, LegRowWaiting } from "./leg-row";
 import { AboutPlaceButton, StopCard, TOOL, TOOL_GLYPH, useOnControl } from "./stop-card";
+import type { Waiting } from "./unsaved/shown-days";
 import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
 
@@ -41,6 +43,8 @@ interface DayItineraryProps {
   readonly computed: ComputedDay;
   /** Every leg with the ways of covering it. In the computed legs' order. */
   readonly legs: PlannedDay["legs"];
+  /** What on the day is still being worked out after a change to it, or undefined for nothing. */
+  readonly waiting: Waiting | undefined;
   /** The stop under the pointer, here or on the map beside it. */
   readonly hoveredStopId: string | null;
   readonly onHoverStop: (stopId: string | null) => void;
@@ -75,21 +79,10 @@ interface DayItineraryProps {
   readonly onFindPlace: (() => void) | null;
   /** Tells the planner which stop is being carried, or that none is, for the strip of days. */
   readonly onCarry: (stopId: string | null) => void;
-  /** A stop let go on another day and on its way there, which this day no longer shows. */
-  readonly leaving: string | null;
+  /** The last stop let go on another day, which goes from this one as the stop being carried. */
+  readonly sentAway: string | null;
   /** Whether the day is changing places with another, and waiting on its times for its new date. */
   readonly rearranging: boolean;
-}
-
-/** The list with one entry carried from one place to another, the rest closing up. */
-function movedWithin<T>(list: readonly T[], from: number, to: number): readonly T[] {
-  const moved = list.slice();
-  const [taken] = moved.splice(from, 1);
-  if (taken === undefined) {
-    return list;
-  }
-  moved.splice(to, 0, taken);
-  return moved;
 }
 
 /**
@@ -131,6 +124,7 @@ function Anchor({
   endpoint,
   fallback,
   time,
+  waiting,
   setTime,
   hours,
   onChange,
@@ -150,6 +144,8 @@ function Anchor({
    * everything before it, so it is only ever read.
    */
   readonly time: string | null;
+  /** Whether that time is the last one known, and being worked out again. */
+  readonly waiting: boolean;
   /**
    * What sets that time instead of reading it, for the start of the day for
    * someone who may change it: the start point's time is when the day
@@ -268,7 +264,11 @@ function Anchor({
           pointer, or the tools themselves are, as a card's tools are. */}
       <div className="flex flex-none flex-col items-end gap-[3px] self-start">
         {setTime ?? (
-          <p className="font-display text-time whitespace-nowrap text-terracotta-700 tabular-nums">
+          <p
+            className={`font-display text-time whitespace-nowrap text-terracotta-700 tabular-nums ${
+              waiting ? LAST_KNOWN : ""
+            }`}
+          >
             {time ?? "Time not known"}
           </p>
         )}
@@ -349,6 +349,7 @@ function EndpointSlot({
   day,
   endpoint,
   time,
+  waiting,
   setTime,
   actions,
   joined,
@@ -361,6 +362,8 @@ function EndpointSlot({
   readonly day: DayPlan;
   readonly endpoint: DayEndpoint | null;
   readonly time: string | null;
+  /** Whether the time is the last one known, and being worked out again. */
+  readonly waiting: boolean;
   /** Sets the time rather than reading it; null wherever it is only read. */
   readonly setTime: React.ReactNode;
   readonly actions: DayActions | null;
@@ -407,6 +410,7 @@ function EndpointSlot({
           endpoint={endpoint}
           fallback={words.label}
           time={time}
+          waiting={waiting}
           setTime={setTime}
           hours={hoursOn(endpoint.place, day)}
           onChange={actions === null || picking ? null : () => setPicking(true)}
@@ -513,6 +517,7 @@ export function DayItinerary({
   day,
   computed,
   legs,
+  waiting,
   hoveredStopId,
   onHoverStop,
   onOpenStop,
@@ -527,14 +532,17 @@ export function DayItinerary({
   actions,
   onFindPlace,
   onCarry,
-  leaving,
+  sentAway,
   rearranging,
 }: DayItineraryProps) {
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  /**
+   * The stop being dragged, by its id: the day can be drawn again under it, as
+   * the times of the last one moved arrive, or as that one goes back.
+   */
+  const [dragged, setDragged] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   /** Why the last stop moved along the day went back, said on its own card. */
   const [moveError, setMoveError] = useState<MoveRefused | null>(null);
-  const [moving, startMoving] = useTransition();
   const dayDrop = useDayDrop();
   /** Whether a carried stop is over a day in the strip, where the cards are not what it lands on. */
   const overDay = dayDrop.overDay;
@@ -547,22 +555,10 @@ export function DayItinerary({
   // being dragged, and another card outlined as where it would land, until
   // the page was loaded again. Adjusted during the render rather than in an
   // effect, so neither is painted first.
-  if (!dayDrop.carrying && (dragIndex !== null || overIndex !== null)) {
-    setDragIndex(null);
+  if (!dayDrop.carrying && (dragged !== null || overIndex !== null)) {
+    setDragged(null);
     setOverIndex(null);
   }
-  /**
-   * The order as it was dropped, shown at once, while the server works out
-   * what the new order does to the times. The times on the cards are the old
-   * ones until then, so the whole list is drawn faded under a line saying so,
-   * which is what this product does instead of a skeleton. The real answer
-   * replaces it when it lands, or the old order comes back if it was refused.
-   */
-  const [shownStops, reorderShown] = useOptimistic(
-    computed.stops,
-    (stops: readonly ComputedStop[], move: { readonly from: number; readonly to: number }) =>
-      movedWithin(stops, move.from, move.to),
-  );
 
   /**
    * When the day leaves, set where that time is shown rather than above the
@@ -592,33 +588,27 @@ export function DayItinerary({
   const plannedToEnd = legToEnd === undefined ? undefined : legs[legToEnd.index];
 
   /**
-   * The stops as shown: the order as it was dropped, less a stop let go on
-   * another day, which leaves at once. While either is being written, or the
-   * day itself is changing places with another, the day is busy, faded under
-   * the line saying so, and nothing on it is picked up.
-   */
-  const listed =
-    leaving === null ? shownStops : shownStops.filter((stop) => stop.stopId !== leaving);
-  const busy = moving || leaving !== null || rearranging;
-
-  /**
    * Each stop as the day draws it, with the leg that comes to it: what a
    * stop's card and its leg say, kept for a stop taken off the day so it is
-   * drawn as it last was while it folds away.
+   * drawn as it last was while it folds away. In the order the day is in on
+   * the screen, which is the one a stop was just let go in, whether or not the
+   * server has it yet.
    */
-  const stopRows = listed.map((stop, index) => {
+  const stopRows = computed.stops.map((stop, index) => {
     const leg = computed.legs[index + legOffset];
     const place = places.get(stop.stopId);
     return {
       stop,
       index,
+      waiting: waiting?.stops.has(stop.stopId) === true,
       leg,
+      legWaiting: leg !== undefined && waiting?.legs.has(leg.index) === true,
       planned: leg === undefined ? undefined : legs[leg.index],
       address: place?.address ?? null,
       note: notes.get(stop.stopId) ?? null,
       openingHours: place === undefined ? null : hoursOn(place, day),
       conflicts: conflictsAtStop(computed.conflicts, stop.stopId),
-      last: index === listed.length - 1,
+      last: index === computed.stops.length - 1,
     };
   });
   /**
@@ -632,38 +622,36 @@ export function DayItinerary({
   const empty = useFoldingValue(day.stops.length === 0 ? formatDayDate(day.date) : null, day.id);
 
   const clearDrag = (): void => {
-    setDragIndex(null);
+    setDragged(null);
     setOverIndex(null);
     onCarry(null);
   };
 
   const pickUp = (index: number): void => {
-    const stop = listed[index];
-    if (busy || stop === undefined) {
+    const stop = computed.stops[index];
+    if (rearranging || stop === undefined) {
       return;
     }
-    setDragIndex(index);
+    setDragged(stop.stopId);
     onCarry(stop.stopId);
   };
 
+  /**
+   * The stop dragged takes the place it was let go on, the rest closing up,
+   * and the day is ready for the next. If it is refused, the day is back as it
+   * was before this hears of it, so the card it is said on is where it will
+   * stay by the time it is brought into sight.
+   */
   const drop = (toIndex: number): void => {
-    const from = dragIndex;
+    const stopId = dragged;
     clearDrag();
-    const dragged = from === null ? undefined : computed.stops[from];
-    if (actions === null || busy || from === null || dragged === undefined || from === toIndex) {
+    const from = computed.stops.findIndex((stop) => stop.stopId === stopId);
+    if (actions === null || rearranging || stopId === null || from === -1 || from === toIndex) {
       return;
     }
-    startMoving(async () => {
-      reorderShown({ from, to: toIndex });
-      const outcome = await actions.moveStop({
-        stopId: dragged.stopId,
-        toPosition: toIndex,
-      });
-      // In the same step as the old order coming back, so a card sent back is
-      // where it will stay by the time it is brought into sight.
-      startMoving(() => {
-        setMoveError(moveRefused(dragged.stopId, outcome));
-      });
+    setMoveError(null);
+    void actions.moveStop({ stopId, toPosition: toIndex }).then((outcome) => {
+      setMoveError((said) => moveRefused(said, stopId, outcome));
     });
   };
 
@@ -674,6 +662,7 @@ export function DayItinerary({
         day={day}
         endpoint={day.start}
         time={formatClock(computed.begins.minutesFromMidnight)}
+        waiting={false}
         setTime={leaveAt}
         actions={actions}
         joined={day.stops.length > 0}
@@ -694,7 +683,15 @@ export function DayItinerary({
         </Fold>
       )}
 
-      <div data-stop-list className={busy ? "opacity-55" : ""} aria-busy={busy}>
+      {/* Faded whole only while the day changes places with another, when every
+          time on it is the other date's. After a stop is added or moved, what
+          is still being worked out says so for itself, and the rest is as sure
+          as it was and can go on being changed. */}
+      <div
+        data-stop-list
+        className={rearranging ? "opacity-55" : ""}
+        aria-busy={rearranging || waiting !== undefined}
+      >
         {folding.rows.map(({ key, item: row, fold }) => {
           /* A stop on its way off the day: drawn as it last was, as nothing
              in particular, the pointer and the sheet gone from it, and as
@@ -703,12 +700,20 @@ export function DayItinerary({
           return (
             <Fold
               key={key}
+              /* A stop added goes on the end of a day that is as often as not
+                 longer than the panel, so it is brought into the panel as it
+                 unfolds, 16px clear of its foot, or the place just asked for
+                 would be put on the day where nobody could see it. */
+              inSight
+              className="scroll-mb-4"
               fold={fold}
               onDone={(way) => {
                 folding.done(key, way);
               }}
             >
-              {row.leg === undefined || row.planned === undefined ? null : (
+              {row.leg === undefined || row.planned === undefined ? null : row.legWaiting ? (
+                <LegRowWaiting />
+              ) : (
                 <LegRow
                   leg={row.leg}
                   planned={row.planned}
@@ -727,6 +732,7 @@ export function DayItinerary({
                 }}
                 index={row.index}
                 stop={row.stop}
+                waiting={row.waiting}
                 address={row.address}
                 note={row.note}
                 openingHours={row.openingHours}
@@ -735,14 +741,13 @@ export function DayItinerary({
                 leaveAt={!going && row.index === 0 && day.start === null ? leaveAt : null}
                 /* The next place is offered on the last card, as the next
                    number under its disc, since that is where a place found
-                   in the search is added. The last as shown, so while a
-                   move is being saved it is on whichever card has been
-                   dropped last; a last card going keeps it as it folds. */
+                   in the search is added. A last card going keeps it as it
+                   folds. */
                 onAddNext={row.last ? onFindPlace : null}
                 refused={moveError?.stopId === key ? moveError.words : null}
-                dragging={going ? key === leaving : dragIndex === row.index}
+                dragging={key === (going ? sentAway : dragged)}
                 dragOver={!going && overIndex === row.index && overDay === null}
-                aimed={!going && movingTo === row.index && dragIndex === null && !busy}
+                aimed={!going && movingTo === row.index && dragged === null && !rearranging}
                 onDragStart={pickUp}
                 onDragOver={setOverIndex}
                 onDrop={drop}
@@ -752,7 +757,11 @@ export function DayItinerary({
           );
         })}
 
-        {legToEnd === undefined || plannedToEnd === undefined ? null : (
+        {legToEnd === undefined || plannedToEnd === undefined ? null : waiting?.legs.has(
+            legToEnd.index,
+          ) === true ? (
+          <LegRowWaiting />
+        ) : (
           <LegRow
             leg={legToEnd}
             planned={plannedToEnd}
@@ -763,7 +772,7 @@ export function DayItinerary({
         )}
       </div>
 
-      {busy ? (
+      {rearranging ? (
         <p className="mt-2 px-[10px] text-micro text-ink-muted">Working out the new times.</p>
       ) : null}
 
@@ -774,6 +783,7 @@ export function DayItinerary({
         time={
           computed.ends === null ? null : formatClock(computed.ends.minutesFromMidnight)
         }
+        waiting={waiting?.end === true}
         setTime={null}
         actions={actions}
         joined={day.stops.length > 0}

@@ -21,7 +21,7 @@ interface PlaceRowsProps {
   readonly addLabel: (name: string) => string;
   /** The plus's tooltip: "Add to Day 1". */
   readonly addTitle: string;
-  /** Places on their way to the day from their rows, by provider identifier. */
+  /** Places pressed and still being saved, by provider identifier. */
   readonly adding: ReadonlySet<string>;
   /** Whether a place is on the day already, so its row has a tick rather than a plus. */
   readonly onTheDay: (place: Suggestion) => boolean;
