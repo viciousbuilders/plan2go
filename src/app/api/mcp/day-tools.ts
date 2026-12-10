@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
+import { reportFailure } from "@/app/report-failure";
 import type { DayPlan } from "@/core/model/day";
 import { DEFAULT_START_AT_MINUTES } from "@/core/model/day";
 import { cityRun } from "@/core/model/day-city";
@@ -18,6 +19,7 @@ import { prismaTripRepository } from "@/server/repositories/prisma-trip-reposito
 import { clearDay } from "@/server/trips/clear-day";
 import { deleteDay } from "@/server/trips/delete-day";
 import { setDayCity } from "@/server/trips/set-day-city";
+import { PLACE_LOOK_UP_FAILED } from "@/server/trips/look-up-place";
 import { setDayEndpoint } from "@/server/trips/set-day-endpoint";
 import { setDayStart } from "@/server/trips/set-day-start";
 import { setLegMode } from "@/server/trips/set-leg-mode";
@@ -235,6 +237,7 @@ export function registerDayTools(server: McpServer): void {
             );
           }
           if (set.status === "unreachable") {
+            reportFailure(PLACE_LOOK_UP_FAILED, set.cause);
             return refuse(PLACE_SERVICE_UNREACHABLE);
           }
 
@@ -335,6 +338,7 @@ export function registerDayTools(server: McpServer): void {
             );
           }
           if (set.status === "unreachable") {
+            reportFailure(PLACE_LOOK_UP_FAILED, set.cause);
             return refuse(PLACE_SERVICE_UNREACHABLE);
           }
 

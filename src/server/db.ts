@@ -15,6 +15,16 @@ function databaseUrl(): string {
 }
 
 /**
+ * A secret that every deployment already has and the database does not hold,
+ * for hashing what its tables should not give away. Nothing is kept under it
+ * for longer than a day or two, so a new database password only starts the
+ * request counts again.
+ */
+export function deploymentSecret(): string {
+  return databaseUrl();
+}
+
+/**
  * One client per process. Next reloads modules in development, so the instance
  * is parked on globalThis to stop the connection pool growing on every edit.
  *

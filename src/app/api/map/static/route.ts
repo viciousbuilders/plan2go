@@ -4,6 +4,7 @@ import { computeTrip } from "@/features/day-planner/compute-trip";
 import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
 import type { RateLimitPolicy } from "@/server/rate-limit/window";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
+import { reportFailure } from "@/app/report-failure";
 import { dayMapImage } from "@/app/t/[slug]/day-map-image";
 import { tripTravelProvider } from "@/app/t/[slug]/travel";
 
@@ -79,7 +80,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   } catch (cause) {
     // Kept in the function log so an upstream outage is diagnosable, and
     // turned into a sentence that says what the reader should do about it.
-    console.error("Static map failed", cause);
+    reportFailure("Static map failed", cause);
     return NextResponse.json(
       {
         error: "Could not reach the map service.",

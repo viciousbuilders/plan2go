@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { reportFailure } from "@/app/report-failure";
 import { exportRequestQuery, parseExportRequest } from "@/features/day-planner/export/export-query";
 import { PAGE_MARGIN_MM } from "@/features/day-planner/export/paper";
 import { attachmentDisposition } from "@/server/pdf/attachment";
+import { ownOrigin } from "@/server/pdf/own-origin";
 import { printPageToPdf } from "@/server/pdf/print-page";
 import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
 import type { RateLimitPolicy } from "@/server/rate-limit/window";
@@ -69,7 +71,10 @@ export async function GET(request: Request): Promise<NextResponse> {
     );
   }
 
-  const printUrl = new URL(`/t/${encodeURIComponent(trip.slug)}/print`, url.origin);
+  const printUrl = new URL(
+    `/t/${encodeURIComponent(trip.slug)}/print`,
+    ownOrigin(process.env, url.origin),
+  );
   printUrl.search = exportRequestQuery(exportRequest).toString();
 
   try {
@@ -104,7 +109,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     // Kept in the function log so a browser that will not start, or a page
     // that never finished, is diagnosable, and turned into a sentence that
     // says what the reader should do about it.
-    console.error("PDF export failed", cause);
+    reportFailure("PDF export failed", cause);
     return NextResponse.json(
       {
         error: "Could not draw the pages.",

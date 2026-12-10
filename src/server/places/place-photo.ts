@@ -4,9 +4,9 @@ import { placeCardFor } from "./place-card";
 import { MILLIS_PER_DAY } from "@/core/time/minutes";
 
 /**
- * How long a picture is kept. The provider's terms allow a picture to be
- * cached for thirty days and no longer, and a place does not change its face
- * inside a month, so the dearest part of opening a place is paid for once.
+ * How long a picture is kept. A place does not change its face inside a month,
+ * so the dearest part of opening a place is paid for once. Deleted by the
+ * daily clean-up once its time is over.
  */
 const CACHE_DAYS = 30;
 

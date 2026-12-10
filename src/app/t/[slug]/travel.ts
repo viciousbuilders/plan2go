@@ -1,5 +1,6 @@
 import { createGoogleRoutesProvider, transitDepartureFor } from "@/adapters/travel/google-routes";
 import { createHaversineTravelProvider } from "@/adapters/travel/haversine";
+import { reportFailure } from "@/app/report-failure";
 import type { DayPlan } from "@/core/model/day";
 import type { Trip } from "@/core/model/trip";
 import type { TravelProvider } from "@/core/ports/travel-provider";
@@ -45,6 +46,33 @@ function withStraightLineFallback(
         return answer;
       }
       return fallback.estimate(request);
+    },
+  };
+}
+
+/**
+ * Google not answering for a leg leaves the leg untimed and the page up, which
+ * is right for the reader and tells nobody else. Reported here, once for each
+ * provider made, since a trip whose legs all fail would say it for every one.
+ */
+function withOutagesReported(inner: TravelProvider): TravelProvider {
+  let reported = false;
+  return {
+    name: inner.name,
+    async estimate(request) {
+      const answer = await inner.estimate(request);
+      if (
+        !reported &&
+        answer.status === "unresolved" &&
+        answer.reason === "provider-unavailable"
+      ) {
+        reported = true;
+        reportFailure(
+          "Travel times failed",
+          new Error("Google Routes did not answer. It is down, or its quota is spent."),
+        );
+      }
+      return answer;
     },
   };
 }
@@ -109,7 +137,7 @@ export async function travelProviderFor(
   return withoutIgnoredDepartures(
     withLegCache(
       withStraightLineFallback(
-        createGoogleRoutesProvider({ apiKey }),
+        withOutagesReported(createGoogleRoutesProvider({ apiKey })),
         createHaversineTravelProvider(),
       ),
       { memory, writes },

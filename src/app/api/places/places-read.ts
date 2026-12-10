@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
+import { reportFailure } from "@/app/report-failure";
 import type { PlacesProvider } from "@/core/ports/places-provider";
 import { googleMapsApiKey } from "@/server/places/google-key";
 import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
@@ -89,7 +90,7 @@ export function placesRead<Query>(
     } catch (cause) {
       // Kept in the function log so an upstream outage is diagnosable, and
       // turned into a sentence that says what the reader should do about it.
-      console.error(read.failing, cause);
+      reportFailure(read.failing, cause);
       return refuse(
         502,
         `Could not reach the ${read.asking.service}.`,

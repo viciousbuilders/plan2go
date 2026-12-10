@@ -1,16 +1,8 @@
-import { createHash } from "node:crypto";
-import { db } from "../db";
+import { db, deploymentSecret } from "../db";
 import { clientAddress, countedAs } from "./client-address";
+import { clientKeyFor } from "./client-key";
 import type { RateLimitDecision, RateLimitPolicy } from "./window";
 import { decide, windowStartFor } from "./window";
-
-/**
- * The caller is hashed before it is stored, so our own table is not a log of
- * who visited. The hash is stable, which is all a counter needs.
- */
-function clientKeyFor(caller: string): string {
-  return createHash("sha256").update(caller, "utf8").digest("hex");
-}
 
 /**
  * Count this request against the caller's window and say whether it is allowed.
@@ -24,7 +16,7 @@ export async function consumeRateLimit(
   now: Date = new Date(),
 ): Promise<RateLimitDecision> {
   const windowStart = windowStartFor(now, policy);
-  const clientKey = clientKeyFor(countedAs(clientAddress(headers)));
+  const clientKey = clientKeyFor(countedAs(clientAddress(headers)), deploymentSecret());
 
   const counted = await db.rateLimit.upsert({
     where: { clientKey_route_windowStart: { clientKey, route, windowStart } },

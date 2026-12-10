@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
+import { reportFailure } from "@/app/report-failure";
 import { createGoogleTimeZoneProvider } from "@/adapters/time-zone/google-time-zone";
 import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
@@ -11,6 +12,7 @@ import { prismaTripRepository } from "@/server/repositories/prisma-trip-reposito
 import { addStopFromSearch } from "@/server/trips/add-stop";
 import { calendarDate } from "@/server/trips/calendar-date";
 import { lookUpNewTrip } from "@/server/trips/look-up-new-trip";
+import { PLACE_LOOK_UP_FAILED } from "@/server/trips/look-up-place";
 import { newTripInputSchema } from "@/server/trips/new-trip-input";
 import { openTrip } from "@/server/trips/open-trip";
 import { openingTimeZone } from "@/server/trips/time-zones";
@@ -215,6 +217,7 @@ export function registerEditTools(server: McpServer): void {
             );
           }
           if (added.status === "unreachable") {
+            reportFailure(PLACE_LOOK_UP_FAILED, added.cause);
             return refuse(PLACE_SERVICE_UNREACHABLE);
           }
           if (added.status === "day-full") {

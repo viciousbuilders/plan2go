@@ -5,11 +5,13 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
+import { reportFailure } from "@/app/report-failure";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prepareCitiesToVisit } from "@/server/places/cities-to-visit";
 import { googleMapsApiKey } from "@/server/places/google-key";
 import { placeDetailsFor } from "@/server/places/place-details";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
+import { PLACE_LOOK_UP_FAILED } from "@/server/trips/look-up-place";
 import type { CitySet } from "@/server/trips/set-day-city";
 import { setDayCity } from "@/server/trips/set-day-city";
 import { saveRefusal } from "./save-refusal";
@@ -65,6 +67,7 @@ export async function setDayCityAction(input: unknown): Promise<DayCityState> {
     return { error: "That city could not be found. Search for it again." };
   }
   if (result.status === "unreachable") {
+    reportFailure(PLACE_LOOK_UP_FAILED, result.cause);
     return {
       error: "Could not reach the place service, so the city was not changed. Try again in a moment.",
     };

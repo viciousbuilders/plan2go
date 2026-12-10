@@ -107,6 +107,10 @@ GOOGLE_MAPS_API_KEY="..."
 NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY="..."
 # Optional: a Chrome or Chromium for the PDF export in development
 # PDF_CHROME_PATH="/usr/bin/chromium"
+# On the live site: lets Vercel, and nobody else, start the daily clean-up
+# CRON_SECRET="..."
+# Optional, on the live site: a Discord webhook to be told on when something fails
+# ALERT_WEBHOOK_URL="https://discord.com/api/webhooks/..."
 ```
 
 | Variable | Required | Used for |
@@ -116,6 +120,8 @@ NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY="..."
 | `GOOGLE_MAPS_API_KEY` | Yes, to open trips | Place search, travel times, time zones and the PDF's day maps. Without it no trip can be opened, and trips that exist are timed with straight line estimates. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` | For the map | The map in the planner. Without it the map says it is not switched on. |
 | `PDF_CHROME_PATH` | No | The browser the PDF export prints with in development. Unset, it is the Chrome in `/Applications` on a Mac and the packed Chromium on Linux. |
+| `CRON_SECRET` | On the live site | The daily clean-up, which deletes stored answers, photos and maps past their time. Any long random string of letters and numbers; `openssl rand -hex 32` makes one. Without it nothing is ever deleted, and the privacy page says it is. |
+| `ALERT_WEBHOOK_URL` | No | A Discord channel's webhook, told once an hour about anything that is failing: exports, Google lookups, the clean-up, or an error nothing caught. Without it a failure is only in the function log. |
 
 ### Google Maps Platform
 
@@ -132,7 +138,7 @@ Enable the five APIs below in your Google Cloud project, then create two API key
 ## Deploy to Vercel
 
 1. Import the repository in [Vercel](https://vercel.com). The framework, Node 24 and pnpm are picked up from the project, and `vercel.json` runs the functions in Sydney (`syd1`).
-2. Add `DATABASE_URL`, `DIRECT_URL`, `GOOGLE_MAPS_API_KEY` and `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` for Production and Preview.
+2. Add `DATABASE_URL`, `DIRECT_URL`, `GOOGLE_MAPS_API_KEY` and `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` for Production and Preview, and `CRON_SECRET`, with `ALERT_WEBHOOK_URL` if you want to be told, for Production.
 3. Add the production domain to the browser key's websites in Google Cloud.
 4. Deploy.
 
@@ -141,6 +147,14 @@ Enable the five APIs below in your Google Cloud project, then create two API key
 
 > [!NOTE]
 > The PDF export, `/api/export`, starts a Chromium inside the function and prints `/t/<slug>/print` from the same deployment. It is allowed 60 seconds and needs about 1 GB of memory, which a standard Vercel function has. A Preview deployment behind Vercel Authentication cannot export, because that browser is turned away like any other visitor.
+
+### What runs on its own
+
+- **The daily clean-up.** `vercel.json` has Vercel call `/api/cron/clean-up` once a day, around 03:00 in Adelaide, on the live site only. It deletes every stored answer past its time and every request count more than a day old. Trips are never touched. A new table that keeps something for a while has to be added to `src/server/clean-up/delete-expired.ts`.
+- **The checks.** GitHub runs the type check, lint and tests on every push to `main` and every pull request, and Dependabot opens a pull request each week for packages with newer versions.
+- **The security policy.** `next.config.ts` enforces the part that keeps other sites from framing these pages, and tries out the part that limits what a page may load: browsers block nothing and report to `/api/csp-report` what they would have. After a couple of quiet weeks, move `TRIED_OUT` in with `ENFORCED`.
+
+`/privacy` says in plain words what is kept and for how long, so change it with any of these.
 
 ### Changing the schema
 

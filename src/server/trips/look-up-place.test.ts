@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Place } from "@/core/model/place";
 import type { PlaceDetails, PlacesProvider } from "@/core/ports/places-provider";
 import { lookUpPlace } from "./look-up-place";
@@ -30,10 +30,6 @@ function providerAnswering(details: PlacesProvider["details"]): PlacesProvider {
 }
 
 describe("lookUpPlace", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("gives the trip's own copy without asking the provider, so it works while that is down", async () => {
     const details = vi.fn(() => Promise.reject(new Error("down")));
 
@@ -56,18 +52,15 @@ describe("lookUpPlace", () => {
   });
 
   it("tells a place the provider does not know from a provider that does not answer", async () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const spent = new Error("Google Places answered 429 for one place.");
 
     await expect(
       lookUpPlace(null, CHOSEN, providerAnswering(() => Promise.resolve(null))),
     ).resolves.toEqual({ status: "no-such-place" });
-    expect(logged).not.toHaveBeenCalled();
 
     await expect(
       lookUpPlace(null, CHOSEN, providerAnswering(() => Promise.reject(spent))),
-    ).resolves.toEqual({ status: "unreachable" });
-    // The reason is kept where an outage can be read about afterwards.
-    expect(logged).toHaveBeenCalledWith("Looking up a place for a trip failed", spent);
+    // With its reason, for whoever asked to report.
+    ).resolves.toEqual({ status: "unreachable", cause: spent });
   });
 });

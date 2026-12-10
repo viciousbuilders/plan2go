@@ -3,9 +3,9 @@ import { db } from "../db";
 import { MILLIS_PER_DAY } from "@/core/time/minutes";
 
 /**
- * How long a drawn map is kept. The provider's terms allow a static map to be
- * cached for thirty days and no longer, and a day that has not changed draws
- * the same picture, so a sheet printed twice in a month is paid for once.
+ * How long a drawn map is kept. A day that has not changed draws the same
+ * picture, so a sheet printed twice in a month is paid for once. Deleted by
+ * the daily clean-up once its time is over.
  */
 const CACHE_DAYS = 30;
 

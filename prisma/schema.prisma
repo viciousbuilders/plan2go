@@ -277,7 +277,8 @@ model StaticMapCache {
 model RateLimit {
   id String @id @default(cuid())
 
-  /// sha256 of the client address. The address itself is never stored.
+  /// A hash of the client address, keyed with a secret that is not in here. The
+  /// address itself is never stored.
   clientKey   String
   route       String
   /// Start of the window the count belongs to.

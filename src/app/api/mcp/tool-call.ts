@@ -1,4 +1,5 @@
 import type { CallToolResult, ServerContext } from "@modelcontextprotocol/server";
+import { reportFailure } from "@/app/report-failure";
 import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
 import type { RateLimitPolicy } from "@/server/rate-limit/window";
 import { SAVE_POLICY, SAVE_ROUTE } from "@/server/trips/save-budget";
@@ -98,7 +99,7 @@ export async function guarded(
   try {
     return await work();
   } catch (cause) {
-    console.error(failing, cause);
+    reportFailure(failing, cause);
     return refuse(sorry);
   }
 }

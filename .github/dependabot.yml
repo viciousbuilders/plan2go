@@ -1,0 +1,24 @@
+# Opens a pull request when a package has a newer version, so none of them
+# falls months behind unnoticed again. The checks run on each one.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Australia/Adelaide
+    open-pull-requests-limit: 5
+    # A release is left a week for somebody else to find out what is wrong with
+    # it. A fix for a known vulnerability is not held back.
+    cooldown:
+      default-days: 7
+    groups:
+      # Everything small in one pull request. A new major version gets its own.
+      small-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

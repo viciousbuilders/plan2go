@@ -4,6 +4,7 @@ import type { LatLng } from "@/core/model/place";
 import { cityRun } from "@/core/model/day-city";
 import type { PlacesProvider } from "@/core/ports/places-provider";
 import type { TripRepository } from "../repositories/trip-repository";
+import type { ProviderUnreachable } from "./look-up-place";
 import { lookUpPlace } from "./look-up-place";
 
 export interface SetDayCityRequest {
@@ -27,7 +28,7 @@ export type SetDayCityResult =
   | { readonly status: "refused" }
   | { readonly status: "no-such-city" }
   /** The places provider did not answer, so no day was moved. */
-  | { readonly status: "unreachable" };
+  | ProviderUnreachable;
 
 /**
  * Move a day to another city, and with it the days after it that were in the

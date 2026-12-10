@@ -1,7 +1,73 @@
 import type { NextConfig } from "next";
 
+/**
+ * The part of the security policy that is enforced: nobody shows our pages
+ * inside theirs, where a reader could be had to press what they cannot see, no
+ * page is given another address to work its links out from, nothing is
+ * embedded, and no form is sent anywhere but here. None of it is about what a
+ * page loads, so none of it can keep the map from being drawn.
+ */
+const ENFORCED = [
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
+];
+
+/**
+ * The rest, tried out before it is enforced: what a page may load, and from
+ * where. Everything of ours comes from here, and everything else is the map's,
+ * from the hosts Google lists for it at
+ * https://developers.google.com/maps/documentation/javascript/content-security-policy.
+ * Google loads from many and changes them, and a host missed here, enforced,
+ * would be a map with holes in it. So a browser blocks nothing for now and
+ * says what it would have, which is reported like any failure (see
+ * src/app/api/csp-report). Once that has been quiet for a couple of weeks,
+ * these can go in with the ones above.
+ *
+ * Scripts and styles written in the page are let through. A page built ahead of
+ * time, as the front page is, cannot carry the number used once that would tell
+ * ours from anybody's.
+ */
+const TRIED_OUT = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "connect-src 'self' data: blob: https://*.googleapis.com https://*.google.com https://*.gstatic.com",
+  "frame-src https://*.google.com",
+  "worker-src 'self' blob:",
+  "report-uri /api/csp-report",
+];
+
 const nextConfig: NextConfig = {
   devIndicators: false,
+
+  headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: ENFORCED.join("; ") },
+          // Only on a built site: the development server runs code from text
+          // and talks to its own socket, and would report itself all day.
+          ...(process.env.NODE_ENV === "production"
+            ? [{ key: "Content-Security-Policy-Report-Only", value: TRIED_OUT.join("; ") }]
+            : []),
+          // The same as frame-ancestors, for a browser too old to know it.
+          { key: "X-Frame-Options", value: "DENY" },
+          // A file is what we say it is, and is never guessed at and run.
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Another site is told that a reader came from here and not from
+          // which page, since an editor's page is addressed by the key to the
+          // trip. Most browsers do this unasked, and the older ones did not.
+          // Our origin has to be told: Google checks the map's key against it.
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
 
   /*
    * Memoises every component and hook at build time, so a render reaches only

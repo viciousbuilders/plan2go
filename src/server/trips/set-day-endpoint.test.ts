@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { DayPlan } from "@/core/model/day";
 import type { Place } from "@/core/model/place";
 import type { LegResolution, TravelMode } from "@/core/model/leg";
@@ -186,10 +186,6 @@ function request(overrides: Partial<Parameters<typeof setDayEndpoint>[0]> = {}) 
 }
 
 describe("setDayEndpoint", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("writes the end of the day it was given", async () => {
     const hotel = place("Hotel");
     const { repository, written } = repositoryFor(tripOf([day("day-1")]), {
@@ -307,7 +303,6 @@ describe("setDayEndpoint", () => {
   });
 
   it("leaves the day alone while the provider does not answer, and says that is why", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { repository, written } = repositoryFor(tripOf([day("day-1"), day("day-2")]));
     const { provider } = providerFor(null);
 
@@ -321,7 +316,7 @@ describe("setDayEndpoint", () => {
       NO_TRAVEL,
     );
 
-    expect(result).toEqual({ status: "unreachable" });
+    expect(result).toMatchObject({ status: "unreachable" });
     expect(written).toEqual([]);
   });
 

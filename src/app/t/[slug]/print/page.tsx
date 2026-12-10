@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { reportFailure } from "@/app/report-failure";
 import { computeTrip } from "@/features/day-planner/compute-trip";
 import type { PlannedDay } from "@/features/day-planner/compute-trip";
 import type { DayMapSources } from "@/features/day-planner/export/day-map-source";
@@ -51,7 +52,7 @@ async function drawnMaps(days: readonly PlannedDay[]): Promise<DayMapSources> {
         const image = await dayMapImage(day);
         return image === null ? null : [day.plan.id, inlineImage(image)];
       } catch (cause) {
-        console.error(`Static map failed for day ${day.plan.id}`, cause);
+        reportFailure("Static map failed", cause);
         return null;
       }
     }),

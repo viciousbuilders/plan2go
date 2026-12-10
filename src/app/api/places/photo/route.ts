@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
+import { reportFailure } from "@/app/report-failure";
 import { checkEditAccess } from "@/server/ownership/edit-access";
 import { googleMapsApiKey } from "@/server/places/google-key";
 import { placePhotoFor } from "@/server/places/place-photo";
@@ -100,7 +101,7 @@ export async function GET(request: Request): Promise<Response> {
     }
     return new Response(served.image.body, { headers });
   } catch (cause) {
-    console.error("Place photo failed", cause);
+    reportFailure("Place photo failed", cause);
     return NextResponse.json({ error: "Could not reach the place service." }, { status: 502 });
   }
 }

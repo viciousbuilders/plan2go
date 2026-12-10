@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { DayCity, DayPlan } from "@/core/model/day";
 import type { Trip } from "@/core/model/trip";
 import type { PlaceDetails, PlacesProvider } from "@/core/ports/places-provider";
@@ -93,10 +93,6 @@ function answering(answer: () => Promise<PlaceDetails | null>): Pick<PlacesProvi
 }
 
 describe("setDayCity", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("moves the day, and the empty days after it, to the city as it was looked up", async () => {
     const { repository: trips, written } = repository();
 
@@ -111,7 +107,6 @@ describe("setDayCity", () => {
   });
 
   it("moves nothing while the provider does not answer, and says that is why", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { repository: trips, written } = repository();
 
     const result = await setDayCity(
@@ -120,7 +115,7 @@ describe("setDayCity", () => {
       answering(() => Promise.reject(new Error("Google Places answered 429 for one place."))),
     );
 
-    expect(result).toEqual({ status: "unreachable" });
+    expect(result).toMatchObject({ status: "unreachable" });
     expect(written).toEqual([]);
   });
 

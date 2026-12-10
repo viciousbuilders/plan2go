@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
+import { reportFailure } from "@/app/report-failure";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { googleMapsApiKey } from "@/server/places/google-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
+import { PLACE_LOOK_UP_FAILED } from "@/server/trips/look-up-place";
 import { setDayEndpoint } from "@/server/trips/set-day-endpoint";
 import { travelProviderFor } from "./travel";
 import { saveRefusal } from "./save-refusal";
@@ -61,6 +63,7 @@ export async function setDayEndpointAction(input: unknown): Promise<DayEndpointS
     return { error: "That place could not be found. Search for it again." };
   }
   if (result.status === "unreachable") {
+    reportFailure(PLACE_LOOK_UP_FAILED, result.cause);
     return {
       error: "Could not reach the place service, so the day was not changed. Try again in a moment.",
     };

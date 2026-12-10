@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Credit } from "@/ui/credit";
 
 /**
@@ -30,10 +31,20 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh flex-col">
       <main className={`${COLUMN} flex grow flex-col justify-center pt-12 pb-16`}>{children}</main>
       <footer className="border-t border-rule bg-paper-sunken">
-        <div className={`${COLUMN} py-6 text-meta text-ink-muted`}>
-          <p className="text-center">
+        {/* Side by side where they fit, and one under the other where they do
+            not, centred either way. */}
+        <div
+          className={`${COLUMN} flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-6 text-meta text-ink-muted`}
+        >
+          <p>
             <Credit />
           </p>
+          <Link
+            href="/privacy"
+            className="-my-2 py-2 underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+          >
+            Privacy and terms
+          </Link>
         </div>
       </footer>
     </div>

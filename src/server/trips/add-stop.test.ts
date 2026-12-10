@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { DayEndpoint, DayPlan } from "@/core/model/day";
 import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import type { LegResolution, TravelRequest } from "@/core/model/leg";
@@ -113,10 +113,6 @@ describe("momentToReach", () => {
 });
 
 describe("addStopFromSearch", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   const NOT_STUBBED = "This stub only answers adding a stop.";
   const KEY_HASH = hashEditKey("the-key-out-of-the-edit-link-0123456789");
 
@@ -259,7 +255,6 @@ describe("addStopFromSearch", () => {
   });
 
   it("adds nothing while the provider does not answer, and says that is why", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { repository, added, modes } = repositoryFor(tripOf([day()]));
     const travel = tenMinutes();
 
@@ -273,7 +268,7 @@ describe("addStopFromSearch", () => {
       () => Promise.resolve(travel),
     );
 
-    expect(result).toEqual({ status: "unreachable" });
+    expect(result).toMatchObject({ status: "unreachable" });
     expect(added).toEqual([]);
     expect(modes).toEqual([]);
     // No leg is paid for on the way to a place nobody could look up.
