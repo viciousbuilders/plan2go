@@ -5,6 +5,8 @@ import type { Trip } from "@/core/model/trip";
 import type { DayEnd, TripRepository } from "../repositories/trip-repository";
 import type { TravelFor } from "./leg-modes";
 import { refreshLegModes } from "./leg-modes";
+import type { PlaceNotLookedUp } from "./look-up-place";
+import { lookUpPlace } from "./look-up-place";
 
 export interface SetDayEndpointRequest {
   readonly slug: string;
@@ -20,7 +22,7 @@ export interface SetDayEndpointRequest {
 export type SetDayEndpointResult =
   | { readonly status: "set"; readonly placeName: string | null }
   | { readonly status: "refused" }
-  | { readonly status: "no-such-place" };
+  | PlaceNotLookedUp;
 
 /** The day with one of its ends changed, which is what the legs are refreshed against. */
 function withEnd(day: DayPlan, which: DayEnd, endpoint: DayEndpoint | null): DayPlan {
@@ -112,10 +114,15 @@ export async function setDayEndpoint(
       request.slug,
       request.providerPlaceId,
     );
-    place = stored ?? (await provider.details(request.providerPlaceId, request.session));
-    if (place === null) {
-      return { status: "no-such-place" };
+    const looked = await lookUpPlace(
+      stored,
+      { providerPlaceId: request.providerPlaceId, session: request.session },
+      provider,
+    );
+    if (looked.status !== "found") {
+      return looked;
     }
+    place = looked.place;
   }
 
   // Read for the legs the change gives new ends to, and for the day after

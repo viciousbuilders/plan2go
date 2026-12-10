@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DayEndpoint, DayPlan } from "@/core/model/day";
 import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import type { LegResolution, TravelRequest } from "@/core/model/leg";
@@ -113,6 +113,10 @@ describe("momentToReach", () => {
 });
 
 describe("addStopFromSearch", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const NOT_STUBBED = "This stub only answers adding a stop.";
   const KEY_HASH = hashEditKey("the-key-out-of-the-edit-link-0123456789");
 
@@ -252,6 +256,28 @@ describe("addStopFromSearch", () => {
 
     expect(result).toEqual({ status: "added", placeName: "garden" });
     expect(added).toHaveLength(1);
+  });
+
+  it("adds nothing while the provider does not answer, and says that is why", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { repository, added, modes } = repositoryFor(tripOf([day()]));
+    const travel = tenMinutes();
+
+    const result = await addStopFromSearch(
+      request(),
+      repository,
+      {
+        ...placesKnowingGarden().provider,
+        details: () => Promise.reject(new Error("Google Places answered 429 for one place.")),
+      },
+      () => Promise.resolve(travel),
+    );
+
+    expect(result).toEqual({ status: "unreachable" });
+    expect(added).toEqual([]);
+    expect(modes).toEqual([]);
+    // No leg is paid for on the way to a place nobody could look up.
+    expect(travel.asked).toEqual([]);
   });
 
   it("reads what is known about the legs of the day the stop goes on, and no other", async () => {

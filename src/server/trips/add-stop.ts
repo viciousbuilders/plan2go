@@ -11,6 +11,8 @@ import { editKeyHashMatches } from "../ownership/edit-key";
 import type { TripRepository } from "../repositories/trip-repository";
 import type { TravelFor } from "./leg-modes";
 import { fastestTravelMode } from "./leg-modes";
+import type { PlaceNotLookedUp } from "./look-up-place";
+import { lookUpPlace } from "./look-up-place";
 
 /** A new stop gets an hour, until the traveller says otherwise. */
 const DEFAULT_STAY_MINUTES = 60;
@@ -66,7 +68,7 @@ export interface AddStopRequest {
 export type AddStopResult =
   | { readonly status: "added"; readonly placeName: string }
   | { readonly status: "refused" }
-  | { readonly status: "no-such-place" }
+  | PlaceNotLookedUp
   /** The day already holds as many stops as a day can. */
   | { readonly status: "day-full" };
 
@@ -142,13 +144,14 @@ export async function addStopFromSearch(
   if (day !== undefined && day.stops.length >= MAX_STOPS_PER_DAY) {
     return { status: "day-full" };
   }
-  const [place, travel] = await Promise.all([
-    stored ?? provider.details(request.providerPlaceId, request.session),
+  const [looked, travel] = await Promise.all([
+    lookUpPlace(stored, request, provider),
     travelFor(day === undefined ? [] : [day]),
   ]);
-  if (place === null) {
-    return { status: "no-such-place" };
+  if (looked.status !== "found") {
+    return looked;
   }
+  const { place } = looked;
 
   // A new last stop is also where the leg out to the day's end now starts
   // from, and the way home from somewhere else was an answer to a different

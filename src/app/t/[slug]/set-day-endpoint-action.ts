@@ -60,6 +60,11 @@ export async function setDayEndpointAction(input: unknown): Promise<DayEndpointS
   if (result.status === "no-such-place") {
     return { error: "That place could not be found. Search for it again." };
   }
+  if (result.status === "unreachable") {
+    return {
+      error: "Could not reach the place service, so the day was not changed. Try again in a moment.",
+    };
+  }
   if (result.status === "refused") {
     return {
       error:

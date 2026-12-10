@@ -24,6 +24,7 @@ import {
   originOf,
   overBudget,
   overSaveBudget,
+  PLACE_SERVICE_UNREACHABLE,
   refuse,
 } from "./tool-call";
 import {
@@ -212,6 +213,9 @@ export function registerEditTools(server: McpServer): void {
             return refuse(
               "That place could not be found. Find it again with find_places and pass the place id it gives.",
             );
+          }
+          if (added.status === "unreachable") {
+            return refuse(PLACE_SERVICE_UNREACHABLE);
           }
           if (added.status === "day-full") {
             return refuse(

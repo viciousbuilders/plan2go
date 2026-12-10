@@ -6,6 +6,10 @@ import { SAVE_POLICY, SAVE_ROUTE } from "@/server/trips/save-budget";
 /** Said by any tool that needs the places provider, on a server with no key for it. */
 export const NO_PLACE_SEARCH = "Place search is not switched on for this server.";
 
+/** Said by a tool that had a place to look up for a trip, when the provider did not answer. */
+export const PLACE_SERVICE_UNREACHABLE =
+  "Could not reach the place service, so nothing was changed. Try again in a moment.";
+
 /** What a tool found, in the words the model reads. */
 export function answer(text: string): CallToolResult {
   return { content: [{ type: "text", text }] };

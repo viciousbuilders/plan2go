@@ -71,6 +71,12 @@ export async function addStopAction(input: unknown): Promise<AddStopState> {
   if (result.status === "no-such-place") {
     return { added: null, error: "That place could not be found. Search for it again." };
   }
+  if (result.status === "unreachable") {
+    return {
+      added: null,
+      error: "Could not reach the place service, so the place was not added. Try again in a moment.",
+    };
+  }
   if (result.status === "day-full") {
     return {
       added: null,

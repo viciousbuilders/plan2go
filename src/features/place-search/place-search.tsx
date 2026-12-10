@@ -574,6 +574,10 @@ export function PlaceSearch({
    * Put a place straight on the day, from its row. The session the typing
    * was done under goes with it, since the details call it ends is the one
    * the add makes; the next search starts a new one.
+   *
+   * A change that never comes back, the connection gone or our own server
+   * failing, is answered here as a refusal is. Nothing else is waiting on it,
+   * so left alone the row would go on saying it was adding for good.
    */
   const addNow = (suggestion: Suggestion): void => {
     const { providerPlaceId, name } = suggestion;
@@ -588,7 +592,9 @@ export function PlaceSearch({
      * or ends.
      */
     const setEnd = async (finding: EndSearch): Promise<void> => {
-      const outcome = await finding.onSet({ providerPlaceId, session: chosenIn });
+      const outcome = await finding.onSet({ providerPlaceId, session: chosenIn }).catch(() => ({
+        error: `Could not set ${finding.heading}. Check your connection and try it again.`,
+      }));
       setAdding((now) => {
         const left = new Set(now);
         left.delete(providerPlaceId);
@@ -612,7 +618,12 @@ export function PlaceSearch({
     }
 
     const add = async (): Promise<void> => {
-      const outcome = await onAdd({ slug, dayId, providerPlaceId, session: chosenIn });
+      const outcome = await onAdd({ slug, dayId, providerPlaceId, session: chosenIn }).catch(
+        () => ({
+          added: null,
+          error: `Could not add ${name}. Check your connection and try it again.`,
+        }),
+      );
       setAdding((now) => {
         const left = new Set(now);
         left.delete(providerPlaceId);

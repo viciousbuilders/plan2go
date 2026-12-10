@@ -30,6 +30,7 @@ import {
   originOf,
   overBudget,
   overSaveBudget,
+  PLACE_SERVICE_UNREACHABLE,
   refuse,
 } from "./tool-call";
 import {
@@ -232,6 +233,9 @@ export function registerDayTools(server: McpServer): void {
             return refuse(
               "That place could not be found. Find it again with find_places and pass the place id it gives.",
             );
+          }
+          if (set.status === "unreachable") {
+            return refuse(PLACE_SERVICE_UNREACHABLE);
           }
 
           const named = `Day ${String(day)}`;
