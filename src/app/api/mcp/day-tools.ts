@@ -324,7 +324,7 @@ export function registerDayTools(server: McpServer): void {
               providerPlaceId: city,
             },
             prismaTripRepository,
-            createGooglePlacesProvider({ apiKey }),
+            readingOurTableFirst(createGooglePlacesProvider({ apiKey })),
           );
           if (set.status === "refused") {
             return refuse(NOT_YOURS);
@@ -333,6 +333,9 @@ export function registerDayTools(server: McpServer): void {
             return refuse(
               "That city could not be found. Find it again with find_cities and pass the place id it gives.",
             );
+          }
+          if (set.status === "unreachable") {
+            return refuse(PLACE_SERVICE_UNREACHABLE);
           }
 
           const followers = set.days - 1;

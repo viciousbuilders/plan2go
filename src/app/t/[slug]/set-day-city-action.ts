@@ -8,6 +8,7 @@ import { createGooglePlacesProvider } from "@/adapters/places/google-places";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prepareCitiesToVisit } from "@/server/places/cities-to-visit";
 import { googleMapsApiKey } from "@/server/places/google-key";
+import { placeDetailsFor } from "@/server/places/place-details";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import type { CitySet } from "@/server/trips/set-day-city";
 import { setDayCity } from "@/server/trips/set-day-city";
@@ -57,11 +58,16 @@ export async function setDayCityAction(input: unknown): Promise<DayCityState> {
   const result = await setDayCity(
     { ...rest, editKeyHash: hashEditKey(editKey) },
     prismaTripRepository,
-    places,
+    { details: (id, session) => placeDetailsFor(id, places, session) },
   );
 
   if (result.status === "no-such-city") {
     return { error: "That city could not be found. Search for it again." };
+  }
+  if (result.status === "unreachable") {
+    return {
+      error: "Could not reach the place service, so the city was not changed. Try again in a moment.",
+    };
   }
   if (result.status === "refused") {
     return {

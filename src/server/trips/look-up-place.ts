@@ -28,7 +28,7 @@ interface ChosenPlace {
 export async function lookUpPlace(
   stored: Place | null,
   chosen: ChosenPlace,
-  provider: PlacesProvider,
+  provider: Pick<PlacesProvider, "details">,
 ): Promise<PlaceLookedUp> {
   if (stored !== null) {
     return { status: "found", place: stored };

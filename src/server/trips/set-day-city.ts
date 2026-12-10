@@ -3,8 +3,8 @@ import type { DayId } from "@/core/model/day";
 import type { LatLng } from "@/core/model/place";
 import { cityRun } from "@/core/model/day-city";
 import type { PlacesProvider } from "@/core/ports/places-provider";
-import { placeDetailsFor } from "../places/place-details";
 import type { TripRepository } from "../repositories/trip-repository";
+import { lookUpPlace } from "./look-up-place";
 
 export interface SetDayCityRequest {
   readonly slug: string;
@@ -25,7 +25,9 @@ export interface CitySet {
 export type SetDayCityResult =
   | { readonly status: "set"; readonly city: CitySet; readonly days: number }
   | { readonly status: "refused" }
-  | { readonly status: "no-such-city" };
+  | { readonly status: "no-such-city" }
+  /** The places provider did not answer, so no day was moved. */
+  | { readonly status: "unreachable" };
 
 /**
  * Move a day to another city, and with it the days after it that were in the
@@ -33,9 +35,10 @@ export type SetDayCityResult =
  * was somewhere else or has a stop on it.
  *
  * The city is looked up rather than trusted from the page, so the map opens
- * where it actually is, and from our own table when it was looked up lately,
- * which a city chosen on the front page or for another day will have been.
- * Nothing on the days moves: a stop is a place, and it stays where it is.
+ * where it actually is. The details are asked of whatever `places` is given,
+ * which in the app reads our own table first, and a city chosen on the front
+ * page or for another day will be in it. Nothing on the days moves: a stop is
+ * a place, and it stays where it is.
  *
  * The trip is read first to know which days move. It is not the
  * authorisation: that is the key, and it is checked inside the query that
@@ -44,7 +47,7 @@ export type SetDayCityResult =
 export async function setDayCity(
   request: SetDayCityRequest,
   repository: TripRepository,
-  places: PlacesProvider,
+  places: Pick<PlacesProvider, "details">,
 ): Promise<SetDayCityResult> {
   const trip = await repository.findBySlug(request.slug);
   const moving = trip === null ? [] : cityRun(trip.days, request.dayId);
@@ -52,10 +55,19 @@ export async function setDayCity(
     return { status: "refused" };
   }
 
-  const city = await placeDetailsFor(request.providerPlaceId, places, null);
-  if (city === null) {
+  const looked = await lookUpPlace(
+    // A trip keeps its own copy of its stops, and none of its cities.
+    null,
+    { providerPlaceId: request.providerPlaceId, session: null },
+    places,
+  );
+  if (looked.status === "no-such-place") {
     return { status: "no-such-city" };
   }
+  if (looked.status === "unreachable") {
+    return looked;
+  }
+  const city = looked.place;
 
   const providerPlaceId = city.providerPlaceId ?? request.providerPlaceId;
   const set: CitySet = { providerPlaceId, name: city.name, position: city.position };

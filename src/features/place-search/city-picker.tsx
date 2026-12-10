@@ -331,18 +331,25 @@ export function CityPicker({
     }
     setSaving(row.name);
     setError(null);
-    void onChoose(row.providerPlaceId).then((outcome) => {
-      setSaving(null);
-      if (outcome.error !== null) {
-        setError(outcome.error);
-        return;
-      }
-      const movedTo = outcome.city;
-      setMoved({ ...movedTo, color: colorFor(movedTo) });
-      setMoves((count) => count + 1);
-      close();
-      onMoved(movedTo.name);
-    });
+    void onChoose(row.providerPlaceId)
+      // A change that never comes back, the connection gone or our own server
+      // failing, is answered as a refusal is. Left alone, the panel would stay
+      // switched off for as long as the page was open.
+      .catch(() => ({
+        error: `Could not move ${dayName} to ${row.name}. Check your connection and try it again.`,
+      }))
+      .then((outcome) => {
+        setSaving(null);
+        if (outcome.error !== null) {
+          setError(outcome.error);
+          return;
+        }
+        const movedTo = outcome.city;
+        setMoved({ ...movedTo, color: colorFor(movedTo) });
+        setMoves((count) => count + 1);
+        close();
+        onMoved(movedTo.name);
+      });
   };
 
   const toggle = (): void => {
