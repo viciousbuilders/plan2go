@@ -946,13 +946,15 @@ export function PlaceSearch({
                       dayName={dayName}
                     />
                   ) : null}
-
-                  {addError === null ? null : (
-                    <Notice role="alert" size="meta" className="mx-[4px] mt-1">
-                      {addError}
-                    </Notice>
-                  )}
                 </div>
+
+                {/* At the foot of the panel and not the end of the list, which
+                    scrolls: a full list would keep it out of sight. */}
+                {addError === null ? null : (
+                  <Notice role="alert" size="meta" className="mx-[7px] mt-1 mb-[7px] shrink-0">
+                    {addError}
+                  </Notice>
+                )}
               </div>
             ) : null}
           </div>
