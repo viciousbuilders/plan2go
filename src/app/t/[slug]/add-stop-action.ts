@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
 import { reportFailure } from "@/app/report-failure";
@@ -11,12 +10,10 @@ import { prismaTripRepository } from "@/server/repositories/prisma-trip-reposito
 import { addStopFromSearch } from "@/server/trips/add-stop";
 import { PLACE_LOOK_UP_FAILED } from "@/server/trips/look-up-place";
 import { DAY_FULL_FOR_PLACE } from "./day-full";
+import type { SaveAnswer } from "./save-answer";
+import { DAY_GONE, turnedAway, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
 import { travelProviderFor } from "./travel";
-
-export interface AddStopState {
-  readonly error: string | null;
-}
 
 const addStopSchema = z.object({
   slug: z.string().min(1).max(80),
@@ -35,10 +32,14 @@ const addStopSchema = z.object({
 /**
  * The key out of the edit link is hashed here and checked inside the query that finds the day, so nothing is
  * written without one and no separate trip to the database is spent asking. A
- * day that is not there and a trip that is not yours are deliberately given the
- * same sentence: telling them apart turns this into a way to test slugs.
+ * day that is not there and a trip that is not yours are given the same
+ * sentence by anyone without the key: telling them apart turns this into a way
+ * to test slugs. Whoever holds the key is told the day has gone since.
+ *
+ * The same place asked for twice under the same stop, its answer lost on the
+ * way back, is added once (see addStopFromSearch).
  */
-export async function addStopAction(input: unknown): Promise<AddStopState> {
+export async function addStopAction(input: unknown): Promise<SaveAnswer> {
   const refusal = await saveRefusal();
   if (refusal !== null) {
     return { error: refusal };
@@ -55,6 +56,7 @@ export async function addStopAction(input: unknown): Promise<AddStopState> {
   }
 
   const { editKey, ...rest } = parsed.data;
+  const editKeyHash = hashEditKey(editKey);
   const google = createGooglePlacesProvider({ apiKey });
   // A place is looked at before it is added, and the look leaves a row in
   // our own table, so the add reads the place from there rather than paying
@@ -65,7 +67,7 @@ export async function addStopAction(input: unknown): Promise<AddStopState> {
       placeDetailsFor(providerPlaceId, google, session),
   };
   const result = await addStopFromSearch(
-    { ...rest, editKeyHash: hashEditKey(editKey) },
+    { ...rest, editKeyHash },
     prismaTripRepository,
     provider,
     // Warmed with the day's legs in one read, and writing each new answer
@@ -87,12 +89,13 @@ export async function addStopAction(input: unknown): Promise<AddStopState> {
     return { error: DAY_FULL_FOR_PLACE };
   }
   if (result.status === "refused") {
-    return {
-      error:
-        "This trip is not yours to change. Ask whoever sent you the link to add it, or start your own trip.",
-    };
+    return turnedAway(
+      rest.slug,
+      editKeyHash,
+      DAY_GONE,
+      "This trip is not yours to change. Ask whoever sent you the link to add it, or start your own trip.",
+    );
   }
 
-  revalidatePath(`/t/${parsed.data.slug}`, "layout");
-  return { error: null };
+  return written(rest.slug);
 }

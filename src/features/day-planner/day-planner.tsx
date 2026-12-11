@@ -82,6 +82,13 @@ interface DayPlannerProps {
    * token, whose day is read rather than edited.
    */
   readonly actions: DayActions | null;
+  /**
+   * Whether a note stands in the corner over the foot of the day for as long
+   * as it lasts, which the connection being down does, rather than for a
+   * moment as Saved does. The day then keeps room at its foot for it, so that
+   * scrolled to its end its last line is not under it.
+   */
+  readonly noteStays: boolean;
 }
 
 /**
@@ -142,6 +149,7 @@ export function DayPlanner({
   onFindEnd,
   onCarrying,
   actions,
+  noteStays,
 }: DayPlannerProps) {
   const selected = days[selectedIndex] ?? days[0];
   const range = dateRange(days);
@@ -272,9 +280,18 @@ export function DayPlanner({
            * for the bar of views floating over it, so its last line stands the
            * same 16px clear of the bar: the bar stands as far off the window's
            * foot as the phone's own edge asks, 20px at least, and is 54px tall.
+           *
+           * While a note stays in the corner, the room is that much more: the
+           * pill is 19px tall, 16px off the foot of the list on a desk and 12px
+           * over the bar on a phone, and the last line stands 12px over it, as
+           * the pill does over the bar.
            */
           ref={watchList}
-          className={`day-panel scroll-line [--bar-width:6px] min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-3 pb-4 [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terracotta ${GUTTER} max-lg:overflow-visible max-lg:pb-[calc(max(20px,env(safe-area-inset-bottom))+70px)]`}
+          className={`day-panel scroll-line [--bar-width:6px] min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-3 [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terracotta ${GUTTER} max-lg:overflow-visible ${
+            noteStays
+              ? "pb-[47px] max-lg:pb-[calc(max(20px,env(safe-area-inset-bottom))+97px)]"
+              : "pb-4 max-lg:pb-[calc(max(20px,env(safe-area-inset-bottom))+70px)]"
+          }`}
         >
           {/* The same day, laid out for the room each has: on a desk the
               cards on the panel beside the map, and on a phone one column of

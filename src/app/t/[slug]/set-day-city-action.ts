@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
@@ -14,6 +13,7 @@ import { prismaTripRepository } from "@/server/repositories/prisma-trip-reposito
 import { PLACE_LOOK_UP_FAILED } from "@/server/trips/look-up-place";
 import type { CitySet } from "@/server/trips/set-day-city";
 import { setDayCity } from "@/server/trips/set-day-city";
+import { DAY_GONE, turnedAway, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
 
 /**
@@ -22,7 +22,12 @@ import { saveRefusal } from "./save-refusal";
  */
 export type DayCityState =
   | { readonly error: string }
-  | { readonly error: null; readonly city: CitySet };
+  | {
+      readonly error: null;
+      readonly city: CitySet;
+      /** The count the trip had reached once it was written (see SaveAnswer). */
+      readonly revision?: number;
+    };
 
 const citySchema = z.object({
   slug: z.string().min(1).max(80),
@@ -56,9 +61,10 @@ export async function setDayCityAction(input: unknown): Promise<DayCityState> {
   }
 
   const { editKey, ...rest } = parsed.data;
+  const editKeyHash = hashEditKey(editKey);
   const places = createGooglePlacesProvider({ apiKey });
   const result = await setDayCity(
-    { ...rest, editKeyHash: hashEditKey(editKey) },
+    { ...rest, editKeyHash },
     prismaTripRepository,
     { details: (id, session) => placeDetailsFor(id, places, session) },
   );
@@ -73,10 +79,7 @@ export async function setDayCityAction(input: unknown): Promise<DayCityState> {
     };
   }
   if (result.status === "refused") {
-    return {
-      error:
-        "This trip is not yours to change. Ask whoever sent you the link to change it, or start your own trip.",
-    };
+    return turnedAway(rest.slug, editKeyHash, DAY_GONE);
   }
 
   // The cities worth going to from where the day is now, worked out after
@@ -86,6 +89,6 @@ export async function setDayCityAction(input: unknown): Promise<DayCityState> {
   const movedTo = result.city.providerPlaceId;
   after(() => prepareCitiesToVisit(asked, movedTo, places));
 
-  revalidatePath(`/t/${parsed.data.slug}`, "layout");
-  return { error: null, city: result.city };
+  const { revision } = await written(rest.slug);
+  return { error: null, city: result.city, ...(revision === undefined ? {} : { revision }) };
 }

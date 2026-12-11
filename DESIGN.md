@@ -479,7 +479,8 @@ in `ink` wherever it has got to, while the views slide under the bar, which stay
 Each changes what the window shows, and Export is out of reach on a trip with nothing to
 export. Nothing else floats over the page: the word that says a change is saved stands
 in the window's bottom right corner, 12px over the bar and 20px in from the right, where
-the day's cards end.
+the day's cards end, and the pill saying the connection is down stands in the same place
+(see Shown before it is saved).
 
 Plan is the page itself, on `paper`, and scrolls in a box the window's height, as
 Export does, rather than as a document: the window itself never scrolls, so a phone's
@@ -1074,7 +1075,7 @@ and why is said under the panel, or under the line once the panel is folded.
 
 Everything done to what is on a day is on the screen as it is asked for, and saved after:
 a place added or taken off, its start or its end taken off, a stop moved, how a leg is
-travelled, how long a stop lasts and when the day leaves. Saving takes a quarter of a
+travelled, how long a stop lasts, the note on it and when the day leaves. Saving takes a quarter of a
 second, but working out the new travel times takes a second or two, and a day that showed
 nothing until then, or stood faded and locked, could not be planned as fast as it can be
 thought about. What waits for the server is what cannot be drawn without it, a start or
@@ -1139,8 +1140,59 @@ change is made. It is not a toast for something already on the screen: nothing e
 says why the place went.
 
 Closing the page while a change is shown and not yet sent asks first, in the browser's
-own words. That is only while another is being saved, or for the moment after a press of
-the stepper: one already sent is saved whether or not the page is still there.
+own words. That is only while another is being saved, for the moment after a press of
+the stepper, or while the connection is down: one already sent with the connection up is
+saved whether or not the page is still there.
+
+### With the connection down
+
+A change made with the connection down is shown as ever, and kept: it is not taken back,
+and nothing says it was refused. It is sent once the connection is back, which the page
+checks for every few seconds, and the ones made after it follow in order. What waits for
+the server waits for the connection as well, its control busy until then. Every change is
+said as what it comes to, so one that reached the server before the connection went, and
+is sent again because its answer never came back, is made once: a place, or a day added,
+is added once, and two days swapped are not swapped back.
+
+For as long as the connection is down, the corner where Saved is said holds a pill of
+`ink`, as the bar of views is, with its words at the label step in `paper`: "No
+connection · saving once it is back" while any change waits, and "No connection" while
+none does. It is about the page rather than about a change, so it is neither sage nor
+terracotta, and it stays, which nothing else in that corner does: the day keeps room at
+its foot for it, so scrolled to its end its last line stands 12px over the pill, as the
+pill stands over the bar. Saved takes its place once the changes have gone. A screen
+reader is told the same in full: "No connection. Your changes are kept on this page and
+saved once the connection is back." On a phone's map view it is not drawn, as Saved is
+not; the cards along the map's foot show the changes as they are made.
+
+The changes still waiting are kept in the tab as well, in its own storage, which a
+reload keeps and closing the tab empties, and never with the key, which stays in the
+link. A page reloaded before they went, or put away by a phone and opened again, shows
+them as it opens and sends them. One the server turns away by then, a stop taken off the
+trip elsewhere meanwhile say, is said in the corner, as a refusal with nowhere else to be
+said is: "The time at Taronga Zoo was not changed", "That place was taken off the trip in
+the meantime."
+
+A part of the page fetched only when it is first wanted, the map or the export, whose
+code does not arrive leaves the rest of the page as it was. The map says "Could not load
+the map. Your stops are saved, reload the page to try again." in its place, and the
+export does not open and says in the corner "The export did not open", "Part of the page
+did not load. Check your connection, then reload the page and export again."
+
+### Changed somewhere else
+
+A page left open on the trip is kept up to date with changes made to it somewhere else:
+by someone else holding a link, in another window, or by an assistant through the MCP
+route. It asks how many times the trip has been changed every 3 seconds while somebody is
+at it, or the trip has changed in the last two minutes, every 10 once nobody has been,
+and not at all after twenty minutes with nobody there, nor while it is out of sight or
+the connection is down; coming back into sight, back into use or back online, it asks at
+once. When the trip has changed, the page is drawn again in place, with whatever is still
+being saved from here laid over it as before, and never while a change of its own is on
+its way or a stop is being carried, when it catches up as soon as they are done. A note
+being typed keeps what is typed. Nothing on the screen says the trip was changed, since
+the change itself is there to see, and a toast for it is banned; a screen reader is told
+"Updated with changes made elsewhere."
 
 ## A place, opened
 

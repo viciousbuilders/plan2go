@@ -1,15 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { swapDays } from "@/server/trips/swap-days";
+import { MAX_TRIP_DAYS } from "@/core/model/trip";
+import type { SaveAnswer } from "./save-answer";
+import { DAY_GONE, turnedAway, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
-
-export interface SwapDaysState {
-  readonly error: string | null;
-}
 
 /** Two different days: a day let go on its own place was never sent. */
 const swapSchema = z
@@ -18,6 +16,16 @@ const swapSchema = z
     editKey: z.string().regex(EDIT_KEY_PATTERN),
     dayId: z.string().min(1).max(40),
     withDayId: z.string().min(1).max(40),
+    /**
+     * Where the two stood when the swap was asked for, so one asked for twice
+     * is not swapped back (see swapDays).
+     */
+    from: z
+      .object({
+        day: z.number().int().min(0).max(MAX_TRIP_DAYS - 1),
+        withDay: z.number().int().min(0).max(MAX_TRIP_DAYS - 1),
+      })
+      .optional(),
   })
   .refine((input) => input.dayId !== input.withDayId);
 
@@ -29,7 +37,7 @@ const swapSchema = z
  * and a trip that is not yours get the same sentence, because telling them
  * apart turns this into a way to test slugs.
  */
-export async function swapDaysAction(input: unknown): Promise<SwapDaysState> {
+export async function swapDaysAction(input: unknown): Promise<SaveAnswer> {
   const refusal = await saveRefusal();
   if (refusal !== null) {
     return { error: refusal };
@@ -40,19 +48,16 @@ export async function swapDaysAction(input: unknown): Promise<SwapDaysState> {
     return { error: "That change could not be read. Try it again." };
   }
 
-  const { editKey, ...rest } = parsed.data;
+  const { editKey, from, ...rest } = parsed.data;
+  const editKeyHash = hashEditKey(editKey);
   const result = await swapDays(
-    { ...rest, editKeyHash: hashEditKey(editKey) },
+    { ...rest, editKeyHash, ...(from === undefined ? {} : { from }) },
     prismaTripRepository,
   );
 
   if (result.status === "refused") {
-    return {
-      error:
-        "This trip is not yours to change. Ask whoever sent you the link to change it, or start your own trip.",
-    };
+    return turnedAway(rest.slug, editKeyHash, DAY_GONE);
   }
 
-  revalidatePath(`/t/${parsed.data.slug}`, "layout");
-  return { error: null };
+  return written(rest.slug);
 }

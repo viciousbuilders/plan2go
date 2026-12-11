@@ -1,20 +1,23 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { addDay } from "@/server/trips/add-day";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
+import type { SaveAnswer } from "./save-answer";
+import { NOT_YOURS, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
-
-export interface AddDayState {
-  readonly error: string | null;
-}
 
 const addDaySchema = z.object({
   slug: z.string().min(1).max(80),
   editKey: z.string().regex(EDIT_KEY_PATTERN),
+  /**
+   * What the new day is to be known by, chosen by the planner, so the same day
+   * asked for twice, its answer lost on the way back, is one day. Random and
+   * of a shape storage never gives one, so it is nobody else's.
+   */
+  dayId: z.uuid().optional(),
 });
 
 /**
@@ -23,7 +26,7 @@ const addDaySchema = z.object({
  * and a trip that is not yours get the same sentence, because telling them
  * apart turns this into a way to test slugs.
  */
-export async function addDayAction(input: unknown): Promise<AddDayState> {
+export async function addDayAction(input: unknown): Promise<SaveAnswer> {
   const refusal = await saveRefusal();
   if (refusal !== null) {
     return { error: refusal };
@@ -38,6 +41,7 @@ export async function addDayAction(input: unknown): Promise<AddDayState> {
     {
       slug: parsed.data.slug,
       editKeyHash: hashEditKey(parsed.data.editKey),
+      ...(parsed.data.dayId === undefined ? {} : { dayId: parsed.data.dayId }),
     },
     prismaTripRepository,
   );
@@ -46,12 +50,8 @@ export async function addDayAction(input: unknown): Promise<AddDayState> {
     return { error: `A trip runs to ${String(MAX_TRIP_DAYS)} days at most.` };
   }
   if (result.status === "refused") {
-    return {
-      error:
-        "This trip is not yours to change. Ask whoever sent you the link to change it, or start your own trip.",
-    };
+    return { error: NOT_YOURS };
   }
 
-  revalidatePath(`/t/${parsed.data.slug}`, "layout");
-  return { error: null };
+  return written(parsed.data.slug);
 }

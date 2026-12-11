@@ -1,16 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { MINUTES_PER_DAY } from "@/core/time/minutes";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { setDayStart } from "@/server/trips/set-day-start";
+import type { SaveAnswer } from "./save-answer";
+import { DAY_GONE, turnedAway, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
-
-export interface SetDayStartState {
-  readonly error: string | null;
-}
 
 const setDayStartSchema = z.object({
   slug: z.string().min(1).max(80),
@@ -26,7 +23,7 @@ const setDayStartSchema = z.object({
  * yours are deliberately given the same sentence: telling them apart turns this
  * into a way to test slugs.
  */
-export async function setDayStartAction(input: unknown): Promise<SetDayStartState> {
+export async function setDayStartAction(input: unknown): Promise<SaveAnswer> {
   const refusal = await saveRefusal();
   if (refusal !== null) {
     return { error: refusal };
@@ -38,18 +35,12 @@ export async function setDayStartAction(input: unknown): Promise<SetDayStartStat
   }
 
   const { editKey, ...rest } = parsed.data;
-  const result = await setDayStart(
-    { ...rest, editKeyHash: hashEditKey(editKey) },
-    prismaTripRepository,
-  );
+  const editKeyHash = hashEditKey(editKey);
+  const result = await setDayStart({ ...rest, editKeyHash }, prismaTripRepository);
 
   if (result.status === "refused") {
-    return {
-      error:
-        "This trip is not yours to change. Ask whoever sent you the link to change it, or start your own trip.",
-    };
+    return turnedAway(rest.slug, editKeyHash, DAY_GONE);
   }
 
-  revalidatePath(`/t/${parsed.data.slug}`, "layout");
-  return { error: null };
+  return written(rest.slug);
 }

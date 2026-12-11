@@ -41,6 +41,7 @@ const TRIP: Trip = {
   centre: null,
   cityName: null,
   days: [day("d1", CANBERRA), day("d2", CANBERRA), day("d3", CANBERRA), day("d4", SYDNEY)],
+  revision: 0,
 };
 
 /** Records each swap it is asked for, and answers reads from the trip it was given. */
@@ -54,7 +55,8 @@ function repositoryFor(
     swaps,
     repository: {
       findBySlug: () => Promise.resolve(trip),
-      findEditKeyHash: unstubbed,
+      findEditKeyHash: () => Promise.resolve(trip === null ? null : HASH),
+      findRevision: unstubbed,
       create: unstubbed,
       updateSettings: unstubbed,
       delete: unstubbed,
@@ -120,6 +122,54 @@ describe("swapDays", () => {
     const { repository, swaps } = repositoryFor(TRIP);
     const swapped = await swapDays(
       { slug: SLUG, editKeyHash: HASH, dayId: "d2", withDayId: "d2" },
+      repository,
+    );
+    expect(swapped).toEqual({ status: "refused" });
+    expect(swaps).toEqual([]);
+  });
+
+  it("swaps two days still where they stood when the swap was asked for", async () => {
+    const { repository, swaps } = repositoryFor(TRIP);
+    const swapped = await swapDays(
+      { slug: SLUG, editKeyHash: HASH, dayId: "d2", withDayId: "d4", from: { day: 1, withDay: 3 } },
+      repository,
+    );
+    expect(swapped).toEqual({ status: "swapped" });
+    expect(swaps).toHaveLength(1);
+  });
+
+  it("answers a swap asked for again as made, and does not swap the days back", async () => {
+    const swappedTrip: Trip = {
+      ...TRIP,
+      days: [TRIP.days[0], TRIP.days[3], TRIP.days[2], TRIP.days[1]].flatMap((one) =>
+        one === undefined ? [] : [one],
+      ),
+    };
+    const { repository, swaps } = repositoryFor(swappedTrip);
+    const swapped = await swapDays(
+      { slug: SLUG, editKeyHash: HASH, dayId: "d2", withDayId: "d4", from: { day: 1, withDay: 3 } },
+      repository,
+    );
+    expect(swapped).toEqual({ status: "swapped" });
+    expect(swaps).toEqual([]);
+  });
+
+  it("turns a key that is not this trip's away, even for days already swapped", async () => {
+    const swappedTrip: Trip = {
+      ...TRIP,
+      days: [TRIP.days[0], TRIP.days[3], TRIP.days[2], TRIP.days[1]].flatMap((one) =>
+        one === undefined ? [] : [one],
+      ),
+    };
+    const { repository, swaps } = repositoryFor(swappedTrip);
+    const swapped = await swapDays(
+      {
+        slug: SLUG,
+        editKeyHash: "0123456789ab",
+        dayId: "d2",
+        withDayId: "d4",
+        from: { day: 1, withDay: 3 },
+      },
       repository,
     );
     expect(swapped).toEqual({ status: "refused" });

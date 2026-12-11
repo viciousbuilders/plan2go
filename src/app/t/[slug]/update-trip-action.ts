@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { tripSettingsSchema } from "@/server/trips/trip-settings-input";
 import { updateTripSettings } from "@/server/trips/update-trip-settings";
+import { written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
 
 const editKeySchema = z.string().regex(EDIT_KEY_PATTERN);
@@ -18,6 +18,8 @@ export interface TripSettingsState {
    * the form. It decides where the sentence is shown, not what it says.
    */
   readonly field: "title" | null;
+  /** The count the trip had reached once it was written (see SaveAnswer). */
+  readonly revision?: number;
 }
 
 /**
@@ -75,6 +77,6 @@ export async function updateTripAction(
     };
   }
 
-  revalidatePath(`/t/${parsed.data.slug}`, "layout");
-  return { saved: true, error: null, field: null };
+  const { revision } = await written(parsed.data.slug);
+  return { saved: true, error: null, field: null, ...(revision === undefined ? {} : { revision }) };
 }

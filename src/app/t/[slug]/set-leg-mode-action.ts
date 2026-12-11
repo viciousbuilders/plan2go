@@ -1,16 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { TRAVEL_MODES } from "@/core/model/leg";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { setLegMode } from "@/server/trips/set-leg-mode";
+import type { SaveAnswer } from "./save-answer";
+import { DAY_GONE, STOP_GONE, turnedAway, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
-
-export interface SetLegModeState {
-  readonly error: string | null;
-}
 
 const setLegModeSchema = z.object({
   slug: z.string().min(1).max(80),
@@ -26,7 +23,7 @@ const setLegModeSchema = z.object({
  * day that is not there and a trip that is not yours are deliberately given the
  * same sentence: telling them apart turns this into a way to test slugs.
  */
-export async function setLegModeAction(input: unknown): Promise<SetLegModeState> {
+export async function setLegModeAction(input: unknown): Promise<SaveAnswer> {
   const refusal = await saveRefusal();
   if (refusal !== null) {
     return { error: refusal };
@@ -38,18 +35,12 @@ export async function setLegModeAction(input: unknown): Promise<SetLegModeState>
   }
 
   const { editKey, ...rest } = parsed.data;
-  const result = await setLegMode(
-    { ...rest, editKeyHash: hashEditKey(editKey) },
-    prismaTripRepository,
-  );
+  const editKeyHash = hashEditKey(editKey);
+  const result = await setLegMode({ ...rest, editKeyHash }, prismaTripRepository);
 
   if (result.status === "refused") {
-    return {
-      error:
-        "This trip is not yours to change. Ask whoever sent you the link to change it, or start your own trip.",
-    };
+    return turnedAway(rest.slug, editKeyHash, rest.stopId === null ? DAY_GONE : STOP_GONE);
   }
 
-  revalidatePath(`/t/${parsed.data.slug}`, "layout");
-  return { error: null };
+  return written(rest.slug);
 }

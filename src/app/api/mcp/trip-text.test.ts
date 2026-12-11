@@ -94,6 +94,7 @@ function trip(days: readonly DayPlan[]): Trip {
     centre: hanoi.position,
     cityName: hanoi.name,
     days,
+    revision: 0,
   };
 }
 

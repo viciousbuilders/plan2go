@@ -25,6 +25,25 @@ export interface SavesState {
   readonly saved: number;
   /** Whether any change has yet to go out, and would be lost if the page were closed now. */
   readonly unsent: boolean;
+  /**
+   * The changes shown that nobody has answered yet, oldest first: waiting to
+   * go out, or gone and not back, which with the connection down is the same
+   * thing. What the page would lose if it were closed now.
+   */
+  readonly unanswered: readonly UnsavedChange[];
+  /**
+   * Whether any change, shown first or not, is waiting to go out or gone and
+   * not answered: with the connection down, one waiting for it to come back.
+   */
+  readonly pending: boolean;
+  /**
+   * Whether nothing of this page's is on its way: no change waiting, at the
+   * server or kept back, no stop in the air, and no page due that has not had
+   * time to come. A page drawn again now, for a change made somewhere else,
+   * cannot then come between a change and its answer, or under a stop being
+   * carried.
+   */
+  readonly settled: boolean;
 }
 
 /** Every change made to the trip on its way to the server, in the order they were made. */
@@ -59,8 +78,11 @@ export interface Saves {
   readonly arrange: (orders: readonly DayOrder[], send: SendOrders) => Promise<EditOutcome>;
   /** Told as a stop is picked up and as it is let go. */
   readonly carrying: (inTheAir: boolean) => void;
-  /** Told each time a page drawn by the server has reached the screen. */
-  readonly pageArrived: () => void;
+  /**
+   * Told each time a page drawn by the server has reached the screen, with how
+   * many times the trip had been changed when it was drawn.
+   */
+  readonly pageArrived: (revision?: number) => void;
 }
 
 export type SendOrders = (orders: readonly DayOrder[]) => Promise<EditOutcome>;
@@ -75,6 +97,8 @@ interface Asker<Outcome> {
 interface Answered {
   readonly refused: boolean;
   readonly tell: () => void;
+  /** How many times the trip had been changed once it was written, where the server said. */
+  readonly revision?: number;
 }
 
 /** Waiting its turn, gone to the server, or written down there and waiting for the page drawn from it. */
@@ -86,6 +110,8 @@ interface Unseen {
   stage: Stage;
   readonly shown: null;
   readonly send: () => Promise<Answered>;
+  /** Once it is written: how many times the trip had been changed by then, where the server said. */
+  revision?: number;
 }
 
 /** A change on the screen already. */
@@ -97,6 +123,8 @@ interface Seen {
   readonly askers: Asker<EditOutcome>[];
   /** Set while it is kept back, since the control it came from may yet be pressed again. */
   heldBack: ReturnType<typeof setTimeout> | null;
+  /** Once it is written: how many times the trip had been changed by then, where the server said. */
+  revision?: number;
 }
 
 /** The order some days are in, on the screen already. */
@@ -106,9 +134,20 @@ interface Arrangement {
   shown: ArrangedStops;
   send: SendOrders;
   readonly askers: Asker<EditOutcome>[];
+  /** Once it is written: how many times the trip had been changed by then, where the server said. */
+  revision?: number;
 }
 
 type Entry = Unseen | Seen | Arrangement;
+
+/**
+ * Whether a page drawn when the trip had been changed `drawnAt` times holds a
+ * change written at `writtenAt`. Where either is not known, as it was before
+ * the server said, the first page to come after the answer is taken to.
+ */
+function holds(drawnAt: number | undefined, writtenAt: number | undefined): boolean {
+  return drawnAt === undefined || writtenAt === undefined || writtenAt <= drawnAt;
+}
 
 /** What was said to the askers of a change, or why nothing was. */
 function answering<Outcome extends EditOutcome>(
@@ -123,6 +162,7 @@ function answering<Outcome extends EditOutcome>(
           asker.answer(outcome);
         });
       },
+      revision: outcome.revision,
     }),
     (cause: unknown) => ({
       refused: true,
@@ -143,6 +183,7 @@ function stopOf(change: ShownChange): StopId | null {
     case "removed":
     case "stay":
     case "way":
+    case "note":
       return change.stopId;
     case "leaves":
     case "end-removed":
@@ -159,6 +200,8 @@ function choiceOf(change: ShownChange): string | null {
       return `way ${change.dayId} ${change.stopId ?? "end"}`;
     case "leaves":
       return `leaves ${change.dayId}`;
+    case "note":
+      return `note ${change.stopId}`;
     case "added":
     case "removed":
     case "end-removed":
@@ -214,30 +257,74 @@ function laidOver(earlier: ArrangedStops, later: readonly DayOrder[]): ArrangedS
  * since, and for a choice about a stop taken off its day since. What was still
  * to be done to a place that is refused goes with the place, and only whoever
  * added it is told why.
+ *
+ * A change written is let go of once a page that holds it has come: one drawn
+ * when the trip had been changed as many times as it had once the change was
+ * written, or more. The page is drawn again whenever the trip is changed
+ * somewhere else as well, and a page drawn just before the change was written
+ * can come after its answer. The change stays on the screen through that page,
+ * rather than going and coming back.
  */
 export function createSaves(): Saves {
   let line: readonly Entry[] = [];
-  let state: SavesState = { unsaved: [], saved: 0, unsent: false };
+  let state: SavesState = {
+    unsaved: [],
+    saved: 0,
+    unsent: false,
+    unanswered: [],
+    pending: false,
+    settled: true,
+  };
   let saved = 0;
   /** Whether a change is at the server, with its answer still to come. */
   let asking = false;
   /** Set while the page drawn from a change that was shown first is still to come. */
   let pageDue: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Set while a change of any kind has been written and the page that holds
+   * it has not yet had time to come. Once it has had time, the page is taken
+   * to be lost, and the line is settled with the change still on it, for the
+   * next page to hold.
+   */
+  let drawing: ReturnType<typeof setTimeout> | null = null;
   let inTheAir = false;
   let carry: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
 
-  /** Says the state again if it is a new one, what is shown being the same list while it is the same. */
+  /** Says the state again if it is a new one, a list being the same list while what is in it is. */
   const settle = (): void => {
     const shown = line.flatMap((entry) => (entry.shown === null ? [] : [entry.shown]));
-    const same =
-      shown.length === state.unsaved.length &&
-      shown.every((change, at) => change === state.unsaved[at]);
+    const open = line.flatMap((entry) =>
+      entry.shown === null || entry.stage === "written" ? [] : [entry.shown],
+    );
+    const sameAs = (list: readonly UnsavedChange[], was: readonly UnsavedChange[]): boolean =>
+      list.length === was.length && list.every((change, at) => change === was[at]);
+    const same = sameAs(shown, state.unsaved);
+    const sameOpen = sameAs(open, state.unanswered);
     const unsent = line.some((entry) => entry.stage === "waiting");
-    if (same && unsent === state.unsent && saved === state.saved) {
+    const pending = line.some((entry) => entry.stage !== "written");
+    const settled =
+      !inTheAir &&
+      line.every((entry) => entry.stage === "written") &&
+      (line.length === 0 || drawing === null);
+    if (
+      same &&
+      sameOpen &&
+      unsent === state.unsent &&
+      pending === state.pending &&
+      settled === state.settled &&
+      saved === state.saved
+    ) {
       return;
     }
-    state = { unsaved: same ? state.unsaved : shown, saved, unsent };
+    state = {
+      unsaved: same ? state.unsaved : shown,
+      saved,
+      unsent,
+      unanswered: sameOpen ? state.unanswered : open,
+      pending,
+      settled,
+    };
     listeners.forEach((listener) => {
       listener();
     });
@@ -297,13 +384,22 @@ export function createSaves(): Saves {
       clearTimeout(pageDue);
       pageDue = null;
     }
+    settle();
     sendNext();
   };
 
-  const finished = (entry: Entry, { refused, tell }: Answered): void => {
+  const finished = (entry: Entry, { refused, tell, revision }: Answered): void => {
     asking = false;
     if (!refused) {
       entry.stage = "written";
+      entry.revision = revision;
+      if (drawing !== null) {
+        clearTimeout(drawing);
+      }
+      drawing = setTimeout(() => {
+        drawing = null;
+        settle();
+      }, LONGEST_PAGE_MS);
       settle();
       tell();
       if (entry.shown !== null) {
@@ -444,9 +540,11 @@ export function createSaves(): Saves {
     carrying: (on) => {
       clearTimeout(carry);
       inTheAir = on;
+      settle();
       if (on) {
         carry = setTimeout(() => {
           inTheAir = false;
+          settle();
           sendNext();
         }, LONGEST_CARRY_MS);
         return;
@@ -456,15 +554,29 @@ export function createSaves(): Saves {
       queueMicrotask(sendNext);
     },
 
-    pageArrived: () => {
-      const left = line.filter((entry) => entry.stage !== "written");
+    pageArrived: (revision) => {
+      // A page drawn before a change was written does not hold it, and one
+      // drawn again for somebody else's change can come in between, so a
+      // change written later than the page stays on the screen until a page
+      // that holds it has come.
+      const left = line.filter(
+        (entry) => entry.stage !== "written" || !holds(revision, entry.revision),
+      );
       if (left.length === line.length) {
         return;
       }
       line = left;
       saved += 1;
+      if (line.every((entry) => entry.stage !== "written")) {
+        if (drawing !== null) {
+          clearTimeout(drawing);
+          drawing = null;
+        }
+        settle();
+        pageCame();
+        return;
+      }
       settle();
-      pageCame();
     },
   };
 }

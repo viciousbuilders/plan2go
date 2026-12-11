@@ -46,6 +46,7 @@ export async function TripPage({ trip, editKey }: TripPageProps) {
         centre={trip.centre}
         cityName={trip.cityName}
         editKey={editKey}
+        revision={trip.revision}
       />
     </>
   );

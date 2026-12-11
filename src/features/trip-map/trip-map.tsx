@@ -24,6 +24,7 @@ import { paperMapStyle } from "./map-style";
 import type { RouteStroke } from "./route-style";
 import { ROUTE_STROKES, legInk, routeStroke } from "./route-style";
 import "./trip-map.css";
+import { MAP_NOT_LOADED, MapNotice } from "./map-notice";
 
 /** Zoom used when a day has one point and there is no extent to fit. */
 const SINGLE_POINT_ZOOM = 14;
@@ -383,16 +384,6 @@ function polylineOptions(
     strokeOpacity: 0,
     icons: [{ icon, offset: "0", repeat: stroke.drawn.repeat }],
   };
-}
-
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex h-full w-full items-center justify-center bg-paper-sunken p-6">
-      <p className="max-w-[36ch] text-center text-body text-ink-muted">
-        {children}
-      </p>
-    </div>
-  );
 }
 
 /**
@@ -878,16 +869,13 @@ export function TripMap({
 
       {BROWSER_KEY === null ? (
         <div className="absolute inset-0">
-          <Notice>The map is not switched on for this server.</Notice>
+          <MapNotice>The map is not switched on for this server.</MapNotice>
         </div>
       ) : null}
 
       {state.status === "failed" ? (
         <div className="absolute inset-0">
-          <Notice>
-            Could not load the map. Your stops are saved, reload the page to try
-            again.
-          </Notice>
+          <MapNotice>{MAP_NOT_LOADED}</MapNotice>
         </div>
       ) : null}
 
@@ -896,9 +884,9 @@ export function TripMap({
           and this covers it so the reader gets one message and not two. */}
       {state.status === "refused" ? (
         <div className="absolute inset-0">
-          <Notice>
+          <MapNotice>
             The map is not switched on for this address. Your stops are saved.
-          </Notice>
+          </MapNotice>
         </div>
       ) : null}
 

@@ -64,6 +64,12 @@ model Trip {
   /// read, so an entry left for a city nobody is in any more is never shown.
   cityColors  Json?
 
+  /// How many times anything on the trip has been changed. Every write counts
+  /// it up in the same transaction as the change itself, so a page read at one
+  /// count holds every change up to it, and a page left open can ask whether
+  /// it is behind for the price of one number.
+  revision Int @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

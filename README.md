@@ -30,6 +30,8 @@ plan2go is for planning a holiday in a city you have never been to and cannot ju
 - **The trip's own clock.** Times are kept in the trip's time zone, across midnight and daylight saving changes.
 - **Sharing.** A read-only link for everyone going, and a PDF with a cover page, a route map for each day, the travel between stops and pages for notes, on A4 or A5, in colour or black and white.
 - **Planning with an AI assistant.** An MCP server lets an assistant open a trip, find places, rework the days and read back every time and conflict, from any app that can connect to one. See [Plan with an AI assistant](#plan-with-an-ai-assistant).
+- **Changes as they happen.** A trip open in the planner or on its read-only link shows changes made somewhere else within seconds: in another window, by someone else holding the link, or by an AI assistant working on it.
+- **Planning without a connection.** A change made with the connection down stays on the screen and is saved once the connection is back, even if the tab is reloaded meanwhile, and the corner says it is waiting.
 
 > [!IMPORTANT]
 > There are no accounts. A trip has two links: `/t/<slug>` reads it, and `/t/<slug>/edit/<key>` changes it. Only a hash of the key is stored and nothing is kept in cookies, so a lost editing link cannot be recovered.
@@ -46,7 +48,7 @@ flowchart LR
   A -- "puppeteer-core" --> C["Chromium<br/>PDF export"]
 ```
 
-Every Google call the server pays for goes through the app's own route handlers, is rate limited per IP address, and is cached in Postgres under the inputs that decide its answer, except photos and map pictures, which are passed on and never stored. The live map is not one of those calls: it loads in the browser, with a key of its own. The time engine that works out each day is plain TypeScript in `src/core`. The PDF is the page's print stylesheet, rendered by a Chromium running inside the function. The MCP server is one more route handler, calling the same server code as the pages.
+Every Google call the server pays for goes through the app's own route handlers, is rate limited per IP address, and is cached in Postgres under the inputs that decide its answer, except photos and map pictures, which are passed on and never stored. The live map is not one of those calls: it loads in the browser, with a key of its own. The time engine that works out each day is plain TypeScript in `src/core`. The PDF is the page's print stylesheet, rendered by a Chromium running inside the function. The MCP server is one more route handler, calling the same server code as the pages. Every change to a trip counts up its revision, and an open trip page asks `/api/trip-revision` for that one number every few seconds while somebody is at it, drawing itself again only when it has moved.
 
 ## Getting started
 

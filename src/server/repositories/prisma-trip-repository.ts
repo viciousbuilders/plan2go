@@ -86,6 +86,16 @@ async function placeIdFor(tripId: string, place: Place): Promise<string> {
   return created.id;
 }
 
+/**
+ * One more change counted on the trip (see Trip.revision), put in the same
+ * transaction as the change, so a page that holds the count holds the change
+ * with it. Scoped the way the change is, by the trip's own id once that has
+ * been found, or by the tokens the browser holds.
+ */
+function counted(trip: Prisma.TripWhereInput) {
+  return db.trip.updateMany({ where: trip, data: { revision: { increment: 1 } } });
+}
+
 /** Two slugs colliding is a lottery win, so a handful of attempts is plenty. */
 const SLUG_ATTEMPTS = 5;
 
@@ -233,6 +243,7 @@ function toTrip(row: TripRow): Trip {
     days: row.days.map((day, index) =>
       toDay(day, row.timeZone, row.startDate, cities[index] ?? null),
     ),
+    revision: row.revision,
   };
 }
 
@@ -339,6 +350,10 @@ export const prismaTripRepository: TripRepository = {
     return row === null ? null : row.editKeyHash;
   },
 
+  async findRevision(slug: string): Promise<number | null> {
+    const row = await db.trip.findUnique({ where: { slug }, select: { revision: true } });
+    return row === null ? null : row.revision;
+  },
 
   async findPlaceByProviderId(slug: string, providerPlaceId: string): Promise<Place | null> {
     const row = await db.place.findFirst({
@@ -361,16 +376,20 @@ export const prismaTripRepository: TripRepository = {
       return { status: "refused" };
     }
 
-    await db.stop.create({
-      data: {
-        id: stop.stopId,
-        dayId: day.id,
-        placeId: await placeIdFor(day.tripId, stop.place),
-        position: day._count.stops,
-        stayMinutes: stop.stayMinutes,
-        travelMode: TRAVEL_MODE_TO_DB[stop.travelMode],
-      },
-    });
+    const placeId = await placeIdFor(day.tripId, stop.place);
+    await db.$transaction([
+      db.stop.create({
+        data: {
+          id: stop.stopId,
+          dayId: day.id,
+          placeId,
+          position: day._count.stops,
+          stayMinutes: stop.stayMinutes,
+          travelMode: TRAVEL_MODE_TO_DB[stop.travelMode],
+        },
+      }),
+      counted({ id: day.tripId }),
+    ]);
     return { status: "added" };
   },
 
@@ -391,10 +410,13 @@ export const prismaTripRepository: TripRepository = {
     const placeId =
       update.place === null ? null : await placeIdFor(day.tripId, update.place);
 
-    await db.day.update({
-      where: { id: day.id },
-      data: update.which === "start" ? { startPlaceId: placeId } : { endPlaceId: placeId },
-    });
+    await db.$transaction([
+      db.day.update({
+        where: { id: day.id },
+        data: update.which === "start" ? { startPlaceId: placeId } : { endPlaceId: placeId },
+      }),
+      counted({ id: day.tripId }),
+    ]);
     return { status: "set" };
   },
 
@@ -406,16 +428,19 @@ export const prismaTripRepository: TripRepository = {
         id: update.dayId,
         trip: { slug: update.slug, editKeyHash: update.editKeyHash },
       },
-      select: { id: true },
+      select: { id: true, tripId: true },
     });
     if (day === null) {
       return { status: "refused" };
     }
 
-    await db.day.update({
-      where: { id: day.id },
-      data: { startAtMinutes: update.startAtMinutes },
-    });
+    await db.$transaction([
+      db.day.update({
+        where: { id: day.id },
+        data: { startAtMinutes: update.startAtMinutes },
+      }),
+      counted({ id: day.tripId }),
+    ]);
     return { status: "set" };
   },
 
@@ -436,7 +461,10 @@ export const prismaTripRepository: TripRepository = {
           cityLng: update.city.position.lng,
         },
       }),
-      db.trip.updateMany({ where: trip, data: { cityColors: { ...update.colors } } }),
+      db.trip.updateMany({
+        where: trip,
+        data: { cityColors: { ...update.colors }, revision: { increment: 1 } },
+      }),
     ]);
     return moved.count === 0 ? { status: "refused" } : { status: "set" };
   },
@@ -464,7 +492,10 @@ export const prismaTripRepository: TripRepository = {
       db.day.update({ where: { id: one.id }, data: { position: one.position + PARKING_OFFSET } }),
       db.day.update({ where: { id: other.id }, data: { position: one.position } }),
       db.day.update({ where: { id: one.id }, data: { position: other.position } }),
-      db.trip.update({ where: { id: one.tripId }, data: { cityColors: { ...swap.colors } } }),
+      db.trip.update({
+        where: { id: one.tripId },
+        data: { cityColors: { ...swap.colors }, revision: { increment: 1 } },
+      }),
     ]);
     return { status: "swapped" };
   },
@@ -474,7 +505,7 @@ export const prismaTripRepository: TripRepository = {
     // check that this trip may be changed.
     const day = await db.day.findFirst({
       where: { id: clear.dayId, trip: { slug: clear.slug, editKeyHash: clear.editKeyHash } },
-      select: { id: true },
+      select: { id: true, tripId: true },
     });
     if (day === null) {
       return { status: "refused" };
@@ -494,6 +525,7 @@ export const prismaTripRepository: TripRepository = {
           endTravelMode: TRAVEL_MODE_TO_DB.walk,
         },
       }),
+      counted({ id: day.tripId }),
     ]);
     return { status: "cleared" };
   },
@@ -533,7 +565,10 @@ export const prismaTripRepository: TripRepository = {
         where: { tripId: day.tripId, position: { gt: day.position + PARKING_OFFSET } },
         data: { position: { decrement: PARKING_OFFSET + 1 } },
       }),
-      db.trip.update({ where: { id: day.tripId }, data: { cityColors: { ...removal.colors } } }),
+      db.trip.update({
+        where: { id: day.tripId },
+        data: { cityColors: { ...removal.colors }, revision: { increment: 1 } },
+      }),
     ]);
     return { status: "deleted" };
   },
@@ -544,34 +579,35 @@ export const prismaTripRepository: TripRepository = {
     // trip updates nothing rather than being taken on trust.
     const trip = { slug: update.slug, editKeyHash: update.editKeyHash };
     const mode = TRAVEL_MODE_TO_DB[update.mode];
-    const changed =
+    const [changed] = await db.$transaction([
       update.stopId === null
-        ? await db.day.updateMany({
+        ? db.day.updateMany({
             where: { id: update.dayId, trip },
             data: { endTravelMode: mode },
           })
-        : await db.stop.updateMany({
+        : db.stop.updateMany({
             where: { id: update.stopId, dayId: update.dayId, day: { trip } },
             data: { travelMode: mode },
-          });
+          }),
+      counted(trip),
+    ]);
     return changed.count === 0 ? { status: "refused" } : { status: "set" };
   },
 
   async updateStop(update: StopUpdate): Promise<StopChanged> {
     // Scoped to the tokens the browser holds, so finding the stop is also the
     // check that this trip may be changed.
-    const changed = await db.stop.updateMany({
-      where: {
-        id: update.stopId,
-        day: {
-          trip: { slug: update.slug, editKeyHash: update.editKeyHash },
+    const trip = { slug: update.slug, editKeyHash: update.editKeyHash };
+    const [changed] = await db.$transaction([
+      db.stop.updateMany({
+        where: { id: update.stopId, day: { trip } },
+        data: {
+          ...(update.stayMinutes === undefined ? {} : { stayMinutes: update.stayMinutes }),
+          ...(update.note === undefined ? {} : { note: update.note }),
         },
-      },
-      data: {
-        ...(update.stayMinutes === undefined ? {} : { stayMinutes: update.stayMinutes }),
-        ...(update.note === undefined ? {} : { note: update.note }),
-      },
-    });
+      }),
+      counted(trip),
+    ]);
     return changed.count === 0 ? { status: "refused" } : { status: "changed" };
   },
 
@@ -605,6 +641,7 @@ export const prismaTripRepository: TripRepository = {
         where: { dayId: stop.dayId, position: { gt: stop.position + PARKING_OFFSET } },
         data: { position: { decrement: PARKING_OFFSET + 1 } },
       }),
+      counted({ slug: removal.slug, editKeyHash: removal.editKeyHash }),
     ]);
     return { status: "changed" };
   },
@@ -655,6 +692,7 @@ export const prismaTripRepository: TripRepository = {
           data: { dayId, position: { increment: by - PARKING_OFFSET } },
         }),
       ),
+      counted({ slug, editKeyHash }),
     ]);
     return { status: "changed" };
   },
@@ -713,6 +751,7 @@ export const prismaTripRepository: TripRepository = {
       cityLng: null,
     };
     const added = Array.from({ length: Math.max(0, update.dayCount - had) }, (_unused, index) => ({
+      id: update.addedDayIds?.[index],
       tripId: trip.id,
       position: had + index,
       startAtMinutes: update.startAtMinutes,
@@ -723,7 +762,7 @@ export const prismaTripRepository: TripRepository = {
     await db.$transaction([
       db.trip.update({
         where: { id: trip.id },
-        data: { title: update.title, startDate: update.startDate },
+        data: { title: update.title, startDate: update.startDate, revision: { increment: 1 } },
       }),
       ...(update.dayCount >= had
         ? []

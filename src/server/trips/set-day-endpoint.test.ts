@@ -72,6 +72,7 @@ function tripOf(days: readonly DayPlan[]): Trip {
     centre: null,
     cityName: null,
     days,
+    revision: 0,
   };
 }
 
@@ -92,6 +93,7 @@ function repositoryFor(
     repository: {
       findBySlug: () => Promise.resolve(trip),
       findEditKeyHash: () => Promise.resolve<string | null>(null),
+      findRevision: () => Promise.resolve<number | null>(null),
       findPlaceByProviderId: () => Promise.resolve(options.stored ?? null),
       setDayStart: () => Promise.reject<DayStartSet>(new Error(NOT_STUBBED)),
       setDayEndpoint: (update) => {

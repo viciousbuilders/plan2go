@@ -138,6 +138,17 @@ export async function addStopFromSearch(
     return { status: "refused" };
   }
 
+  // Asked for again, by a planner whose connection went before the answer
+  // came, or by one opened again with the change still waiting in it. The
+  // stop it named is on the trip already, so it was added, and nothing more
+  // is paid for or written.
+  const already = trip?.days
+    .flatMap((each) => each.stops)
+    .find((stop) => request.stopId !== undefined && stop.id === request.stopId);
+  if (already !== undefined) {
+    return { status: "added", placeName: already.place.name };
+  }
+
   // Only the day the stop goes on is timed, so only its legs are read.
   const day = trip?.days.find((candidate) => candidate.id === request.dayId);
   // A full day is turned away before the place or any leg of it is paid for.

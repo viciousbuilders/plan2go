@@ -13,7 +13,7 @@ import { legTargets } from "@/core/time/day-points";
 import { formatClock } from "@/core/time/minutes";
 import type { TripRepository } from "@/server/repositories/trip-repository";
 import { addStopFromSearch } from "@/server/trips/add-stop";
-import { arrangeStops, removeStop, setStopStay } from "@/server/trips/edit-stop";
+import { arrangeStops, removeStop, setStopNote, setStopStay } from "@/server/trips/edit-stop";
 import { setDayEndpoint } from "@/server/trips/set-day-endpoint";
 import { setDayStart } from "@/server/trips/set-day-start";
 import { setLegMode } from "@/server/trips/set-leg-mode";
@@ -605,6 +605,7 @@ function tripWith(stored: readonly DayPlan[]) {
     centre: null,
     cityName: null,
     days,
+    revision: 0,
   });
   const onDay = (dayId: string, change: (day: DayPlan) => DayPlan): void => {
     days = days.map((day) => (day.id === dayId ? change(day) : day));
@@ -618,6 +619,7 @@ function tripWith(stored: readonly DayPlan[]) {
   const repository: TripRepository = {
     findBySlug: () => Promise.resolve(trip()),
     findEditKeyHash: () => Promise.resolve(asked.editKeyHash),
+    findRevision: () => Promise.resolve(0),
     findPlaceByProviderId: (_slug, id) => Promise.resolve(places.get(id) ?? null),
     addStop: ({ dayId, stopId = "", place: at, stayMinutes, travelMode }) => {
       const one: Stop = { id: stopId, place: at, stayMinutes, travelMode, note: null };
@@ -640,8 +642,14 @@ function tripWith(stored: readonly DayPlan[]) {
       }
       return Promise.resolve({ status: "set" });
     },
-    updateStop: ({ stopId, stayMinutes = 0 }) => {
-      onStop(stopId, (one) => [{ ...one, stayMinutes }]);
+    updateStop: ({ stopId, stayMinutes, note }) => {
+      onStop(stopId, (one) => [
+        {
+          ...one,
+          ...(stayMinutes === undefined ? {} : { stayMinutes }),
+          ...(note === undefined ? {} : { note }),
+        },
+      ]);
       return Promise.resolve({ status: "changed" });
     },
     removeStop: ({ stopId }) => {
@@ -700,6 +708,8 @@ function tripWith(stored: readonly DayPlan[]) {
         return setLegMode({ ...asked, ...change }, repository);
       case "leaves":
         return setDayStart({ ...asked, ...change }, repository);
+      case "note":
+        return setStopNote({ ...asked, ...change }, repository);
     }
   };
   return { save, page: () => computeTrip(trip(), TIMETABLED), stored: () => days };
@@ -741,7 +751,7 @@ function somethingDone(
     return undefined;
   }
   const dayId = day.plan.id;
-  switch (random(8)) {
+  switch (random(9)) {
     case 0:
       // Opening hours are known once the place has been looked up, and not before.
       return addedStop(id, day.plan, {
@@ -779,6 +789,10 @@ function somethingDone(
     }
     case 6:
       return { kind: "leaves", dayId, startAtMinutes: 7 * 60 + random(20) * 15 };
+    case 7:
+      return one === undefined
+        ? undefined
+        : { kind: "note", stopId: one.id, note: random(3) === 0 ? null : `Note ${id}` };
     default:
       return { kind: "end-removed", dayId, which: random(2) === 0 ? "start" : "end" };
   }

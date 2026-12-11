@@ -207,6 +207,12 @@ export interface TripSettingsUpdate {
   readonly dayCount: number;
   /** Minutes from local midnight that a day added by this change begins at. */
   readonly startAtMinutes: number;
+  /**
+   * What the days added by this change are to be known by, first to last, as
+   * a planner that named the day it asked for gives them. Storage names any
+   * left out.
+   */
+  readonly addedDayIds?: readonly string[];
 }
 
 /** Which trip to remove, and the proof that it is the browser's to remove. */
@@ -255,6 +261,14 @@ export interface TripRepository {
    * so a read path has no way to reach it by accident.
    */
   findEditKeyHash(slug: string): Promise<string | null>;
+
+  /**
+   * How many times the trip has been changed (see Trip.revision), or null when
+   * there is no such trip. One number, read by a page left open to learn
+   * whether it is behind, and by every change once it is written, to say
+   * which pages hold it.
+   */
+  findRevision(slug: string): Promise<number | null>;
 
   /** Allocates the slug, because only storage can see a collision. */
   create(trip: NewTrip): Promise<CreatedTrip>;

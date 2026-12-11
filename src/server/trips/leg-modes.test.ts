@@ -111,6 +111,7 @@ describe("refreshLegModes", () => {
       repository: {
         findBySlug: unstubbed,
         findEditKeyHash: unstubbed,
+        findRevision: unstubbed,
         findPlaceByProviderId: unstubbed,
         setLegMode: (update) => {
           modes.push(update);

@@ -82,6 +82,15 @@ function removed(stopId: string): ShownChange {
   return { kind: "removed", stopId };
 }
 
+function note(stopId: string, words: string | null): ShownChange {
+  return { kind: "note", stopId, note: words };
+}
+
+/** Written, when the trip had been changed this many times. */
+function writtenAt(revision: number): EditOutcome {
+  return { error: null, revision };
+}
+
 /** What is on the screen ahead of the server: a stop by its name, an order as its stops, a choice as what it is. */
 function onScreen(saves: Saves): readonly string[] {
   return saves.state().unsaved.map((change) => {
@@ -100,8 +109,16 @@ function onScreen(saves: Saves): readonly string[] {
         return `${change.mode} to ${change.stopId ?? "the end"}`;
       case "leaves":
         return `${change.dayId} at ${String(change.startAtMinutes)}`;
+      case "note":
+        return `${change.stopId} says ${change.note ?? "nothing"}`;
     }
   });
+}
+
+/** The changes nobody has answered yet, said the same way. */
+function unanswered(saves: Saves): readonly string[] {
+  const { unanswered: open } = saves.state();
+  return open.map((change) => (change.kind === "added" ? change.stop.id : change.kind));
 }
 
 beforeEach(() => {
@@ -598,5 +615,198 @@ describe("the state", () => {
     await at.reply();
     saves.pageArrived();
     expect(heard).toHaveBeenCalledTimes(calls);
+  });
+});
+
+describe("a page drawn again for a change made somewhere else", () => {
+  it("leaves a change on the screen when it was drawn before the change was written", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    await at.reply(writtenAt(7));
+
+    saves.pageArrived(6);
+    expect(onScreen(saves)).toEqual(["zoo"]);
+    expect(saves.state().saved).toBe(0);
+
+    saves.pageArrived(7);
+    expect(onScreen(saves)).toEqual([]);
+    expect(saves.state().saved).toBe(1);
+  });
+
+  it("lets a change go when it was drawn after, whoever it was drawn for", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    await at.reply(writtenAt(7));
+
+    saves.pageArrived(9);
+    expect(onScreen(saves)).toEqual([]);
+  });
+
+  it("does not let the next change go out ahead of the page that holds the last", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(added("park"), () => at.take("park"));
+    await at.reply(writtenAt(7));
+
+    saves.pageArrived(6);
+    expect(at.sent).toEqual(["zoo"]);
+    saves.pageArrived(7);
+    expect(at.sent).toEqual(["zoo", "park"]);
+  });
+
+  it("lets go only of what it holds, when two changes were written at different counts", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.save(() => at.take("end"));
+    void saves.show(added("park"), () => at.take("park"));
+    await at.reply(writtenAt(4));
+    await at.reply(writtenAt(5));
+
+    // The park waits for the page drawn from the two before it.
+    saves.pageArrived(5);
+    expect(onScreen(saves)).toEqual(["park"]);
+    expect(at.sent).toEqual(["zoo", "end", "park"]);
+
+    await at.reply(writtenAt(6));
+    saves.pageArrived(5);
+    expect(onScreen(saves)).toEqual(["park"]);
+    saves.pageArrived(6);
+    expect(onScreen(saves)).toEqual([]);
+  });
+});
+
+describe("whether the line is settled", () => {
+  it("is with nothing on it", () => {
+    expect(createSaves().state().settled).toBe(true);
+  });
+
+  it("is not while a change waits, is at the server, or has its page still to come", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(added("park"), () => at.take("park"));
+    expect(saves.state().settled).toBe(false);
+
+    await at.reply(writtenAt(1));
+    expect(saves.state().settled).toBe(false);
+    saves.pageArrived(1);
+    expect(saves.state().settled).toBe(false);
+
+    await at.reply(writtenAt(2));
+    expect(saves.state().settled).toBe(false);
+    saves.pageArrived(2);
+    expect(saves.state().settled).toBe(true);
+  });
+
+  it("is not after a change that was not shown first, until its page has come", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.save(() => at.take("end"));
+    await at.reply(writtenAt(3));
+    expect(saves.state().settled).toBe(false);
+
+    saves.pageArrived(3);
+    expect(saves.state().settled).toBe(true);
+  });
+
+  it("is once a page that never came has had its time, with the change still shown", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    await at.reply(writtenAt(1));
+
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(saves.state().settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(saves.state().settled).toBe(true);
+    expect(onScreen(saves)).toEqual(["zoo"]);
+
+    // And the next page to come holds it.
+    saves.pageArrived(1);
+    expect(onScreen(saves)).toEqual([]);
+  });
+
+  it("is not while a stop is in the air", () => {
+    const saves = createSaves();
+    saves.carrying(true);
+    expect(saves.state().settled).toBe(false);
+    saves.carrying(false);
+    expect(saves.state().settled).toBe(true);
+  });
+
+  it("is not while a control's change is kept back", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(stay("b", 90), () => at.take("90"), 700);
+    expect(saves.state().settled).toBe(false);
+    expect(at.sent).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(700);
+    expect(at.sent).toEqual(["90"]);
+    await at.reply(writtenAt(1));
+    saves.pageArrived(1);
+    expect(saves.state().settled).toBe(true);
+  });
+});
+
+describe("what nobody has answered yet", () => {
+  it("is every change shown that waits or is at the server, and none that is written", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(stay("zoo", 90), () => at.take("90"));
+    void saves.save(() => at.take("end"));
+    expect(unanswered(saves)).toEqual(["zoo", "stay"]);
+
+    await at.reply(writtenAt(1));
+    expect(unanswered(saves)).toEqual(["stay"]);
+    expect(onScreen(saves)).toEqual(["zoo", "zoo for 90"]);
+  });
+
+  it("is the same list until it changes", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    const before = saves.state().unanswered;
+    void saves.save(() => at.take("end"));
+    expect(saves.state().unanswered).toBe(before);
+
+    await at.reply(writtenAt(1));
+    expect(saves.state().unanswered).not.toBe(before);
+    expect(saves.state().unanswered).toEqual([]);
+  });
+});
+
+describe("a note written over and over", () => {
+  it("goes out at once, and then as the last it was written", async () => {
+    const saves = createSaves();
+    const at = server();
+    const asked = ["Bring hats", "Bring hats and water", null].map((words) =>
+      saves.show(note("b", words), () => at.take(words ?? "none")),
+    );
+
+    expect(at.sent).toEqual(["Bring hats"]);
+    expect(onScreen(saves)).toEqual(["b says Bring hats", "b says nothing"]);
+
+    await at.reply();
+    saves.pageArrived();
+    expect(at.sent).toEqual(["Bring hats", "none"]);
+
+    await at.reply();
+    expect(await Promise.all(asked)).toEqual([DONE, DONE, DONE]);
+  });
+
+  it("goes with the stop when the stop is taken off before it is sent", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(note("zoo", "Bring hats"), () => at.take("note"));
+    void saves.show(removed("zoo"), () => at.take("off"));
+
+    expect(onScreen(saves)).toEqual(["zoo", "no zoo"]);
   });
 });

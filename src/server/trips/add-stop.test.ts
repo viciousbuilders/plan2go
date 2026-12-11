@@ -126,6 +126,7 @@ describe("addStopFromSearch", () => {
       centre: null,
       cityName: null,
       days,
+      revision: 0,
     };
   }
 
@@ -144,6 +145,7 @@ describe("addStopFromSearch", () => {
       repository: {
         findBySlug: () => Promise.resolve(trip),
         findEditKeyHash: () => Promise.resolve(KEY_HASH),
+        findRevision: () => Promise.resolve(0),
         findPlaceByProviderId: () => Promise.resolve(null),
         addStop: (stop) => {
           added.push(stop);
@@ -263,6 +265,40 @@ describe("addStopFromSearch", () => {
     await addStopFromSearch(request(), repository, places, travelFor);
 
     expect(added.map((stop) => stop.stopId)).toEqual([stopId, undefined]);
+  });
+
+  it("answers a stop asked for again as added, with nothing more paid for or written", async () => {
+    const stopId = "6f1d0a4e-6a51-4c7e-9a53-0c2b8f1f7d11";
+    const there: Stop = { ...MARKET, id: stopId, place: GARDEN };
+    const { repository, added, modes } = repositoryFor(tripOf([day({ stops: [MARKET, there] })]));
+    const places = placesKnowingGarden();
+    const warmed: (readonly DayPlan[])[] = [];
+
+    const result = await addStopFromSearch({ ...request(), stopId }, repository, places.provider, (days) => {
+      warmed.push(days);
+      return Promise.resolve(tenMinutes());
+    });
+
+    expect(result).toEqual({ status: "added", placeName: "garden" });
+    expect(places.asked).toEqual([]);
+    expect(warmed).toEqual([]);
+    expect(added).toEqual([]);
+    expect(modes).toEqual([]);
+  });
+
+  it("asks a key that is not the trip's about a stop already there no differently", async () => {
+    const stopId = "6f1d0a4e-6a51-4c7e-9a53-0c2b8f1f7d11";
+    const there: Stop = { ...MARKET, id: stopId, place: GARDEN };
+    const { repository } = repositoryFor(tripOf([day({ stops: [MARKET, there] })]));
+
+    const result = await addStopFromSearch(
+      { ...request(hashEditKey("somebody-elses-key-0123456789abcdefgh")), stopId },
+      repository,
+      placesKnowingGarden().provider,
+      () => Promise.resolve(tenMinutes()),
+    );
+
+    expect(result).toEqual({ status: "refused" });
   });
 
   it("adds nothing while the provider does not answer, and says that is why", async () => {

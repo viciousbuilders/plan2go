@@ -67,6 +67,13 @@ export interface ChosenStart {
   readonly startAtMinutes: number;
 }
 
+/** What a stop's note says, or null for none. */
+export interface WrittenNote {
+  readonly kind: "note";
+  readonly stopId: StopId;
+  readonly note: string | null;
+}
+
 /** A change to the trip that is shown before it is saved. */
 export type UnsavedChange =
   | AddedStop
@@ -75,7 +82,8 @@ export type UnsavedChange =
   | RemovedEnd
   | ChosenStay
   | ChosenWay
-  | ChosenStart;
+  | ChosenStart
+  | WrittenNote;
 
 /** What on a day nobody has worked out yet, because a change to it is still being saved. */
 export interface Waiting {
@@ -212,6 +220,10 @@ function withChange(days: readonly DayPlan[], change: UnsavedChange): readonly D
       );
     case "end-removed":
       return days.map((day) => (day.id === change.dayId ? having(day, change.which, null) : day));
+    case "note":
+      return days.map((day) =>
+        withStop(day, change.stopId, (stop) => having(stop, "note", change.note)),
+      );
   }
 }
 

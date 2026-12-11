@@ -34,4 +34,12 @@ export interface Trip {
    */
   readonly cityName: string | null;
   readonly days: readonly DayPlan[];
+  /**
+   * How many times anything on the trip has been changed, as storage counts
+   * them. A page drawn from the trip at one count holds every change up to it,
+   * so a page left open can tell whether the trip has been changed since, by
+   * someone else, in another window or by an assistant, and a change shown
+   * before it was saved can tell whether a page has caught up with it.
+   */
+  readonly revision: number;
 }

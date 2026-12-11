@@ -46,6 +46,7 @@ const TRIP: Trip = {
   centre: null,
   cityName: null,
   days: [day("day-1"), day("day-2")],
+  revision: 0,
 };
 
 const REQUEST = {
@@ -69,6 +70,7 @@ function repository(): { readonly repository: TripRepository; readonly written: 
         return Promise.resolve({ status: "set" });
       },
       findEditKeyHash: unstubbed,
+      findRevision: unstubbed,
       findPlaceByProviderId: unstubbed,
       create: unstubbed,
       updateSettings: unstubbed,

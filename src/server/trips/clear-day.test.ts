@@ -16,6 +16,7 @@ function repositoryAnswering(answer: DayCleared): {
     repository: {
       findBySlug: unstubbed,
       findEditKeyHash: unstubbed,
+      findRevision: unstubbed,
       create: unstubbed,
       updateSettings: unstubbed,
       delete: unstubbed,

@@ -80,6 +80,19 @@ const nextConfig: NextConfig = {
    */
   reactCompiler: true,
 
+  experimental: {
+    /*
+     * A change sent with the connection down is held, not failed, and sent
+     * again once the connection is back, checked for every few seconds in the
+     * meantime; and the planner can tell the connection is down, to say so.
+     * Without it, a place added on a train going into a tunnel was taken back
+     * off the day, and the traveller was told to add it again. Every change
+     * the planner sends comes to the same thing sent twice, so one that did
+     * reach the server before the connection went is not made twice.
+     */
+    useOffline: true,
+  },
+
   /*
    * Prisma's runtime folder is traced whole into every server function, and
    * most of it is for other databases and other runtimes: a query engine and

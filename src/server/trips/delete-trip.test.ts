@@ -38,6 +38,7 @@ function repositoryFor(known: string): {
     repository: {
       findBySlug: () => Promise.resolve<Trip | null>(null),
       findEditKeyHash: () => Promise.resolve<string | null>(null),
+      findRevision: () => Promise.resolve<number | null>(null),
       create: () => Promise.reject<CreatedTrip>(new Error(NOT_STUBBED)),
       updateSettings: () => Promise.reject<SettingsUpdated>(new Error(NOT_STUBBED)),
       delete: (removal: TripDeletion) => {

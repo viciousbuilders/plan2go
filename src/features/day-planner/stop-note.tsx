@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { PlusIcon } from "@/ui/icons";
 import { useHeightMorph } from "@/ui/use-height-morph";
 
@@ -89,11 +89,22 @@ export function StopNote({
     element.style.height = `${String(element.scrollHeight)}px`;
   };
 
-  useEffect(() => {
+  /*
+   * The field is left to hold what is typed in it, so the note coming to it
+   * from elsewhere, written in another window, by someone else holding the
+   * link or by an assistant, or kept from before the page was reloaded, is put
+   * in it here, before it is painted. Not while it is being typed in: what is
+   * typed is the newer note, and is written as the field is left.
+   */
+  useLayoutEffect(() => {
     const element = field.current;
-    if (element !== null) {
-      fit(element);
+    if (element === null) {
+      return;
     }
+    if (document.activeElement !== element && element.value !== (shown ?? "")) {
+      element.value = shown ?? "";
+    }
+    fit(element);
   }, [shown, writing]);
 
   const offered = shown === null && !writing;

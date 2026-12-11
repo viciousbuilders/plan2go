@@ -1,8 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useOffline } from "next/offline";
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useOptimistic,
@@ -15,7 +17,7 @@ import { flushSync } from "react-dom";
 import type { DayId } from "@/core/model/day";
 import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import type { LatLng, Place } from "@/core/model/place";
-import type { StopMove } from "@/core/model/stop-order";
+import type { DayOrder, StopMove } from "@/core/model/stop-order";
 import { ordersAfterMove, withStopOrders } from "@/core/model/stop-order";
 import type { PlannedDay } from "@/features/day-planner/compute-trip";
 import type { Answer, EditOutcome } from "@/features/day-planner/day-actions";
@@ -34,9 +36,14 @@ import type { ExportRequest } from "@/features/day-planner/export/export-request
 import { DEFAULT_EXPORT } from "@/features/day-planner/export/export-request";
 import { PaneHandle } from "./pane-handle";
 import { PrintedTrip } from "@/features/day-planner/export/printed-trip";
+import { keepChanges, keptChanges, tabStore } from "@/features/day-planner/unsaved/kept-changes";
 import type { ShownChange } from "@/features/day-planner/unsaved/saves";
 import { createSaves } from "@/features/day-planner/unsaved/saves";
-import type { ChosenPlace, ShownDay } from "@/features/day-planner/unsaved/shown-days";
+import type {
+  ChosenPlace,
+  ShownDay,
+  UnsavedChange,
+} from "@/features/day-planner/unsaved/shown-days";
 import {
   addedStop,
   placedStops,
@@ -59,6 +66,9 @@ import { RefusedNote } from "@/features/trip-settings/refused-note";
 import { SavedNote } from "@/features/trip-settings/saved-note";
 import { TripActions } from "@/features/trip-settings/trip-actions";
 import { TripSettings } from "@/features/trip-settings/trip-settings";
+import { MAP_NOT_LOADED, MapNotice } from "@/features/trip-map/map-notice";
+import { Contained } from "@/ui/contained";
+import { useBrowserOffline } from "@/ui/use-browser-offline";
 import { holdKeyboard } from "@/ui/keyboard-stand-in";
 import { addDayAction } from "./add-day-action";
 import { addStopAction } from "./add-stop-action";
@@ -77,6 +87,7 @@ import { setDayEndpointAction } from "./set-day-endpoint-action";
 import { setDayStartAction } from "./set-day-start-action";
 import { setLegModeAction } from "./set-leg-mode-action";
 import { swapDaysAction } from "./swap-days-action";
+import { useTripWatch } from "./use-trip-watch";
 import type { TripSettingsState } from "./update-trip-action";
 import { updateTripAction } from "./update-trip-action";
 import type { View } from "./view-tabs";
@@ -144,6 +155,26 @@ const ExportPage = dynamic(
   },
 );
 
+/** Said in the corner when the export's own code did not arrive. */
+const EXPORT_NOT_LOADED: RefusedChange = {
+  title: "The export did not open",
+  words:
+    "Part of the page did not load. Check your connection, then reload the page and export again.",
+};
+
+/**
+ * In the export's place when its code did not arrive: nothing drawn, and the
+ * export put away again as it is opened, with why said in the corner, rather
+ * than the whole page taken down with it.
+ */
+function ExportNotOpened({ onGone }: { readonly onGone: () => void }) {
+  const gone = useEffectEvent(onGone);
+  useEffect(() => {
+    gone();
+  }, []);
+  return null;
+}
+
 /** The sheets kept for the browser's own print command carry no map pictures. */
 const NO_MAPS: DayMapSources = {};
 
@@ -186,6 +217,9 @@ type Opened =
 
 /** Said where a change was asked for when no answer to it ever came. */
 const CHANGE_LOST = "Could not save the change. Check your connection and try it again.";
+
+/** The same, for stops moved. */
+const MOVE_LOST = "Could not save the move. Check your connection and try it again.";
 
 /** What a change is answered with when whatever asked for it went as it was asked. */
 const NOWHERE_TO_SAY_IT: Answer = () => false;
@@ -276,6 +310,8 @@ interface TripEditorProps {
    * the authority, so the same one works on any device.
    */
   readonly editKey: string | null;
+  /** How many times the trip had been changed when this page was drawn (see Trip.revision). */
+  readonly revision: number;
 }
 
 /**
@@ -297,6 +333,7 @@ export function TripEditor({
   centre,
   cityName,
   editKey,
+  revision,
 }: TripEditorProps) {
   /**
    * The days in the order a swap has asked for, while the swap is written:
@@ -313,11 +350,24 @@ export function TripEditor({
    * chosen and a time set.
    */
   const [saves] = useState(createSaves);
-  const { unsaved, saved, unsent } = useSyncExternalStore(
+  const { unsaved, saved, unsent, unanswered, pending, settled } = useSyncExternalStore(
     saves.subscribe,
     saves.state,
     saves.state,
   );
+  /**
+   * Whether the connection is down. A change made meanwhile is shown as ever,
+   * and held rather than failed: Next sends it again once the connection is
+   * back, which it checks for every few seconds, and the corner says so.
+   *
+   * Next knows from a request that could not go, and from the browser; the
+   * browser is asked here as well, since it is never wrong when it says it has
+   * no network. In Safari, Next's own word was lost when the connection went
+   * while part of the page was still arriving.
+   */
+  const nextOffline = useOffline();
+  const browserOffline = useBrowserOffline();
+  const offline = nextOffline || browserOffline;
   /**
    * The days as the server last drew them. What is printed and exported, and
    * what a search is measured from: the file is made from what is saved, and a
@@ -332,19 +382,23 @@ export function TripEditor({
   /**
    * Said as the page is put on the screen rather than after it, so the notice
    * that a change is saved comes with the times it was waiting for, and not a
-   * moment ahead of them or behind.
+   * moment ahead of them or behind. With how many times the trip had been
+   * changed when the page was drawn, which says which changes it holds.
    */
   useLayoutEffect(() => {
-    saves.pageArrived();
-  }, [saves, storedDays]);
+    saves.pageArrived(revision);
+  }, [saves, storedDays, revision]);
   /**
    * A change shown and not yet sent is lost if the page goes, and looks as
-   * though it was saved. There is one only while another is being saved, and
-   * closing the page then asks first. One already sent is the server's, and is
-   * saved whether or not anyone is here to see it.
+   * though it was saved. There is one only while another is being saved, or
+   * while the connection is down, and closing the page then asks first. One
+   * already sent with the connection up is the server's, and is saved whether
+   * or not anyone is here to see it. A reload keeps them (see below), and
+   * asks all the same, since the browser cannot tell it from closing the tab.
    */
+  const losable = unsent || (offline && unanswered.length > 0);
   useEffect(() => {
-    if (!unsent) {
+    if (!losable) {
       return;
     }
     const ask = (event: BeforeUnloadEvent): void => {
@@ -354,7 +408,27 @@ export function TripEditor({
     return () => {
       window.removeEventListener("beforeunload", ask);
     };
-  }, [unsent]);
+  }, [losable]);
+  /**
+   * How many times the page has been drawn again for a change made somewhere
+   * else, said to a screen reader, which cannot see the day change.
+   */
+  const [caughtUp, setCaughtUp] = useState(0);
+  /**
+   * The trip as it is changed somewhere else, by someone else holding a link,
+   * in another window, or by an assistant: the page asks every few seconds
+   * while somebody is at it whether it is behind, and is drawn again when it
+   * is, with whatever is being saved from here still laid over it.
+   */
+  useTripWatch({
+    slug,
+    revision,
+    settled,
+    offline,
+    onCaughtUp: () => {
+      setCaughtUp((count) => count + 1);
+    },
+  });
   /**
    * The open day, by its id, so it stays open wherever a swap takes it. Its
    * place stands in for a day not on the page yet, the one being added, and
@@ -709,6 +783,65 @@ export function TripEditor({
     return saves.show(what, () => send().catch(() => ({ error: CHANGE_LOST })), hold);
   };
   /**
+   * What sends a change shown before it is saved. Said as what it comes to, a
+   * stop off its day, a stay of two hours, so the same change sent twice, its
+   * answer lost on the way back, or kept in the tab while the page was
+   * reloaded, comes to the same thing on the server.
+   */
+  const sendOf = (key: string, what: ShownChange): Promise<EditOutcome> => {
+    switch (what.kind) {
+      case "added":
+        return addStopAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          stopId: what.stop.id,
+          providerPlaceId: what.stop.place.providerPlaceId ?? what.stop.place.id,
+          session: null,
+        });
+      case "removed":
+        return removeStopAction({ slug, editKey: key, stopId: what.stopId });
+      case "end-removed":
+        return setDayEndpointAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          which: what.which,
+          providerPlaceId: null,
+          session: null,
+        });
+      case "stay":
+        return setStopStayAction({
+          slug,
+          editKey: key,
+          stopId: what.stopId,
+          stayMinutes: what.stayMinutes,
+        });
+      case "way":
+        return setLegModeAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          stopId: what.stopId,
+          mode: what.mode,
+        });
+      case "leaves":
+        return setDayStartAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          startAtMinutes: what.startAtMinutes,
+        });
+      case "note":
+        return setStopNoteAction({ slug, editKey: key, stopId: what.stopId, note: what.note });
+    }
+  };
+  /** And what sends stops moved, as the orders their days end up in. */
+  const sendOrders =
+    (key: string) =>
+    (orders: readonly DayOrder[]): Promise<EditOutcome> =>
+      arrangeStopsAction({ slug, editKey: key, orders }).catch(() => ({ error: MOVE_LOST }));
+  /**
    * What is done with the answer to a change: it is said where the change was
    * asked for, and where that cannot be seen by now in the corner, under what
    * did not happen.
@@ -720,6 +853,82 @@ export function TripEditor({
         setRefused({ title, words: error });
       }
     };
+  /**
+   * What did not happen, named as it is where the change is asked for, for a
+   * change kept in the tab from before it was reloaded that is turned away as
+   * it is sent again: a stop taken off the trip somewhere else meanwhile, say.
+   */
+  const notDone = (what: UnsavedChange): string => {
+    const dayNamed = (dayId: string): string => {
+      const at = days.findIndex((day) => day.plan.id === dayId);
+      return at === -1 ? "its day" : `Day ${String(at + 1)}`;
+    };
+    const placeNamed = (stopId: string): string => stopNamed(days, stopId)?.name ?? "the place";
+    switch (what.kind) {
+      case "added":
+        return `${what.stop.place.name} is not on ${dayNamed(what.dayId)}`;
+      case "arranged":
+        return "The stops were not moved";
+      case "removed": {
+        const stop = stopNamed(days, what.stopId);
+        return stop === undefined
+          ? "A place was not taken off the trip"
+          : `${stop.name} is still on ${stop.dayName}`;
+      }
+      case "end-removed":
+        return `Where ${dayNamed(what.dayId)} ${what.which}s was not changed`;
+      case "stay":
+        return `The time at ${placeNamed(what.stopId)} was not changed`;
+      case "way":
+        return `The way to ${what.stopId === null ? "the end of the day" : placeNamed(what.stopId)} was not changed`;
+      case "leaves":
+        return `When ${dayNamed(what.dayId)} leaves was not changed`;
+      case "note":
+        return `The note on ${placeNamed(what.stopId)} was not changed`;
+    }
+  };
+  /**
+   * The changes shown that nobody has answered yet, kept in the tab's own
+   * storage for as long as they are: a phone can put the page away while the
+   * connection is down, and a page reloaded before they went would otherwise
+   * open without them. Only on the edit link, which is what sends them, and
+   * never the key itself, which stays in the link. Not the page's first empty
+   * list, which would let go of what the tab kept before it is sent again.
+   */
+  const lastKept = useRef(unanswered);
+  useEffect(() => {
+    const store = tabStore();
+    if (editKey === null || store === null || lastKept.current === unanswered) {
+      return;
+    }
+    lastKept.current = unanswered;
+    keepChanges(slug, unanswered, store);
+  }, [editKey, slug, unanswered]);
+  /**
+   * What the tab kept from before it was reloaded, on the screen again as the
+   * page opens and sent again in the order it was made. Each comes to the same
+   * thing if it did reach the server the first time; one the server turns
+   * away now is said in the corner, since nothing was asked from here.
+   */
+  const sendKeptAgain = useEffectEvent((key: string, kept: readonly UnsavedChange[]): void => {
+    for (const what of kept) {
+      const told = tell(NOWHERE_TO_SAY_IT, notDone(what));
+      if (what.kind === "arranged") {
+        void saves.arrange(what.orders, sendOrders(key)).then(told);
+      } else {
+        void show(what, () => sendOf(key, what)).then(told);
+      }
+    }
+  });
+  const reopened = useRef(false);
+  useEffect(() => {
+    const store = tabStore();
+    if (editKey === null || store === null || reopened.current) {
+      return;
+    }
+    reopened.current = true;
+    sendKeptAgain(editKey, keptChanges(slug, store));
+  }, [editKey, slug]);
   /**
    * A stop taken to another place in its day or to another day. A day that can
    * be seen to be full is not asked about at all.
@@ -738,13 +947,7 @@ export function TripEditor({
       return;
     }
     setRefused(null);
-    void saves
-      .arrange(orders, (all) =>
-        arrangeStopsAction({ slug, editKey, orders: all }).catch(() => ({
-          error: "Could not save the move. Check your connection and try it again.",
-        })),
-      )
-      .then(told);
+    void saves.arrange(orders, sendOrders(editKey)).then(told);
   };
   /**
    * A stop taken off its day, from its card or from its sheet. Both go with it,
@@ -759,9 +962,10 @@ export function TripEditor({
       dismissWithIt();
     }
     setAnnounced(`Removed ${stop.name} from ${stop.dayName}`);
-    void show({ kind: "removed", stopId }, () =>
-      removeStopAction({ slug, editKey, stopId }),
-    ).then(tell(NOWHERE_TO_SAY_IT, `${stop.name} is still on ${stop.dayName}`));
+    const what: ShownChange = { kind: "removed", stopId };
+    void show(what, () => sendOf(editKey, what)).then(
+      tell(NOWHERE_TO_SAY_IT, `${stop.name} is still on ${stop.dayName}`),
+    );
   };
   /** An end taken off a day, from its row on a desk or from its sheet. */
   const removeEnd = (dayId: DayId, which: "start" | "end", answer: Answer): void => {
@@ -776,16 +980,8 @@ export function TripEditor({
     const name = `Day ${String(at + 1)}`;
     const there = `${which}s at ${end.place.name}`;
     setAnnounced(`${name} no longer ${there}`);
-    void show({ kind: "end-removed", dayId, which }, () =>
-      setDayEndpointAction({
-        slug,
-        editKey,
-        dayId,
-        which,
-        providerPlaceId: null,
-        session: null,
-      }),
-    ).then(tell(answer, `${name} still ${there}`));
+    const what: ShownChange = { kind: "end-removed", dayId, which };
+    void show(what, () => sendOf(editKey, what)).then(tell(answer, `${name} still ${there}`));
   };
   const setStay = (
     { stopId, stayMinutes }: { readonly stopId: string; readonly stayMinutes: number },
@@ -796,11 +992,10 @@ export function TripEditor({
     if (editKey === null || stop === undefined) {
       return;
     }
-    void show(
-      { kind: "stay", stopId, stayMinutes },
-      () => setStopStayAction({ slug, editKey, stopId, stayMinutes }),
-      hold,
-    ).then(tell(answer, `The time at ${stop.name} was not changed`));
+    const what: ShownChange = { kind: "stay", stopId, stayMinutes };
+    void show(what, () => sendOf(editKey, what), hold).then(
+      tell(answer, `The time at ${stop.name} was not changed`),
+    );
   };
   // Clearing the trip, or pulling its last day earlier, can leave fewer days
   // than the one being read. Without this the tab strip shows none of them as
@@ -871,11 +1066,25 @@ export function TripEditor({
         arrange(swapped);
         resolve(
           await change(() =>
-            swapDaysAction({ slug, editKey, dayId: one.plan.id, withDayId: other.plan.id }),
+            swapDaysAction({
+              slug,
+              editKey,
+              dayId: one.plan.id,
+              withDayId: other.plan.id,
+              from: { day: from, withDay: to },
+            }),
           ),
         );
       });
     });
+  };
+  /**
+   * One more day on the end of the trip, named here, so the same press sent
+   * twice, its answer lost on the way back, adds one day and not two.
+   */
+  const addDay = (key: string): Promise<EditOutcome> => {
+    const dayId = crypto.randomUUID();
+    return change(() => addDayAction({ slug, editKey: key, dayId }));
   };
   const first = days[0];
   const last = days[days.length - 1];
@@ -1224,50 +1433,52 @@ export function TripEditor({
       >
         <div className="relative h-full w-full">
           {selected === undefined || onMap.drawn === undefined ? null : (
-            <TripMap
-              hoveredStopId={hoveredStopId ?? (picked?.kind === "stop" ? picked.stopId : null)}
-              onHoverStop={setHoveredStopId}
-              openedStopId={opened?.kind === "stop" ? opened.stopId : null}
-              onOpenStop={pressStop}
-              // The map says which end was pressed; which day, and what stands
-              // there, is known here.
-              onOpenEndpoint={pressEnd}
-              hoveredLegIndex={hoveredLegIndex ?? (picked?.kind === "leg" ? picked.index : null)}
-              onHoverLeg={setHoveredLegIndex}
-              hoveredEndpointId={hoveredEndpointId ?? pickedEndPlaceId}
-              onHoverEndpoint={setHoveredEndpointId}
-              // By its place, which is how the map knows an end; and only on
-              // the day being shown, since the same place can end another.
-              openedEndpointId={
-                opened?.kind === "endpoint" && opened.dayId === selected.plan.id
-                  ? opened.placeId
-                  : null
-              }
-              // A press on the map, anywhere but a marker, also lets go of
-              // whatever a phone's rows have picked out, as a press beside
-              // anything picked does. Moving nothing, it is not said to have
-              // closed anything, so the next framing of the day goes ahead.
-              onPressMap={() => {
-                setPicked(null);
-                return dismissFromMap();
-              }}
-              candidate={candidate}
-              covered={covered}
-              expanded={expanded}
-              onToggleExpanded={() => {
-                setExpanded(!expanded);
-              }}
-              start={onMap.drawn.plan.start}
-              end={onMap.drawn.plan.end}
-              stops={onMap.drawn.plan.stops}
-              endTravelMode={onMap.drawn.plan.endTravelMode}
-              legPaths={legPaths}
-              waitingLegs={onMap.drawn.waiting?.legs ?? NONE}
-              unplaced={onMap.drawn.waiting?.unplaced ?? NONE}
-              framed={framed}
-              centre={onMap.drawn.plan.city?.position ?? centre}
-              searchOnTop={editKey !== null}
-            />
+            <Contained fallback={<MapNotice>{MAP_NOT_LOADED}</MapNotice>}>
+              <TripMap
+                hoveredStopId={hoveredStopId ?? (picked?.kind === "stop" ? picked.stopId : null)}
+                onHoverStop={setHoveredStopId}
+                openedStopId={opened?.kind === "stop" ? opened.stopId : null}
+                onOpenStop={pressStop}
+                // The map says which end was pressed; which day, and what stands
+                // there, is known here.
+                onOpenEndpoint={pressEnd}
+                hoveredLegIndex={hoveredLegIndex ?? (picked?.kind === "leg" ? picked.index : null)}
+                onHoverLeg={setHoveredLegIndex}
+                hoveredEndpointId={hoveredEndpointId ?? pickedEndPlaceId}
+                onHoverEndpoint={setHoveredEndpointId}
+                // By its place, which is how the map knows an end; and only on
+                // the day being shown, since the same place can end another.
+                openedEndpointId={
+                  opened?.kind === "endpoint" && opened.dayId === selected.plan.id
+                    ? opened.placeId
+                    : null
+                }
+                // A press on the map, anywhere but a marker, also lets go of
+                // whatever a phone's rows have picked out, as a press beside
+                // anything picked does. Moving nothing, it is not said to have
+                // closed anything, so the next framing of the day goes ahead.
+                onPressMap={() => {
+                  setPicked(null);
+                  return dismissFromMap();
+                }}
+                candidate={candidate}
+                covered={covered}
+                expanded={expanded}
+                onToggleExpanded={() => {
+                  setExpanded(!expanded);
+                }}
+                start={onMap.drawn.plan.start}
+                end={onMap.drawn.plan.end}
+                stops={onMap.drawn.plan.stops}
+                endTravelMode={onMap.drawn.plan.endTravelMode}
+                legPaths={legPaths}
+                waitingLegs={onMap.drawn.waiting?.legs ?? NONE}
+                unplaced={onMap.drawn.waiting?.unplaced ?? NONE}
+                framed={framed}
+                centre={onMap.drawn.plan.city?.position ?? centre}
+                searchOnTop={editKey !== null}
+              />
+            </Contained>
           )}
           {/* For a reader, who has no search over the map; for someone who may
               edit they are laid with the search, below. */}
@@ -1296,7 +1507,13 @@ export function TripEditor({
           </p>
         ) : null}
 
-        <SavedNote at={saved} />
+        <SavedNote
+          at={saved}
+          offline={
+            !offline ? null : editKey === null ? "reading" : pending ? "waiting" : "ready"
+          }
+          caughtUp={caughtUp}
+        />
 
         <DayPlanner
           title={title}
@@ -1326,10 +1543,11 @@ export function TripEditor({
           onFindPlace={editKey === null ? null : findPlace}
           onFindEnd={editKey === null ? null : find}
           onCarrying={saves.carrying}
+          noteStays={offline}
           onAddDay={
             editKey === null
               ? null
-              : () => change(() => addDayAction({ slug, editKey }))
+              : () => addDay(editKey)
           }
           actions={
             editKey !== null && selected !== undefined
@@ -1339,25 +1557,20 @@ export function TripEditor({
                       stopId === null
                         ? selected.plan.end?.place.name
                         : stopNamed(days, stopId)?.name;
-                    void show({ kind: "way", dayId: selected.plan.id, stopId, mode }, () =>
-                      setLegModeAction({
-                        slug,
-                        editKey,
-                        dayId: selected.plan.id,
-                        stopId,
-                        mode,
-                      }),
-                    ).then(tell(answer, `The way to ${to ?? "the next place"} was not changed`));
+                    const what: ShownChange = { kind: "way", dayId: selected.plan.id, stopId, mode };
+                    void show(what, () => sendOf(editKey, what)).then(
+                      tell(answer, `The way to ${to ?? "the next place"} was not changed`),
+                    );
                   },
                   setDayStart: ({ startAtMinutes }, answer) => {
-                    void show({ kind: "leaves", dayId: selected.plan.id, startAtMinutes }, () =>
-                      setDayStartAction({
-                        slug,
-                        editKey,
-                        dayId: selected.plan.id,
-                        startAtMinutes,
-                      }),
-                    ).then(tell(answer, `When ${dayName} leaves was not changed`));
+                    const what: ShownChange = {
+                      kind: "leaves",
+                      dayId: selected.plan.id,
+                      startAtMinutes,
+                    };
+                    void show(what, () => sendOf(editKey, what)).then(
+                      tell(answer, `When ${dayName} leaves was not changed`),
+                    );
                   },
                   setStay,
                   setDayEndpoint: ({ which, providerPlaceId }, answer) =>
@@ -1374,8 +1587,10 @@ export function TripEditor({
                   removeDayEndpoint: ({ which }, answer) => {
                     removeEnd(selected.plan.id, which, answer);
                   },
-                  setNote: ({ stopId, note }) =>
-                    change(() => setStopNoteAction({ slug, editKey, stopId, note })),
+                  setNote: ({ stopId, note }) => {
+                    const what: ShownChange = { kind: "note", stopId, note };
+                    return show(what, () => sendOf(editKey, what));
+                  },
                   removeStop: ({ stopId }) => {
                     removeStop(stopId);
                   },
@@ -1416,7 +1631,7 @@ export function TripEditor({
                     onAddDay={
                       editKey === null
                         ? null
-                        : () => change(() => addDayAction({ slug, editKey }))
+                        : () => addDay(editKey)
                     }
                     onSwapDays={swapDays}
                     movingTo={aimedDay === -1 ? null : aimedDay}
@@ -1460,28 +1675,50 @@ export function TripEditor({
           sheets it is choosing, unseen, and they are what the printer gets
           while it is up, as the dialog's preview is. */}
       {view === "export" && selected !== undefined ? (
-        <ExportPage
-          title={title}
-          slug={slug}
-          cityName={cityName}
-          days={drawnDays}
-          layout="page"
-          onClose={() => {
-            chooseView("plan");
-          }}
-        />
+        <Contained
+          fallback={
+            <ExportNotOpened
+              onGone={() => {
+                chooseView("plan");
+                setRefused(EXPORT_NOT_LOADED);
+              }}
+            />
+          }
+        >
+          <ExportPage
+            title={title}
+            slug={slug}
+            cityName={cityName}
+            days={drawnDays}
+            layout="page"
+            onClose={() => {
+              chooseView("plan");
+            }}
+          />
+        </Contained>
       ) : null}
 
       {exportOpen && selected !== undefined ? (
-        <ExportDialog
-          title={title}
-          slug={slug}
-          cityName={cityName}
-          days={drawnDays}
-          onClose={() => {
-            setExportOpen(false);
-          }}
-        />
+        <Contained
+          fallback={
+            <ExportNotOpened
+              onGone={() => {
+                setExportOpen(false);
+                setRefused(EXPORT_NOT_LOADED);
+              }}
+            />
+          }
+        >
+          <ExportDialog
+            title={title}
+            slug={slug}
+            cityName={cityName}
+            days={drawnDays}
+            onClose={() => {
+              setExportOpen(false);
+            }}
+          />
+        </Contained>
       ) : view === "export" && selected !== undefined ? null : (
         <PrintedTrip
           key={selected?.plan.id}
@@ -1635,8 +1872,10 @@ export function TripEditor({
                         setStay: (stay, answer) => {
                           setStay(stay, answer, STAY_WRITTEN_AFTER_MS);
                         },
-                        setNote: ({ stopId, note }) =>
-                          change(() => setStopNoteAction({ slug, editKey, stopId, note })),
+                        setNote: ({ stopId, note }) => {
+                          const what: ShownChange = { kind: "note", stopId, note };
+                          return show(what, () => sendOf(editKey, what));
+                        },
                         moveStop: ({ stopId, toPosition }, answer) => {
                           moveStop(
                             { stopId, dayId: openedStopPlanned.plan.id, toPosition },

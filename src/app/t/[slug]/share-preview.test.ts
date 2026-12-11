@@ -40,6 +40,7 @@ function trip(title: string, days: readonly DayPlan[]): Trip {
     centre: null,
     cityName: null,
     days,
+    revision: 0,
   };
 }
 

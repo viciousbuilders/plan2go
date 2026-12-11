@@ -3,6 +3,12 @@ import type { TravelMode } from "@/core/model/leg";
 /** What every one of these answers with. Null means it went through. */
 export interface EditOutcome {
   readonly error: string | null;
+  /**
+   * How many times the trip had been changed once this was written, which a
+   * page drawn from the trip at that count or later holds. Left out of one
+   * turned away, and of one whose server never said.
+   */
+  readonly revision?: number;
 }
 
 /**

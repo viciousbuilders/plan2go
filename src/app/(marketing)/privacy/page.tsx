@@ -99,9 +99,12 @@ export default function PrivacyPage() {
 
       <Section title="Your browser">
         <p>
-          plan2go sets no cookies. It keeps one thing in your browser, how wide you made the panel
-          beside the map. The map itself comes to you straight from Google, which sees your
-          internet address and the part of the map you look at, and may set cookies of its own.
+          plan2go sets no cookies. It keeps two things in your browser: how wide you made the
+          panel beside the map, and any change you made to a trip that has not reached plan2go
+          yet, such as one made with the connection down. That change is kept in the tab you made
+          it in, until it has been sent or you close the tab, and never with your editing link.
+          The map itself comes to you straight from Google, which sees your internet address and
+          the part of the map you look at, and may set cookies of its own.
         </p>
       </Section>
 

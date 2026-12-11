@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
 import { reportFailure } from "@/app/report-failure";
@@ -10,11 +9,9 @@ import { prismaTripRepository } from "@/server/repositories/prisma-trip-reposito
 import { PLACE_LOOK_UP_FAILED } from "@/server/trips/look-up-place";
 import { setDayEndpoint } from "@/server/trips/set-day-endpoint";
 import { travelProviderFor } from "./travel";
+import type { SaveAnswer } from "./save-answer";
+import { DAY_GONE, turnedAway, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
-
-export interface DayEndpointState {
-  readonly error: string | null;
-}
 
 const endpointSchema = z.object({
   slug: z.string().min(1).max(80),
@@ -35,7 +32,7 @@ const endpointSchema = z.object({
  * yours are given the same sentence on purpose: telling them apart would turn
  * this into a way to test slugs.
  */
-export async function setDayEndpointAction(input: unknown): Promise<DayEndpointState> {
+export async function setDayEndpointAction(input: unknown): Promise<SaveAnswer> {
   const refusal = await saveRefusal();
   if (refusal !== null) {
     return { error: refusal };
@@ -52,8 +49,9 @@ export async function setDayEndpointAction(input: unknown): Promise<DayEndpointS
   }
 
   const { editKey, ...rest } = parsed.data;
+  const editKeyHash = hashEditKey(editKey);
   const result = await setDayEndpoint(
-    { ...rest, editKeyHash: hashEditKey(editKey) },
+    { ...rest, editKeyHash },
     prismaTripRepository,
     createGooglePlacesProvider({ apiKey }),
     travelProviderFor,
@@ -69,12 +67,8 @@ export async function setDayEndpointAction(input: unknown): Promise<DayEndpointS
     };
   }
   if (result.status === "refused") {
-    return {
-      error:
-        "This trip is not yours to change. Ask whoever sent you the link to change it, or start your own trip.",
-    };
+    return turnedAway(rest.slug, editKeyHash, DAY_GONE);
   }
 
-  revalidatePath(`/t/${parsed.data.slug}`, "layout");
-  return { error: null };
+  return written(rest.slug);
 }

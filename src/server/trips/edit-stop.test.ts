@@ -62,6 +62,7 @@ function tripOf(days: readonly DayPlan[]): Trip {
     centre: null,
     cityName: null,
     days,
+    revision: 0,
   };
 }
 
@@ -89,6 +90,7 @@ function repositoryFor(
     repository: {
       findBySlug: () => Promise.resolve(trip),
       findEditKeyHash: unstubbed,
+      findRevision: unstubbed,
       findPlaceByProviderId: unstubbed,
       create: unstubbed,
       updateSettings: unstubbed,
