@@ -209,7 +209,9 @@ paper and ink.
 - **rule:** hairlines and card borders, drawn as ink at low opacity so one value works
   over all three surfaces.
 - **rule-strong:** the border of a control under the pointer, and dashed outlines.
-- **ink, ink-muted, ink-faint:** primary text, secondary text, and placeholders.
+- **ink, ink-muted, ink-faint:** primary text, secondary text, and placeholders. An
+  address is secondary text wherever it is drawn: faint ink, which reads at 3.7:1 on
+  the cards and the ends' sage, is under the 4.5:1 that text at the meta step needs.
 - **terracotta:** the accent. 100 and 200 are tinted fills, 200 being the conflict block
   and the error block, the base is the accent itself, 300 is the edge of an export choice
   that is on, 600 is hover, 700 is pressed and is the step to use for accent coloured
@@ -1001,10 +1003,12 @@ as they are at rest. The picker is the same two columns the stay opens,
 hanging from the button's right end, its chosen rows filled in the 800 of the same
 colour with the digits in `paper`, sage under a start and the accent's under a first
 stop, and the row under the pointer in its 100. The button takes
-exactly the room the plain time takes: the time's own line height, with 1px of padding
-and 1px of edge, drawn in nothing, above and below given back by a 2px margin, so the
-time sits where a
-reader's plain time does and nothing else on the card or the row moves. Across, the
+exactly the room the plain time takes: it is 24px tall, the least a pointer's target
+may be, with the time in its middle, its edge drawn in nothing, and all it adds over
+the time's own line height given back by its margin, half above and half below, so
+the time sits where a reader's plain time does. The tools under it stand 5px under
+the times rather than 2px, clear of what the button adds, so the two are never one
+press apart; nothing else on the card or the row moves. Across, the
 whole times line is 7px apart as it is seen: the button's side to the time, the time to
 the chevron, the chevron to the button's side, that to the arrow, and the arrow to the
 next time.

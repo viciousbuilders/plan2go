@@ -245,7 +245,10 @@ function Anchor({
           place when it was pressed was a change nobody asked for. */}
       <div className="min-w-0 self-start">
         <p className="break-words font-display text-place text-ink">{endpoint.place.name}</p>
-        <p className="mt-[3px] break-words text-meta text-ink-faint">
+        {/* Secondary text, as a stop's address is: ink-faint, which is for
+            placeholders, read at 3.7:1 on the row's sage, under the 4.5 text
+            this size needs. */}
+        <p className="mt-[3px] break-words text-meta text-ink-muted">
           {endpoint.place.address ?? fallback}
         </p>
         {/* The same line a stop card carries, in the same words and the same
@@ -269,7 +272,13 @@ function Anchor({
           glyph stands for is its name and its tooltip, so it is read out and
           can be hovered for. Drawn at 55 percent until the row is under the
           pointer, or the tools themselves are, as a card's tools are. */}
-      <div className="flex flex-none flex-col items-end gap-[2px] self-start">
+      {/* The tools stand 5px under a time that can be set, clear of the 24px
+          its pill takes, and 2px under one that is only read, as on a card. */}
+      <div
+        className={`flex flex-none flex-col items-end self-start ${
+          (setTime ?? null) === null ? "gap-[2px]" : "gap-[5px]"
+        }`}
+      >
         {setTime ?? (
           <p
             className={`font-display text-time whitespace-nowrap text-terracotta-700 tabular-nums ${

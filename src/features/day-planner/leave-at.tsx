@@ -73,16 +73,26 @@ const TRIGGER =
  * times in. On the start's sage pill that is sage, picker and all; on a first
  * stop's terracotta block, with no start, it is the accent.
  */
+/**
+ * A desk's pill is twenty four tall, the least a pointer's target may be
+ * (WCAG 2.2, 2.5.8), with the time in the middle of it. What that adds over
+ * the time's line and its two pixels is given back by a margin of its own,
+ * half of it above and half below, so the time still lands where a plain one
+ * does. The tools under it stand clear of what it adds (see where the cards
+ * and the ends' rows hold it).
+ */
+const DESK_TARGET = "min-h-6 -my-[calc((24px_-_1lh)/2_-_2px)]";
+
 const LOOKS = {
   deskStart: {
-    type: "gap-[5px] pr-[4px] pl-[6px] font-display text-time",
+    type: `gap-[5px] pr-[4px] pl-[6px] font-display text-time ${DESK_TARGET}`,
     closed: "border-transparent text-sage-800 hover:bg-sage-200",
     open: "border-transparent bg-sage-200 text-sage-800",
     chevron: "text-sage-800",
     picker: "sage",
   },
   deskStop: {
-    type: "gap-[5px] pr-[4px] pl-[6px] font-display text-time",
+    type: `gap-[5px] pr-[4px] pl-[6px] font-display text-time ${DESK_TARGET}`,
     closed: "border-transparent text-terracotta-700 hover:bg-terracotta-200",
     open: "border-transparent bg-terracotta-200 text-terracotta-700",
     chevron: "text-terracotta-700/65",

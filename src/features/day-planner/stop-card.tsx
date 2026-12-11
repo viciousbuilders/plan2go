@@ -617,11 +617,18 @@ export function StopCard({
                 stops are what the page is made of, as an empty day's words are. */}
             <h2 className="min-w-0 font-display text-place text-ink">{stop.placeName}</h2>
             {address === null ? null : (
-              <p className="min-w-0 text-meta text-ink-faint">{address}</p>
+              // Secondary text, as an address is everywhere else: ink-muted
+              // reads at 5.5:1 on the card, ink-faint, which is for
+              // placeholders, at 3.7, under the 4.5 text this size needs.
+              <p className="min-w-0 text-meta text-ink-muted">{address}</p>
             )}
           </div>
 
-          <div className="flex flex-none flex-col items-end gap-[2px]">
+          {/* The tools stand 5px under a time that can be set, clear of the
+              24px its pill takes, and 2px under one that is only read. */}
+          <div
+            className={`flex flex-none flex-col items-end ${leaveAt === null ? "gap-[2px]" : "gap-[5px]"}`}
+          >
             {/* Read, never set, but for one: every time on the day follows
                 from when it leaves, worked out through the legs and the stays,
                 so the one clock to change is that one, set where it shows.
