@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { formatDuration, MINUTES_PER_HOUR } from "@/core/time/minutes";
+import { afterPress } from "@/ui/after-press";
 import { ChevronDownIcon, ChevronUpIcon, HourglassIcon } from "@/ui/icons";
 import { useDropPanel } from "@/ui/use-drop-panel";
 import { useOutsidePress } from "@/ui/use-outside-press";
@@ -37,15 +38,13 @@ const MINUTES = Array.from({ length: 12 }, (_unused, step) => step * 5);
  * always was.
  */
 const TRIGGER =
-  "flex h-8 items-center gap-2 rounded-pill border bg-transparent pr-[10px] pl-3 text-small/none font-semibold text-ink tabular-nums hover:border-terracotta disabled:opacity-45 disabled:hover:border-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
+  "flex h-8 items-center gap-2 rounded-pill border bg-transparent pr-[10px] pl-3 text-small/none font-semibold text-ink tabular-nums hover:border-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
 
 interface StayPickerProps {
   /** For the name the control is read out by: the time is at somewhere. */
   readonly placeName: string;
   /** How long the stop lasts, in whole minutes. */
   readonly value: number;
-  /** While the last choice is still being written down. */
-  readonly disabled: boolean;
   readonly onChoose: (minutes: number) => void;
 }
 
@@ -59,18 +58,19 @@ interface StayPickerProps {
  * Nothing is written while a stay is still being chosen. The picker writes
  * when it closes, so an afternoon picked as an hour and then a minute is one
  * trip to the server rather than two, and one set of times worked out rather
- * than two.
+ * than two. The day after the stop moves as it closes, and the pill can be
+ * opened again at once.
  */
-export function StayPicker({ placeName, value, disabled, onChoose }: StayPickerProps) {
+export function StayPicker({ placeName, value, onChoose }: StayPickerProps) {
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
 
-  // A stay that came back from the server is what the pill shows, unless the
-  // picker is open on a choice that has not been written yet, which must not
-  // be snatched back by the save that went before it.
+  // The stay the day has is what the pill shows, and goes back to if a choice
+  // is refused, unless the picker is open on another that has not been written
+  // yet, which must not be snatched back by the one that went before it.
   if (seen !== value) {
     setSeen(value);
     if (!open) {
@@ -81,11 +81,17 @@ export function StayPicker({ placeName, value, disabled, onChoose }: StayPickerP
   const hour = Math.floor(draft / MINUTES_PER_HOUR);
   const minute = draft % MINUTES_PER_HOUR;
 
-  /** Setting the stay to what it already was is not a change worth a write. */
-  const close = (): void => {
+  /**
+   * Setting the stay to what it already was is not a change worth a write. The
+   * day moves as a new one is written, so closed by a press on something else
+   * it is written once that press has landed.
+   */
+  const close = (by?: Event): void => {
     setOpen(false);
     if (draft !== value) {
-      onChoose(draft);
+      afterPress(by, () => {
+        onChoose(draft);
+      });
     }
   };
 
@@ -99,7 +105,6 @@ export function StayPicker({ placeName, value, disabled, onChoose }: StayPickerP
         ref={trigger}
         aria-haspopup="dialog"
         aria-expanded={open}
-        disabled={disabled}
         // Said under the pointer in the words it is read out with, since "1
         // hr" on a card of times does not say whose hour it is. On the button
         // alone, so the columns it opens do not say it over every choice.

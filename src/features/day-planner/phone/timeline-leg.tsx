@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef } from "react";
 import { formatDistance } from "@/core/model/distance";
 import type { TravelMode } from "@/core/model/leg";
 import type { ComputedLeg } from "@/core/time/compute-day";
@@ -11,12 +11,18 @@ import { Unfolding } from "@/ui/fold";
 import { usePhoneSheet } from "@/ui/use-phone-sheet";
 import type { LegOption, PlannedLeg } from "../compute-trip";
 import type { DayActions } from "../day-actions";
-import { MODE_ICON, MODE_WORDS, WORKING_OUT_THE_WAY } from "../leg-marks";
+import { LAST_KNOWN, MODE_ICON, MODE_WORDS, WORKING_OUT_THE_WAY } from "../leg-marks";
+import { useRefusal } from "../unsaved/use-refusal";
 
 interface TimelineLegProps {
   readonly leg: ComputedLeg;
   /** Every way of covering this leg, and which one the day is using. */
   readonly planned: PlannedLeg;
+  /**
+   * Whether it is set out on at another moment than it was answered for, so
+   * what public transport takes is the last time known, and being asked again.
+   */
+  readonly retimed: boolean;
   /** Null for a reader who holds no edit token, who is shown the ways and no choice. */
   readonly onChange: DayActions["changeLegMode"] | null;
 }
@@ -54,12 +60,13 @@ function took(minutes: number, rough: boolean): string {
 function Way({
   option,
   chosen,
-  disabled,
+  lastKnown,
   onPick,
 }: {
   readonly option: LegOption;
   readonly chosen: boolean;
-  readonly disabled: boolean;
+  /** Whether how long it takes is the last time known, and being worked out again. */
+  readonly lastKnown: boolean;
   /** Null for a reader, who is shown the ways and chooses none of them. */
   readonly onPick: (() => void) | null;
 }) {
@@ -92,7 +99,11 @@ function Way({
       {unavailable ? (
         <span className="shrink-0 text-small/none font-semibold text-ink-muted">Unavailable</span>
       ) : (
-        <span className="shrink-0 font-display text-lead/none font-semibold whitespace-nowrap text-ink tabular-nums">
+        <span
+          className={`shrink-0 font-display text-lead/none font-semibold whitespace-nowrap text-ink tabular-nums ${
+            lastKnown ? LAST_KNOWN : ""
+          }`}
+        >
           {took(option.durationMinutes ?? 0, option.rough)}
         </span>
       )}
@@ -106,7 +117,7 @@ function Way({
     <button
       type="button"
       onClick={onPick}
-      disabled={disabled || unavailable}
+      disabled={unavailable}
       aria-pressed={isChosen}
       className={`${shape} disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta`}
     >
@@ -126,18 +137,18 @@ function Way({
  * way as settled, and "Change" on the pill for someone who may edit. Only the
  * pill opens anything: pressed, the ways
  * of covering the same ground come up from the foot of the window in a sheet,
- * one row each. For someone who may edit, choosing one puts it on the day and
- * lets the sheet go once the new times are worked out, since the day under
- * the sheet cannot be seen to change while it is up.
+ * one row each. For someone who may edit, choosing one puts it on the day, with
+ * the times it moves, and lets the sheet go at once, since the day under the
+ * sheet cannot be seen to change while it is up.
  *
  * The leg's link to its live times in Google Maps, and the sentence saying a
  * time is a guess, are in the sheet with the ways, where there is room for
  * them; the leg is one line on the thread.
  */
-export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
+export function TimelineLeg({ leg, planned, retimed, onChange }: TimelineLegProps) {
   const sheet = usePhoneSheet();
-  const [error, setError] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
+  const row = useRef<HTMLDivElement | null>(null);
+  const refusal = useRefusal(row);
   const pill = useRef<HTMLButtonElement | null>(null);
   const dialog = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
@@ -159,20 +170,13 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
   };
 
   const choose = (mode: TravelMode): void => {
-    if (onChange === null || saving) {
+    if (onChange === null) {
       return;
     }
-    if (mode === planned.chosen) {
-      close();
-      return;
+    if (mode !== planned.chosen) {
+      onChange({ stopId: stopIdOf(planned), mode }, refusal.asked());
     }
-    startSaving(async () => {
-      const outcome = await onChange({ stopId: stopIdOf(planned), mode });
-      setError(outcome.error);
-      if (outcome.error === null) {
-        close();
-      }
-    });
+    close();
   };
 
   const Icon = MODE_ICON[leg.mode];
@@ -180,6 +184,8 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
   const anyWay = planned.options.some((option) => option.durationMinutes !== null);
   /** The way in use was not found by the provider, so its time is a guess from the distance. */
   const rough = planned.options.some((option) => option.mode === leg.mode && option.rough);
+  /** The way in use runs to a timetable, and is being looked up again for when it is now caught. */
+  const faint = retimed && leg.mode === "transit" ? LAST_KNOWN : "";
   /**
    * How long and how far as one quiet run of words, "14 min · 1.2 km", as a
    * desk's leg says them after the way's pill.
@@ -207,7 +213,7 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
       aria-expanded={sheet.up}
       title={onChange === null ? undefined : "Change how you get there"}
       onClick={() => {
-        setError(null);
+        refusal.clear();
         sheet.open();
       }}
       className={`flex h-8 shrink-0 items-center gap-2 rounded-pill border pr-[10px] pl-3 text-small/none font-semibold whitespace-nowrap text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
@@ -222,7 +228,7 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
   );
 
   return (
-    <div>
+    <div ref={row}>
       {/* One line hung on the thread, twelve above and below a 32px pill,
           the disc level with the pill's middle when the time goes under it.
           Positioned so the disc paints over the day's thread, which shows
@@ -240,7 +246,9 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
           {covered ? (
             <>
               {opener(MODE_WORDS[leg.mode])}
-              <span className="text-body/none whitespace-nowrap text-ink-muted tabular-nums">
+              <span
+                className={`text-body/none whitespace-nowrap text-ink-muted tabular-nums ${faint}`}
+              >
                 {facts}
               </span>
             </>
@@ -250,7 +258,7 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
                   name that way as if it were settled: it says what was not
                   found, and for someone who may edit, the sheet offers the
                   ways that run. A reader gets the words alone, as on a desk. */}
-              <span className="text-small text-ink-muted">
+              <span className={`text-small text-ink-muted ${faint}`}>
                 {anyWay
                   ? `No ${MODE_WORDS[leg.mode].toLowerCase()} at this time`
                   : "No way to get there"}
@@ -260,6 +268,17 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
           )}
         </div>
       </div>
+
+      {/* Why the way chosen went back, under the line it went back on and on
+          its pill's edge, since the sheet it was chosen in has gone. Up again
+          by then, the sheet says it. */}
+      <Unfolding value={sheet.up ? null : refusal.words} inSight>
+        {(words) => (
+          <Notice role="alert" className="mb-3 ml-[49px]">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
 
       {sheet.drawn ? (
         /* Over the whole window, the page dimmed under it, the sheet at the
@@ -311,7 +330,7 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
                   key={option.mode}
                   option={option}
                   chosen={option.mode === planned.chosen}
-                  disabled={saving}
+                  lastKnown={retimed && option.mode === "transit"}
                   onPick={
                     onChange === null
                       ? null
@@ -323,10 +342,7 @@ export function TimelineLeg({ leg, planned, onChange }: TimelineLegProps) {
               ))}
             </div>
 
-            {saving ? (
-              <p className="mt-3 px-[6px] text-micro text-ink-muted">Working out the new times.</p>
-            ) : null}
-            <Unfolding value={error}>
+            <Unfolding value={sheet.up ? refusal.words : null} inSight className="scroll-mb-4">
               {(words) => (
                 <Notice role="alert" className="mt-3">
                   {words}

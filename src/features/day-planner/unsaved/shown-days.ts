@@ -1,5 +1,5 @@
 import type { DayId, DayPlan } from "@/core/model/day";
-import type { LegResolution } from "@/core/model/leg";
+import type { LegResolution, TravelMode } from "@/core/model/leg";
 import type { LatLng } from "@/core/model/place";
 import type { Stop, StopId } from "@/core/model/stop";
 import { DEFAULT_STAY_MINUTES } from "@/core/model/stop";
@@ -7,9 +7,10 @@ import type { DayOrder } from "@/core/model/stop-order";
 import { withStopOrders } from "@/core/model/stop-order";
 import { computeDay } from "@/core/time/compute-day";
 import type { LegTarget } from "@/core/time/day-points";
-import { dayPoints, legTargets } from "@/core/time/day-points";
+import { legPoints, modeArrivingAt, pointPlace } from "@/core/time/day-points";
 import { legsWithNewEnds } from "@/core/time/relaid-legs";
 import type { PlannedDay, PlannedLeg } from "../compute-trip";
+import { directionsUrl } from "../directions-url";
 
 /** A place put on the end of a day, drawn as its stop before the server has looked it up. */
 export interface AddedStop {
@@ -30,13 +31,63 @@ export interface ArrangedStops {
   readonly orders: readonly DayOrder[];
 }
 
+/** A stop taken off its day. */
+export interface RemovedStop {
+  readonly kind: "removed";
+  readonly stopId: StopId;
+}
+
+/** An end taken off a day, which then starts at its first stop, or finishes at its last. */
+export interface RemovedEnd {
+  readonly kind: "end-removed";
+  readonly dayId: DayId;
+  readonly which: "start" | "end";
+}
+
+/** How long a stop is to last, in whole minutes. */
+export interface ChosenStay {
+  readonly kind: "stay";
+  readonly stopId: StopId;
+  readonly stayMinutes: number;
+}
+
+/** How one leg of a day is to be travelled. */
+export interface ChosenWay {
+  readonly kind: "way";
+  readonly dayId: DayId;
+  /** The stop the leg arrives at, or null for the leg out to where the day ends. */
+  readonly stopId: StopId | null;
+  readonly mode: TravelMode;
+}
+
+/** When a day is to leave, in minutes from local midnight. */
+export interface ChosenStart {
+  readonly kind: "leaves";
+  readonly dayId: DayId;
+  readonly startAtMinutes: number;
+}
+
 /** A change to the trip that is shown before it is saved. */
-export type UnsavedChange = AddedStop | ArrangedStops;
+export type UnsavedChange =
+  | AddedStop
+  | ArrangedStops
+  | RemovedStop
+  | RemovedEnd
+  | ChosenStay
+  | ChosenWay
+  | ChosenStart;
 
 /** What on a day nobody has worked out yet, because a change to it is still being saved. */
 export interface Waiting {
   /** The legs, by their place in the day's travel order, whose way and time are not known. */
   readonly legs: ReadonlySet<number>;
+  /**
+   * The legs set out on at another moment than they were answered for, or at
+   * one nobody knows yet. A walk or a drive takes as long as it did whenever it
+   * is made, but public transport runs to a timetable: what it took is the last
+   * answer known, and it is being asked about again.
+   */
+  readonly retimed: ReadonlySet<number>;
   /**
    * The stops whose times turn on one of those. Each is drawn with the times
    * it last had on this day, or with none if it was not on it.
@@ -106,17 +157,62 @@ export function addedStop(stopId: StopId, day: DayPlan, place: ChosenPlace): Add
   };
 }
 
-/** The days with one change made to them. The same days once the trip has caught up with it. */
+/** Something with one thing about it set, and the very same thing if that is how it is already. */
+function having<Thing, Key extends keyof Thing>(thing: Thing, key: Key, value: Thing[Key]): Thing {
+  return thing[key] === value ? thing : { ...thing, [key]: value };
+}
+
+/** A day with one of its stops changed, or taken off it for null. The same day if the stop is not on it. */
+function withStop(
+  day: DayPlan,
+  stopId: StopId,
+  change: (stop: Stop) => Stop | null,
+): DayPlan {
+  const at = day.stops.findIndex((stop) => stop.id === stopId);
+  const was = day.stops[at];
+  const now = was === undefined ? was : change(was);
+  if (now === was) {
+    return day;
+  }
+  const changed = now === null || now === undefined ? [] : [now];
+  return { ...day, stops: [...day.stops.slice(0, at), ...changed, ...day.stops.slice(at + 1)] };
+}
+
+/**
+ * The days with one change made to them. Each day it comes to nothing on is the
+ * same day, which is every one of them once the trip has caught up with it.
+ */
 function withChange(days: readonly DayPlan[], change: UnsavedChange): readonly DayPlan[] {
-  if (change.kind === "arranged") {
-    return withStopOrders(days, change.orders);
+  switch (change.kind) {
+    case "arranged":
+      return withStopOrders(days, change.orders);
+    case "added":
+      return days.some((day) => day.stops.some((stop) => stop.id === change.stop.id))
+        ? days
+        : days.map((day) =>
+            day.id === change.dayId ? { ...day, stops: [...day.stops, change.stop] } : day,
+          );
+    case "removed":
+      return days.map((day) => withStop(day, change.stopId, () => null));
+    case "stay":
+      return days.map((day) =>
+        withStop(day, change.stopId, (stop) => having(stop, "stayMinutes", change.stayMinutes)),
+      );
+    case "way":
+      return days.map((day) =>
+        day.id !== change.dayId
+          ? day
+          : change.stopId === null
+            ? having(day, "endTravelMode", change.mode)
+            : withStop(day, change.stopId, (stop) => having(stop, "travelMode", change.mode)),
+      );
+    case "leaves":
+      return days.map((day) =>
+        day.id === change.dayId ? having(day, "startAtMinutes", change.startAtMinutes) : day,
+      );
+    case "end-removed":
+      return days.map((day) => (day.id === change.dayId ? having(day, change.which, null) : day));
   }
-  if (days.some((day) => day.stops.some((stop) => stop.id === change.stop.id))) {
-    return days;
-  }
-  return days.map((day) =>
-    day.id === change.dayId ? { ...day, stops: [...day.stops, change.stop] } : day,
-  );
 }
 
 /** The stop a leg arrives at, or null for the leg out to where the day ends. */
@@ -124,6 +220,10 @@ type Arrival = StopId | null;
 
 function arrivesAt(target: LegTarget): Arrival {
   return target.kind === "stop" ? target.stopId : null;
+}
+
+function targetOf(arrival: Arrival): LegTarget {
+  return arrival === null ? { kind: "day-end" } : { kind: "stop", stopId: arrival };
 }
 
 /** A day with the changes made to it so far, and the legs those have put in doubt. */
@@ -161,18 +261,26 @@ function afterChange(days: readonly Changed[], change: UnsavedChange): readonly 
   });
 }
 
-/** Whether the changes have come to nothing on a day: the stops drawn on it, in the same order, and no leg in doubt. */
-function asDrawn({ plan: { stops } }: PlannedDay, { plan, relaid }: Changed): boolean {
+/** Whether the changes have come to nothing on a day: everything on it as it was drawn, and no leg in doubt. */
+function asDrawn({ plan: drawn }: PlannedDay, { plan, relaid }: Changed): boolean {
   return (
     relaid.size === 0 &&
-    plan.stops.length === stops.length &&
-    plan.stops.every((stop, at) => stop === stops[at])
+    plan.start === drawn.start &&
+    plan.end === drawn.end &&
+    plan.startAtMinutes === drawn.startAtMinutes &&
+    plan.endTravelMode === drawn.endTravelMode &&
+    plan.stops.length === drawn.stops.length &&
+    plan.stops.every((stop, at) => stop === drawn.stops[at])
   );
 }
 
-/** What the provider answered for the way a leg is travelled, as the engine is given it. */
-function answerOf({ chosen, options }: PlannedLeg): LegResolution {
-  const option = options.find((one) => one.mode === chosen);
+/**
+ * What the provider answered for one way of travelling a leg, as the engine is
+ * given it. Every way was asked about when the leg was, so that they could be
+ * chosen between, and one only now chosen has its answer already.
+ */
+function answerOf({ options }: PlannedLeg, mode: TravelMode): LegResolution {
+  const option = options.find((one) => one.mode === mode);
   if (option === undefined || option.durationMinutes === null || option.distanceMeters === null) {
     return NOT_ANSWERED;
   }
@@ -196,7 +304,8 @@ function answerOf({ chosen, options }: PlannedLeg): LegResolution {
  * engine is run over the day with those answers, the same engine the server
  * runs, and every time before the first leg nobody has answered is exact and
  * final: a stop added to an empty day, or dragged to the top of one, has its
- * times at once. Past that leg nothing is certain. A stop there keeps the
+ * times at once, and so has a whole day walked and driven when it is set to
+ * leave an hour later. Past that leg nothing is certain. A stop there keeps the
  * times it last had, and the conflicts found with them, until the server has
  * answered, which is what this product shows while times are worked out.
  *
@@ -212,32 +321,64 @@ function workedOutSoFar(
   const answered = new Map(
     was.legs.map((leg, index) => [
       arrivesAt(leg.target),
-      { leg, setOutAt: was.computed.legs[index]?.departure?.epochMinutes },
+      { leg, setOut: was.computed.legs[index]?.departure ?? null },
     ]),
   );
-  const targets = legTargets(plan);
-  const kept = targets.map((target) => {
-    const at = arrivesAt(target);
-    return relaid.has(at) ? undefined : answered.get(at);
+  const travelled = legPoints(plan).map(({ from, to }) => {
+    const arrival = to.kind === "stop" ? to.stop.id : null;
+    return {
+      from: pointPlace(from),
+      to: pointPlace(to),
+      arrival,
+      mode: modeArrivingAt(to, plan),
+      /** The leg as it was last drawn, or undefined for one nobody has answered. */
+      last: relaid.has(arrival) ? undefined : answered.get(arrival),
+    };
   });
   const computed = computeDay({
     day: plan,
-    legs: kept.map((one) => (one === undefined ? NOT_ANSWERED : answerOf(one.leg))),
+    legs: travelled.map(({ last, mode }) =>
+      last === undefined ? NOT_ANSWERED : answerOf(last.leg, mode),
+    ),
   });
 
-  const legs = new Set(kept.flatMap((one, index) => (one === undefined ? [index] : [])));
-  const askedAgain = (index: number): boolean => {
-    const leg = computed.legs[index];
-    return leg?.mode === "transit" && leg.departure?.epochMinutes !== kept[index]?.setOutAt;
-  };
-
+  const shownLegs: PlannedLeg[] = [];
+  const legs = new Set<number>();
+  const retimed = new Set<number>();
   const stops = new Set<StopId>();
   let certain = true;
-  for (const [at, point] of dayPoints(plan).entries()) {
-    // The leg arriving at a point is one behind it, and nothing arrives at the first.
-    certain &&= !legs.has(at - 1) && !askedAgain(at - 1);
-    if (!certain && point.kind === "stop") {
-      stops.add(point.stop.id);
+  for (const [index, { from, to, arrival, mode, last }] of travelled.entries()) {
+    if (last === undefined) {
+      legs.add(index);
+      certain = false;
+      shownLegs.push({ target: targetOf(arrival), chosen: mode, options: [], directions: null });
+    } else {
+      const setsOut = computed.legs[index]?.departure ?? (certain ? null : last.setOut);
+      const moved = setsOut?.epochMinutes !== last.setOut?.epochMinutes;
+      if (moved || !certain) {
+        retimed.add(index);
+        certain &&= mode !== "transit";
+      }
+      shownLegs.push(
+        moved || mode !== last.leg.chosen
+          ? {
+              ...last.leg,
+              chosen: mode,
+              // To Google Maps as it is travelled now, rather than as it was.
+              directions: directionsUrl(
+                from,
+                to,
+                mode,
+                setsOut === null
+                  ? null
+                  : { epochMinutes: setsOut.epochMinutes, timeZone: plan.timeZone },
+              ),
+            }
+          : last.leg,
+      );
+    }
+    if (!certain && arrival !== null) {
+      stops.add(arrival);
     }
   }
 
@@ -268,17 +409,10 @@ function workedOutSoFar(
         ),
       ],
     },
-    legs: targets.map(
-      (target, index) =>
-        kept[index]?.leg ?? {
-          target,
-          chosen: computed.legs[index]?.mode ?? plan.endTravelMode,
-          options: [],
-          directions: null,
-        },
-    ),
+    legs: shownLegs,
     waiting: {
       legs,
+      retimed,
       stops,
       end: !certain,
       unplaced: new Set(plan.stops.flatMap((stop) => (unplaced.has(stop.id) ? [stop.id] : []))),
@@ -291,11 +425,12 @@ function workedOutSoFar(
  * them, oldest first, so a change is on the screen as it is made rather than
  * once it has been saved.
  *
- * A change is said as what it comes to, a stop on a day or a day in an order,
- * so one the server's days already carry changes nothing: the page drawn from
- * it can arrive before or after the change is let go of, and what is on the
- * screen is the same. A day nothing has changed on is the very day the server
- * drew, and with none changed the list is, so nothing is drawn again for it.
+ * A change is said as what it comes to, a stop on a day, a day in an order, a
+ * stay of two hours, so one the server's days already carry changes nothing:
+ * the page drawn from it can arrive before or after the change is let go of,
+ * and what is on the screen is the same. A day nothing has changed on is the
+ * very day the server drew, and with none changed the list is, so nothing is
+ * drawn again for it.
  */
 export function shownDays(
   days: readonly PlannedDay[],
@@ -325,6 +460,44 @@ export function placedStops({ plan, waiting }: ShownDay): readonly Stop[] {
   return waiting === undefined || waiting.unplaced.size === 0
     ? plan.stops
     : plan.stops.filter((stop) => !waiting.unplaced.has(stop.id));
+}
+
+/** The road each leg of a day takes, in travel order, or null for one whose shape nobody knows. */
+export function roadsOf({ legs }: PlannedDay): readonly (readonly LatLng[] | null)[] {
+  return legs.map((leg) => leg.options.find((option) => option.mode === leg.chosen)?.path ?? null);
+}
+
+function sameRoad(one: readonly LatLng[] | null, other: readonly LatLng[] | null): boolean {
+  return (
+    one === other ||
+    (one !== null &&
+      one.length === other?.length &&
+      one.every(({ lat, lng }, at) => lat === other[at]?.lat && lng === other[at]?.lng))
+  );
+}
+
+/**
+ * Whether two drawings of a day are one and the same on the map: the same
+ * places with the same numbers, joined in the same ways by the same roads. A
+ * longer stay moves every time after it and nothing on the map, which is then
+ * left as it is rather than drawn again and framed again for nothing.
+ */
+export function sameOnTheMap(one: ShownDay, other: ShownDay): boolean {
+  const marksOf = ({ plan, waiting }: ShownDay): string =>
+    JSON.stringify([
+      plan.id,
+      plan.city?.position,
+      [plan.start, plan.end].map((end) => [end?.place.id, end?.place.name, end?.place.position]),
+      plan.stops.map(({ id, place, travelMode }) => [id, place.name, place.position, travelMode]),
+      plan.endTravelMode,
+      [...(waiting?.legs ?? [])],
+      [...(waiting?.unplaced ?? [])],
+    ]);
+  const roads = roadsOf(other);
+  return (
+    marksOf(one) === marksOf(other) &&
+    roadsOf(one).every((road, at) => sameRoad(road, roads[at] ?? null))
+  );
 }
 
 /**

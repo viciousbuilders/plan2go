@@ -1,19 +1,20 @@
 "use client";
 
 import type { PointerEvent } from "react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef } from "react";
 import { formatDuration } from "@/core/time/minutes";
 import { CalendarIcon, ChevronDownIcon, ChevronUpIcon, ClockIcon, MinusIcon, PlusIcon } from "@/ui/icons";
 import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import type { DayPlan } from "@/core/model/day";
-import type { DayActions, EditOutcome } from "../day-actions";
+import type { Answer, DayActions } from "../day-actions";
 import { formatDayDate, formatDayTab } from "../format-day-date";
 import { formatDayTime } from "../format-day-time";
 import { hoursOn } from "../format-opening-hours";
 import { StopNote } from "../stop-note";
 import type { ShownDay } from "../unsaved/shown-days";
+import { useRefusal } from "../unsaved/use-refusal";
 
 /** What can be done to a stop from its sheet. */
 export type StopActions = Pick<DayActions, "setStay" | "setNote" | "moveStop" | "moveStopToDay">;
@@ -34,8 +35,8 @@ const STAY_STEP = 15;
 /** A whole day at most: a stay is part of a day, and the day has twenty-four hours. */
 const LONGEST_STAY = 24 * 60;
 
-/** How long the stepper waits after the last press before the stay is written. */
-const WRITE_AFTER_MS = 700;
+/** How long after the last press of the stepper the stay is written. */
+export const STAY_WRITTEN_AFTER_MS = 700;
 
 const ROW = "flex items-start gap-[10px] text-body font-medium text-ink tabular-nums";
 
@@ -70,12 +71,25 @@ const MOVE = `flex h-11 flex-1 items-center justify-center gap-2 rounded-pill bo
  */
 const DAY_CHIP = `flex h-11 shrink-0 items-center rounded-pill border-[1.5px] border-rule px-4 text-small/none font-semibold whitespace-nowrap text-ink tabular-nums ${PILL_HOVER} disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta lg:h-10`;
 
+/** Why something asked for in the sheet went back, under what it was asked for with. */
+function Refused({ words }: { readonly words: string | null }) {
+  return (
+    <Unfolding value={words} gap={16} inSight className="scroll-mb-6">
+      {(said) => (
+        <Notice role="alert" size="meta">
+          {said}
+        </Notice>
+      )}
+    </Unfolding>
+  );
+}
+
 /**
  * How long the stop lasts, stepped a quarter of an hour at a time, as design
  * 1b's page for a stop has it: "Stay for", a minus, the stay in the display
- * face, a plus. Each press shows at once and nothing is written until the
- * presses stop, so going from one hour to two is one write rather than four.
- * A stay still waiting to be written when the sheet goes is written then.
+ * face, a plus. Each press is on the day at once, with the times it moves, and
+ * nothing is written until the presses stop, so going from one hour to two is
+ * one write rather than four.
  */
 function StayStepper({
   placeName,
@@ -86,53 +100,8 @@ function StayStepper({
   readonly value: number;
   readonly onChoose: (minutes: number) => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  /** A stay pressed for and not written yet. */
-  const [held, setHeld] = useState(false);
-  const [seen, setSeen] = useState(value);
-
-  // A stay that came back from the server is what the stepper shows, unless
-  // presses since are waiting to be written, which it must not snatch back.
-  if (seen !== value) {
-    setSeen(value);
-    if (!held) {
-      setDraft(value);
-    }
-  }
-
-  const latest = useRef({ draft, held, value, onChoose });
-  useEffect(() => {
-    latest.current = { draft, held, value, onChoose };
-  });
-
-  useEffect(() => {
-    if (!held) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setHeld(false);
-      if (latest.current.draft !== latest.current.value) {
-        latest.current.onChoose(latest.current.draft);
-      }
-    }, WRITE_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [held, draft]);
-
-  useEffect(
-    () => () => {
-      const last = latest.current;
-      if (last.held && last.draft !== last.value) {
-        last.onChoose(last.draft);
-      }
-    },
-    [],
-  );
-
   const step = (by: number): void => {
-    setDraft((now) => Math.min(LONGEST_STAY, Math.max(0, now + by)));
-    setHeld(true);
+    onChoose(Math.min(LONGEST_STAY, Math.max(0, value + by)));
   };
 
   return (
@@ -143,7 +112,7 @@ function StayStepper({
         onClick={() => {
           step(-STAY_STEP);
         }}
-        disabled={draft <= 0}
+        disabled={value <= 0}
         aria-label={`Less time at ${placeName}`}
         className={STEP}
       >
@@ -153,14 +122,14 @@ function StayStepper({
         aria-live="polite"
         className="min-w-[92px] text-center font-display text-place text-ink tabular-nums"
       >
-        {formatDuration(draft)}
+        {formatDuration(value)}
       </span>
       <button
         type="button"
         onClick={() => {
           step(STAY_STEP);
         }}
-        disabled={draft >= LONGEST_STAY}
+        disabled={value >= LONGEST_STAY}
         aria-label={`More time at ${placeName}`}
         className={STEP}
       >
@@ -187,11 +156,6 @@ interface StopDetailsProps {
    * and null once nothing is. Never under a finger, which has no hover.
    */
   readonly onAim: (aim: MoveAim | null) => void;
-  /**
-   * Told why a move was refused when the sheet had gone by the time the answer
-   * came, and could not say so itself.
-   */
-  readonly onRefused: (words: string) => void;
 }
 
 /**
@@ -218,10 +182,11 @@ export function StopDetails({
   actions,
   leaving,
   onAim,
-  onRefused,
 }: StopDetailsProps) {
-  const [error, setError] = useState<string | null>(null);
-  const [, startWriting] = useTransition();
+  const details = useRef<HTMLDivElement | null>(null);
+  const note = useRefusal(details);
+  const stay = useRefusal(details);
+  const moves = useRefusal(details);
   const watchDays = useScrollBar("x");
 
   /**
@@ -240,7 +205,10 @@ export function StopDetails({
     [],
   );
 
-  /** Whether the sheet is still here to be read, for the answer to a move made from it. */
+  /**
+   * Whether the sheet is still here to be read, for the answer to something
+   * asked for in it. On its way out it can be seen for a moment, and not read.
+   */
   const here = useRef(false);
   useEffect(() => {
     here.current = !leaving;
@@ -248,6 +216,10 @@ export function StopDetails({
       here.current = false;
     };
   }, [leaving]);
+  const saidHere =
+    (answer: Answer): Answer =>
+    (error) =>
+      here.current && answer(error);
 
   const index = day.computed.stops.findIndex((stop) => stop.stopId === stopId);
   const stop = day.computed.stops[index];
@@ -270,33 +242,12 @@ export function StopDetails({
       ? `${dayName} · time not known`
       : `${dayName} · arrive ${formatDayTime(stop.arrival)}, leave ${formatDayTime(stop.departure)}`;
 
-  const write = (change: () => Promise<{ readonly error: string | null }>): void => {
-    startWriting(async () => {
-      setError((await change()).error);
-    });
-  };
-
   /**
    * A move is made as it is pressed, so the pills are there for the next one
-   * at once, and the stop can be taken three places up in three presses. A
-   * refusal, when it comes, is said under them, and by the planner if the
-   * sheet has been put away meanwhile.
+   * at once, and the stop can be taken three places up in three presses.
    */
-  const moved = (asked: Promise<EditOutcome>): void => {
-    setError(null);
-    void asked.then((outcome) => {
-      if (here.current) {
-        setError(outcome.error);
-      } else if (outcome.error !== null) {
-        onRefused(outcome.error);
-      }
-    });
-  };
-
   const move = (toPosition: number): void => {
-    if (actions !== null) {
-      moved(actions.moveStop({ stopId, toPosition }));
-    }
+    actions?.moveStop({ stopId, toPosition }, saidHere(moves.asked()));
   };
 
   /**
@@ -304,11 +255,10 @@ export function StopDetails({
    * goes. The sheet stays on the stop, which is now on that day, and says so.
    */
   const moveTo = (other: DayPlan): void => {
-    if (actions !== null) {
-      moved(
-        actions.moveStopToDay({ stopId, dayId: other.id, toPosition: other.stops.length }),
-      );
-    }
+    actions?.moveStopToDay(
+      { stopId, dayId: other.id, toPosition: other.stops.length },
+      saidHere(moves.asked()),
+    );
   };
 
   /** Whether a desk draws anything here: one of the two ways of moving the stop. */
@@ -339,7 +289,7 @@ export function StopDetails({
   };
 
   return (
-    <div className={`flex flex-col gap-4 ${movable ? "" : "lg:hidden"}`}>
+    <div ref={details} className={`flex flex-col gap-4 ${movable ? "" : "lg:hidden"}`}>
       <ul className="flex flex-col gap-3 lg:hidden">
         {hours === null ? null : (
           <li className={ROW}>
@@ -367,14 +317,18 @@ export function StopDetails({
           onSave={
             actions === null
               ? null
-              : (note) => {
-                  write(() => actions.setNote({ stopId, note }));
+              : (written) => {
+                  const answer = saidHere(note.asked());
+                  void actions
+                    .setNote({ stopId, note: written })
+                    .then(({ error }) => answer(error));
                 }
           }
           // As wide as the sheet, a finger's row rather than the words' width.
           offerClassName="min-h-10 self-stretch"
         />
       </div>
+      <Refused words={note.words} />
 
       {actions === null ? null : (
         <div className="lg:hidden">
@@ -382,11 +336,12 @@ export function StopDetails({
             placeName={stop.placeName}
             value={stop.stayMinutes}
             onChoose={(stayMinutes) => {
-              write(() => actions.setStay({ stopId, stayMinutes }));
+              actions.setStay({ stopId, stayMinutes }, saidHere(stay.asked()));
             }}
           />
         </div>
       )}
+      <Refused words={stay.words} />
 
       {/* Headed as the other days are under it, so the two ways of moving
           the stop read as a pair: within this day, and to another one. */}
@@ -464,13 +419,7 @@ export function StopDetails({
         </div>
       )}
 
-      <Unfolding value={error} gap={16}>
-        {(words) => (
-          <Notice role="alert" size="meta">
-            {words}
-          </Notice>
-        )}
-      </Unfolding>
+      <Refused words={moves.words} />
     </div>
   );
 }

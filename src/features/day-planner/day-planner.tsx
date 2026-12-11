@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import type { PlannedDay } from "./compute-trip";
 import { DayDropContext } from "./day-drop";
@@ -10,6 +10,7 @@ import type { EndpointRef } from "./day-itinerary";
 import { DayItinerary } from "./day-itinerary";
 import { DayTabs } from "./day-tabs";
 import type { ShownDay } from "./unsaved/shown-days";
+import { useRefusal } from "./unsaved/use-refusal";
 import { GUTTER, HEADING_BAND, HEADING_BODY, HEADING_DATES } from "@/ui/panel-heading";
 import type { DayActions, EditOutcome } from "./day-actions";
 import { formatDateRange, formatTripDates } from "@/core/time/date-range";
@@ -155,7 +156,9 @@ export function DayPlanner({
    * than as one taken off. It comes back if the move is refused.
    */
   const [sentAway, setSentAway] = useState<string | null>(null);
-  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const heading = useRef<HTMLDivElement | null>(null);
+  /** Why the last stop let go on a day in the strip came back, said under the strip. */
+  const refusal = useRefusal(heading);
 
   const carry = (stopId: string | null): void => {
     setCarried(stopId);
@@ -181,18 +184,16 @@ export function DayPlanner({
     if (actions === null || stopId === null || onto === undefined || onto === selected) {
       return;
     }
-    setLeaveError(null);
     setSentAway(stopId);
-    void actions
-      .moveStopToDay({ stopId, dayId: onto.plan.id, toPosition: onto.plan.stops.length })
-      .then((outcome) => {
-        setLeaveError(outcome.error);
-      });
+    actions.moveStopToDay(
+      { stopId, dayId: onto.plan.id, toPosition: onto.plan.stops.length },
+      refusal.asked(),
+    );
   };
 
   return (
     <DayDropContext
-      value={{ carrying: carried !== null, overDay, setOverDay, dropOnDay, refused: leaveError }}
+      value={{ carrying: carried !== null, overDay, setOverDay, dropOnDay, refused: refusal.words }}
     >
       {/* One block: the trip's name and the days. An editor gets both from
           the settings form, because the trip's name and dates are set there.
@@ -208,7 +209,10 @@ export function DayPlanner({
           paper, and goes up with it as it scrolls: nothing is stuck to the
           top of the window there, and what floats is the bar of views at
           its foot. */}
-      <div className={`relative shrink-0 pt-[14px] ${GUTTER} lg:z-20 lg:bg-paper-sunken max-lg:pt-4`}>
+      <div
+        ref={heading}
+        className={`relative shrink-0 pt-[14px] ${GUTTER} lg:z-20 lg:bg-paper-sunken max-lg:pt-4`}
+      >
         {settings ?? (
           <>
             <div className={HEADING_BAND}>

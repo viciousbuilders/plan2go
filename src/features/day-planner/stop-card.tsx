@@ -1,7 +1,7 @@
 "use client";
 
 import type { DragEvent, PointerEvent, ReactNode, RefObject } from "react";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Conflict } from "@/core/model/conflict";
 import type { ComputedStop } from "@/core/time/compute-day";
 import { formatDuration } from "@/core/time/minutes";
@@ -26,6 +26,7 @@ import {
   spansBeside,
   visibleBand,
 } from "./touch-carry";
+import { useRefusal } from "./unsaved/use-refusal";
 import { Notice } from "@/ui/notice";
 import { Fold, Unfolding } from "@/ui/fold";
 import { useFoldingValue } from "@/ui/use-folding";
@@ -61,9 +62,6 @@ export function useOnControl(card: RefObject<HTMLElement | null>): {
     },
   };
 }
-
-/** The one thing about this stop that is currently being written down. */
-type Busy = "stay" | "note" | "remove" | null;
 
 /**
  * A card being carried by a finger on its grip. Kept in a ref rather than in
@@ -297,9 +295,8 @@ export function StopCard({
   onDragEnd,
 }: StopCardProps) {
   const card = useRef<HTMLElement | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
-  const [busy, setBusy] = useState<Busy>(null);
+  /** Why the last thing set on the card went back, said at its foot. Nothing on it waits to be saved. */
+  const refusal = useRefusal(card);
   /**
    * Whether the pointer is over one of the card's controls rather than the
    * card itself. The stop's marker on the map stays lit all the same, since
@@ -308,29 +305,6 @@ export function StopCard({
   const { onControl, pointAt, leave } = useOnControl(card);
   /** The strip of days, which a card carried by a finger can be let go on too. */
   const dayDrop = useDayDrop();
-
-  /**
-   * Which of the card's own controls is waiting on the server, so only that
-   * one goes quiet.
-   *
-   * One flag for the whole card dimmed the time and the stay while a note was
-   * being written down, which reads as the card loading rather than as one
-   * thing in it being saved, and nothing about the note has any bearing on
-   * either of them.
-   */
-  const run = (
-    what: Busy,
-    change: () => Promise<{ readonly error: string | null }>,
-  ): void => {
-    if (saving) {
-      return;
-    }
-    setBusy(what);
-    startSaving(async () => {
-      setError((await change()).error);
-      setBusy(null);
-    });
-  };
 
   /**
    * Brought into the panel when the pointer finds it on the map, or a moving
@@ -738,12 +712,16 @@ export function StopCard({
                   >
                     <GripIcon size={TOOL_GLYPH.grip} />
                   </button>
+                  {/* The card goes as this is pressed, and the next one's
+                      cross comes up under the pointer, so the second press of
+                      a double press is never taken for one on that card. */}
                   <button
                     type="button"
-                    onClick={() => {
-                      run("remove", () => actions.removeStop({ stopId: stop.stopId }));
+                    onClick={(event) => {
+                      if (event.detail < 2) {
+                        actions.removeStop({ stopId: stop.stopId });
+                      }
                     }}
-                    disabled={busy === "remove"}
                     title="Remove"
                     aria-label={`Remove ${stop.placeName} from this day`}
                     className={TOOL}
@@ -768,9 +746,8 @@ export function StopCard({
             <StayPicker
               placeName={stop.placeName}
               value={stop.stayMinutes}
-              disabled={busy === "stay"}
-              onChoose={(minutes) => {
-                run("stay", () => actions.setStay({ stopId: stop.stopId, stayMinutes: minutes }));
+              onChoose={(stayMinutes) => {
+                actions.setStay({ stopId: stop.stopId, stayMinutes }, refusal.asked());
               }}
             />
           )}
@@ -795,13 +772,16 @@ export function StopCard({
               actions === null
                 ? null
                 : (written) => {
-                    run("note", () => actions.setNote({ stopId: stop.stopId, note: written }));
+                    const answer = refusal.asked();
+                    void actions
+                      .setNote({ stopId: stop.stopId, note: written })
+                      .then(({ error }) => answer(error));
                   }
             }
           />
         </div>
 
-        <Unfolding value={error ?? refused} gap={8}>
+        <Unfolding value={refusal.words ?? refused} gap={8} inSight className="scroll-mb-4">
           {(words) => <Notice role="alert">{words}</Notice>}
         </Unfolding>
 

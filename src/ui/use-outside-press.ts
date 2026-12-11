@@ -24,7 +24,9 @@ let openPanels = 0;
  * says, and a panel left up stood over whatever the keys came to next, the
  * front page's cities over its dates. Handed the newest `onOutside` each
  * render, since closing often writes down whatever was chosen in the panel,
- * and that changes as the reader chooses.
+ * and that changes as the reader chooses. It is told what closed the panel, for
+ * one whose closing moves the page, which lets a press finish first (see
+ * afterPress).
  *
  * Closed once for each time it opens. A press outside moves the focus too,
  * and both come before the panel has gone, so closing on each would have
@@ -45,7 +47,7 @@ let openPanels = 0;
 export function useOutsidePress(
   container: RefObject<HTMLElement | null>,
   open: boolean,
-  onOutside: () => void,
+  onOutside: (by: Event) => void,
 ): void {
   const latest = useRef(onOutside);
   useEffect(() => {
@@ -68,7 +70,7 @@ export function useOutsidePress(
         return;
       }
       closed = true;
-      latest.current();
+      latest.current(event);
     };
     const touched = (event: PointerEvent): void => {
       if (

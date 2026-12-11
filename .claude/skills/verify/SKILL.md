@@ -220,9 +220,19 @@ unsaved changes made to them.
 - A refusal is said where it was asked for if that can be seen, and otherwise in the
   corner, `[role="alert"].fixed`. The answer comes so fast for a spent budget that a
   sheet just closed is still sliding out.
-- The best check there is: a few dozen random adds, drags, moves to another day, removals
-  and notes with no waiting between them, then compare every day on the screen with a
-  fresh load of the same trip. Run it again with one save in five aborted.
+- The best check there is: a few dozen random adds, drags, moves to another day, removals,
+  stays, ways, leaving times, ends and notes with no waiting between them, then compare
+  every day on the screen with a fresh load of the same trip. Run it again with one save in
+  five aborted. `shown-days.test.ts` does the same without a browser, against the real
+  services: raise its count of seeds after any change to what is drawn as certain.
+- Nothing is disabled while it is saved, so a script waits for `[aria-busy="true"]` to go
+  from the list, never for a control to come back. Only public transport and what is after
+  it goes faint (`opacity-55`) when a time moves; walks and drives are exact at once.
+- A picker writes when it closes: press somewhere else, and not near a marker, since
+  pointing at one scrolls the list to its card. It writes after that press's mouse up.
+- A double press on a cross is told by the click's `detail`, so send the second with
+  `clickCount: 2`, as `mouse.dblclick` does; two plain clicks are two removals.
+- A phone's stay stepper is saved 700ms after its last press, as one change.
 - A page is drawn after its action has answered, in the same reply, and a second action
   sent before it is drawn keeps it from being drawn at all. That is why the line waits.
 

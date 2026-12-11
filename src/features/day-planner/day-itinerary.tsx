@@ -10,8 +10,7 @@ import { Fold } from "@/ui/fold";
 import { ClockIcon, CloseIcon, PencilIcon, PlusIcon } from "@/ui/icons";
 import { useFoldingList, useFoldingValue } from "@/ui/use-folding";
 import type { PlannedDay } from "./compute-trip";
-import type { DayActions, MoveRefused } from "./day-actions";
-import { moveRefused } from "./day-actions";
+import type { DayActions } from "./day-actions";
 import { useDayDrop } from "./day-drop";
 import { ENDS, MARKS, nearestPoint, useEndEdit } from "./day-ends";
 import { EmptyDay } from "./empty-day";
@@ -23,6 +22,7 @@ import { LAST_KNOWN } from "./leg-marks";
 import { LegRow, LegRowWaiting } from "./leg-row";
 import { AboutPlaceButton, StopCard, TOOL, TOOL_GLYPH, useOnControl } from "./stop-card";
 import type { Waiting } from "./unsaved/shown-days";
+import { useMoveRefusal } from "./unsaved/use-refusal";
 import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
 
@@ -157,7 +157,7 @@ function Anchor({
   /** Null for a reader who cannot change this end, or while its picker is open. */
   readonly onChange: (() => void) | null;
   readonly onRemove: (() => void) | null;
-  /** Whether a change to this end is being written down. */
+  /** Whether another place for this end is being looked up and written down. */
   readonly saving: boolean;
   /** Whether the pointer is on this place, here or on the map beside it. */
   readonly hovered: boolean;
@@ -175,9 +175,16 @@ function Anchor({
    */
   const { onControl, pointAt, leave } = useOnControl(row);
 
-  /** Brought into view when the map points at it, the way a card is. */
+  /**
+   * Brought into view when the map points at it, the way a card is, and only
+   * then. A day that ends where it started has two rows for the one place, and
+   * both are lit for a pointer on either: brought into view for that as well,
+   * the other row took the list away to itself, and the row being pointed at,
+   * with the time about to be set on it, out from under the pointer.
+   */
   useEffect(() => {
-    if (hovered) {
+    const onTheDay = row.current?.closest("[role='tabpanel']")?.matches(":hover") === true;
+    if (hovered && !onTheDay) {
       row.current?.scrollIntoView({ block: "nearest" });
     }
   }, [hovered]);
@@ -379,7 +386,8 @@ function EndpointSlot({
   readonly opened: EndpointRef | null;
   readonly onOpen: (endpoint: EndpointRef) => void;
 }) {
-  const { picking, setPicking, saving, error, write } = useEndEdit(which, actions);
+  const section = useRef<HTMLDivElement | null>(null);
+  const { picking, setPicking, saving, error, write, remove } = useEndEdit(which, actions, section);
   const words = ENDS[which];
   /**
    * The search for this end, put away by Cancel or Escape, hands the focus
@@ -387,7 +395,6 @@ function EndpointSlot({
    * itself, once that row is back: it went with the field it was in, and was
    * left nowhere. Put away by the focus going on, it stays where it went.
    */
-  const section = useRef<HTMLDivElement | null>(null);
   const refocus = useRef(false);
   useEffect(() => {
     if (picking || !refocus.current) {
@@ -414,7 +421,7 @@ function EndpointSlot({
           setTime={setTime}
           hours={hoursOn(endpoint.place, day)}
           onChange={actions === null || picking ? null : () => setPicking(true)}
-          onRemove={actions === null || picking ? null : () => write(null)}
+          onRemove={actions === null || picking ? null : remove}
           saving={saving}
           hovered={hoveredEndpointId === endpoint.place.id}
           /* This row and no other: a day that starts and ends at one place
@@ -470,8 +477,12 @@ function EndpointSlot({
           <button
             type="button"
             disabled={saving}
-            onClick={() => {
-              setPicking(true);
+            // Not for the second press of a double press on the cross that
+            // took the end off, which put this row under the pointer.
+            onClick={(event) => {
+              if (event.detail < 2) {
+                setPicking(true);
+              }
             }}
             className={ADD_ENDPOINT}
           >
@@ -493,7 +504,7 @@ function EndpointSlot({
 
       {/* Straight under the row it is about, and over the thread: past the
           thread it stood against the first stop, and read as that stop's. */}
-      <Unfolding value={error}>
+      <Unfolding value={error} inSight className="scroll-mb-4">
         {(words) => (
           <Notice role="alert" className={threadOn ? "mt-1" : "mt-1 mb-2"}>
             {words}
@@ -541,8 +552,9 @@ export function DayItinerary({
    */
   const [dragged, setDragged] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
+  const list = useRef<HTMLDivElement | null>(null);
   /** Why the last stop moved along the day went back, said on its own card. */
-  const [moveError, setMoveError] = useState<MoveRefused | null>(null);
+  const moves = useMoveRefusal(day.id, list);
   const dayDrop = useDayDrop();
   /** Whether a carried stop is over a day in the strip, where the cards are not what it lands on. */
   const overDay = dayDrop.overDay;
@@ -574,7 +586,9 @@ export function DayItinerary({
         key={day.id}
         value={day.startAtMinutes}
         clock={formatClock(computed.begins.minutesFromMidnight)}
-        onChoose={(startAtMinutes) => actions.setDayStart({ startAtMinutes })}
+        onChoose={(startAtMinutes, answer) => {
+          actions.setDayStart({ startAtMinutes }, answer);
+        }}
         look={day.start === null ? "deskStop" : "deskStart"}
       />
     );
@@ -603,6 +617,7 @@ export function DayItinerary({
       waiting: waiting?.stops.has(stop.stopId) === true,
       leg,
       legWaiting: leg !== undefined && waiting?.legs.has(leg.index) === true,
+      legRetimed: leg !== undefined && waiting?.retimed.has(leg.index) === true,
       planned: leg === undefined ? undefined : legs[leg.index],
       address: place?.address ?? null,
       note: notes.get(stop.stopId) ?? null,
@@ -649,15 +664,15 @@ export function DayItinerary({
     if (actions === null || rearranging || stopId === null || from === -1 || from === toIndex) {
       return;
     }
-    setMoveError(null);
-    void actions.moveStop({ stopId, toPosition: toIndex }).then((outcome) => {
-      setMoveError((said) => moveRefused(said, stopId, outcome));
-    });
+    actions.moveStop({ stopId, toPosition: toIndex }, moves.asked(stopId));
   };
 
   return (
     <div>
+      {/* Each by its day, so a search open on one, or why one went back, is
+          never carried to the next. */}
       <EndpointSlot
+        key={`start-${day.id}`}
         which="start"
         day={day}
         endpoint={day.start}
@@ -684,10 +699,11 @@ export function DayItinerary({
       )}
 
       {/* Faded whole only while the day changes places with another, when every
-          time on it is the other date's. After a stop is added or moved, what
-          is still being worked out says so for itself, and the rest is as sure
-          as it was and can go on being changed. */}
+          time on it is the other date's. After any other change, what is still
+          being worked out says so for itself, and the rest is as sure as it was
+          and can go on being changed. */}
       <div
+        ref={list}
         data-stop-list
         className={rearranging ? "opacity-55" : ""}
         aria-busy={rearranging || waiting !== undefined}
@@ -717,6 +733,7 @@ export function DayItinerary({
                 <LegRow
                   leg={row.leg}
                   planned={row.planned}
+                  retimed={row.legRetimed}
                   hovered={!going && hoveredLegIndex === row.leg.index}
                   onHover={onHoverLeg}
                   onChange={actions === null ? null : actions.changeLegMode}
@@ -744,7 +761,7 @@ export function DayItinerary({
                    in the search is added. A last card going keeps it as it
                    folds. */
                 onAddNext={row.last ? onFindPlace : null}
-                refused={moveError?.stopId === key ? moveError.words : null}
+                refused={moves.refused?.stopId === key ? moves.refused.words : null}
                 dragging={key === (going ? sentAway : dragged)}
                 dragOver={!going && overIndex === row.index && overDay === null}
                 aimed={!going && movingTo === row.index && dragged === null && !rearranging}
@@ -763,8 +780,10 @@ export function DayItinerary({
           <LegRowWaiting />
         ) : (
           <LegRow
+            key={day.id}
             leg={legToEnd}
             planned={plannedToEnd}
+            retimed={waiting?.retimed.has(legToEnd.index) === true}
             hovered={hoveredLegIndex === legToEnd.index}
             onHover={onHoverLeg}
             onChange={actions === null ? null : actions.changeLegMode}
@@ -777,6 +796,7 @@ export function DayItinerary({
       ) : null}
 
       <EndpointSlot
+        key={`end-${day.id}`}
         which="end"
         day={day}
         endpoint={day.end}

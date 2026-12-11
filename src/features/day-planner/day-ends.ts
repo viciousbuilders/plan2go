@@ -1,8 +1,10 @@
+import type { RefObject } from "react";
 import { useState, useTransition } from "react";
 import type { DayPlan } from "@/core/model/day";
 import type { LatLng } from "@/core/model/place";
 import { FlagIcon, HomeIcon } from "@/ui/icons";
 import type { DayActions } from "./day-actions";
+import { useRefusal } from "./unsaved/use-refusal";
 
 /**
  * How each end of the day is marked. The same sage for both, so they are one
@@ -25,7 +27,6 @@ export const ENDS = {
     remove: "Remove where the day starts",
     changePoint: "Change start point",
     removePoint: "Remove start point",
-    removingPoint: "Removing start point",
   },
   end: {
     add: "Add end point",
@@ -35,7 +36,6 @@ export const ENDS = {
     remove: "Remove where the day ends",
     changePoint: "Change end point",
     removePoint: "Remove end point",
-    removingPoint: "Removing end point",
   },
 } as const;
 
@@ -58,36 +58,52 @@ export function nearestPoint(day: DayPlan): LatLng | null {
 export interface EndEdit {
   readonly picking: boolean;
   readonly setPicking: (picking: boolean) => void;
-  /** Whether a change to this end is being written down. */
+  /** Whether a place chosen for this end is being looked up and written down. */
   readonly saving: boolean;
+  /** Why the last change to this end was turned away, or null. */
   readonly error: string | null;
-  /** The place chosen for this end, or null to take it off the day. */
-  readonly write: (providerPlaceId: string | null) => void;
+  /** The place chosen for this end. */
+  readonly write: (providerPlaceId: string) => void;
+  /** Takes this end off the day, as it is pressed. */
+  readonly remove: () => void;
 }
 
 /**
  * Changing one end of a day from a desk's row: the search that opens under
  * it, and the write that settles it. A phone's day finds an end in the search
  * on the map instead, and takes it off from the place's sheet. A reader who
- * cannot edit has no actions, and nothing is written for them.
+ * cannot edit has no actions, and nothing is written for them. `row` is what a
+ * refusal is said under.
  */
-export function useEndEdit(which: "start" | "end", actions: DayActions | null): EndEdit {
+export function useEndEdit(
+  which: "start" | "end",
+  actions: DayActions | null,
+  row: RefObject<HTMLElement | null>,
+): EndEdit {
   const [picking, setPicking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  const refusal = useRefusal(row);
 
-  const write = (providerPlaceId: string | null): void => {
+  const write = (providerPlaceId: string): void => {
     if (actions === null) {
       return;
     }
     setPicking(false);
     const change = actions.setDayEndpoint;
-    startSaving(async () => {
-      setError((await change({ which, providerPlaceId })).error);
-    });
+    const answer = refusal.asked();
+    startSaving(() => change({ which, providerPlaceId }, answer));
   };
 
-  return { picking, setPicking, saving, error, write };
+  return {
+    picking,
+    setPicking,
+    saving,
+    error: refusal.words,
+    write,
+    remove: () => {
+      actions?.removeDayEndpoint({ which }, refusal.asked());
+    },
+  };
 }
 
 /** What the search on the map says while it is finding one end of a day. */

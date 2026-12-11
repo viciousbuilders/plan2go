@@ -146,6 +146,8 @@ interface UnfoldingProps {
   readonly scope?: string;
   /** The gap what holds it keeps before it, folded in from and out to (see Fold). */
   readonly gap?: number;
+  /** Kept in sight as it unfolds (see Fold), for words that come when nobody is waiting for them. */
+  readonly inSight?: boolean;
   readonly className?: string;
   /** Draws it, from the words it is shown with, the last ones while it folds away. */
   readonly children: (value: string) => ReactNode;
@@ -158,13 +160,26 @@ interface UnfoldingProps {
  * where it stands. Kept in the page whether or not anything is shown, which
  * is what lets it fold away.
  */
-export function Unfolding({ value, scope = "", gap, className, children }: UnfoldingProps) {
+export function Unfolding({
+  value,
+  scope = "",
+  gap,
+  inSight,
+  className,
+  children,
+}: UnfoldingProps) {
   const folding = useFoldingValue(value, scope);
   if (folding.shown === null) {
     return null;
   }
   return (
-    <Fold className={className} fold={folding.fold} onDone={folding.done} gap={gap}>
+    <Fold
+      className={className}
+      fold={folding.fold}
+      onDone={folding.done}
+      gap={gap}
+      inSight={inSight}
+    >
       {children(folding.shown)}
     </Fold>
   );

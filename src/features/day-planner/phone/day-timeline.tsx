@@ -1,7 +1,7 @@
 "use client";
 
 import type { MouseEvent, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { Conflict } from "@/core/model/conflict";
 import { conflictsAtStop } from "@/core/model/conflict";
@@ -14,8 +14,7 @@ import { NoteIcon, PlusIcon, SearchIcon } from "@/ui/icons";
 import { useFoldingList, useFoldingValue } from "@/ui/use-folding";
 import type { PlannedDay } from "../compute-trip";
 import { ConflictNotices } from "../conflict-notice";
-import type { DayActions, MoveRefused } from "../day-actions";
-import { moveRefused } from "../day-actions";
+import type { DayActions } from "../day-actions";
 import { ENDS, MARKS } from "../day-ends";
 import type { EndpointRef } from "../day-itinerary";
 import { formatDayDate } from "../format-day-date";
@@ -23,6 +22,7 @@ import { formatDayTime } from "../format-day-time";
 import { LeaveAt } from "../leave-at";
 import { LAST_KNOWN } from "../leg-marks";
 import type { Waiting } from "../unsaved/shown-days";
+import { useMoveRefusal } from "../unsaved/use-refusal";
 import { Notice } from "@/ui/notice";
 import { TimelineLeg, TimelineLegWaiting } from "./timeline-leg";
 import type { StopCarry } from "./use-stop-carry";
@@ -534,7 +534,7 @@ export function DayTimeline({
 }: DayTimelineProps) {
   const dayRef = useRef<HTMLDivElement | null>(null);
   /** Why the last stop moved along the day went back, said on its own card. */
-  const [moveError, setMoveError] = useState<MoveRefused | null>(null);
+  const moves = useMoveRefusal(day.id, dayRef);
   /**
    * Puts the stop carried in another place in the day, the stops between
    * closing up, as on a desk: on the screen at once, and ready for the next.
@@ -543,13 +543,7 @@ export function DayTimeline({
    * into sight.
    */
   const move = (stopId: string, to: number): void => {
-    if (actions === null) {
-      return;
-    }
-    setMoveError(null);
-    void actions.moveStop({ stopId, toPosition: to }).then((outcome) => {
-      setMoveError((said) => moveRefused(said, stopId, outcome));
-    });
+    actions?.moveStop({ stopId, toPosition: to }, moves.asked(stopId));
   };
 
   /**
@@ -583,7 +577,9 @@ export function DayTimeline({
         key={day.id}
         value={day.startAtMinutes}
         clock={formatClock(computed.begins.minutesFromMidnight)}
-        onChoose={(startAtMinutes) => actions.setDayStart({ startAtMinutes })}
+        onChoose={(startAtMinutes, answer) => {
+          actions.setDayStart({ startAtMinutes }, answer);
+        }}
         align="left"
         look={day.start === null ? "stop" : "start"}
       />
@@ -677,6 +673,7 @@ export function DayTimeline({
       index,
       leg,
       legWaiting: leg !== undefined && waiting?.legs.has(leg.index) === true,
+      legRetimed: leg !== undefined && waiting?.retimed.has(leg.index) === true,
       planned: leg === undefined ? undefined : legs[leg.index],
       face: faceOf(stop),
     };
@@ -697,7 +694,12 @@ export function DayTimeline({
         node: row.legWaiting ? (
           <TimelineLegWaiting />
         ) : (
-          <TimelineLeg leg={row.leg} planned={row.planned} onChange={changeLeg} />
+          <TimelineLeg
+            leg={row.leg}
+            planned={row.planned}
+            retimed={row.legRetimed}
+            onChange={changeLeg}
+          />
         ),
       });
     }
@@ -725,7 +727,7 @@ export function DayTimeline({
         <TimelineStop
           position={row.index + 1}
           {...row.face}
-          refused={moveError?.stopId === key ? moveError.words : null}
+          refused={moves.refused?.stopId === key ? moves.refused.words : null}
           leaveAt={!going && row.index === 0 && day.start === null ? leaveAt : null}
           at={going ? null : row.index}
           look={look}
@@ -767,13 +769,19 @@ export function DayTimeline({
 
   if (legToEnd !== undefined && plannedToEnd !== undefined) {
     lines.push({
-      key: "leg-to-end",
+      // By its day, so why a way was turned away is never carried to the next.
+      key: `leg-to-end-${day.id}`,
       roomy: true,
       node:
         waiting?.legs.has(legToEnd.index) === true ? (
           <TimelineLegWaiting />
         ) : (
-          <TimelineLeg leg={legToEnd} planned={plannedToEnd} onChange={changeLeg} />
+          <TimelineLeg
+            leg={legToEnd}
+            planned={plannedToEnd}
+            retimed={waiting?.retimed.has(legToEnd.index) === true}
+            onChange={changeLeg}
+          />
         ),
     });
   }
@@ -814,8 +822,8 @@ export function DayTimeline({
     <>
       {/* Faded while the day changes places with another, under the line a
           desk says it with: every time on it is the other date's until the
-          new ones arrive. After a stop is added or moved, what is still being
-          worked out says so for itself, as on a desk. */}
+          new ones arrive. After any other change, what is still being worked
+          out says so for itself, as on a desk. */}
       <div
         ref={dayRef}
         className={`relative ${rearranging ? "opacity-55" : ""}`}

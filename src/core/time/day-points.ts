@@ -92,7 +92,8 @@ export function pointName(point: DayPoint): string {
   return pointPlace(point).name;
 }
 
-function pointPlace(point: DayPoint): Place {
+/** The place a point of the day is at. */
+export function pointPlace(point: DayPoint): Place {
   return point.kind === "stop" ? point.stop.place : point.endpoint.place;
 }
 

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TravelMode } from "@/core/model/leg";
 import type { DayOrder } from "@/core/model/stop-order";
 import type { EditOutcome } from "../day-actions";
-import type { Saves } from "./saves";
+import type { Saves, ShownChange } from "./saves";
 import { createSaves } from "./saves";
 import type { AddedStop } from "./shown-days";
 
@@ -69,15 +70,38 @@ function order(dayId: string, stopIds: string): readonly DayOrder[] {
   return [{ dayId, stopIds: [...stopIds] }];
 }
 
-/** What is on the screen ahead of the server: a stop by its name, an order as its stops. */
+function stay(stopId: string, stayMinutes: number): ShownChange {
+  return { kind: "stay", stopId, stayMinutes };
+}
+
+function way(stopId: string | null, mode: TravelMode): ShownChange {
+  return { kind: "way", dayId: "one", stopId, mode };
+}
+
+function removed(stopId: string): ShownChange {
+  return { kind: "removed", stopId };
+}
+
+/** What is on the screen ahead of the server: a stop by its name, an order as its stops, a choice as what it is. */
 function onScreen(saves: Saves): readonly string[] {
-  return saves
-    .state()
-    .unsaved.map((change) =>
-      change.kind === "added"
-        ? change.stop.id
-        : change.orders.map(({ dayId, stopIds }) => `${dayId}:${stopIds.join("")}`).join(" "),
-    );
+  return saves.state().unsaved.map((change) => {
+    switch (change.kind) {
+      case "added":
+        return change.stop.id;
+      case "arranged":
+        return change.orders.map(({ dayId, stopIds }) => `${dayId}:${stopIds.join("")}`).join(" ");
+      case "removed":
+        return `no ${change.stopId}`;
+      case "end-removed":
+        return `no ${change.which} on ${change.dayId}`;
+      case "stay":
+        return `${change.stopId} for ${String(change.stayMinutes)}`;
+      case "way":
+        return `${change.mode} to ${change.stopId ?? "the end"}`;
+      case "leaves":
+        return `${change.dayId} at ${String(change.startAtMinutes)}`;
+    }
+  });
 }
 
 beforeEach(() => {
@@ -92,7 +116,7 @@ describe("a change shown before it is saved", () => {
   it("is on the screen at once, until the page drawn from it has arrived", async () => {
     const saves = createSaves();
     const at = server();
-    const outcome = saves.save(() => at.take("zoo"), added("zoo"));
+    const outcome = saves.show(added("zoo"), () => at.take("zoo"));
 
     expect(at.sent).toEqual(["zoo"]);
     expect(onScreen(saves)).toEqual(["zoo"]);
@@ -110,8 +134,7 @@ describe("a change shown before it is saved", () => {
   it("is off the screen by the time whoever asked hears it was refused", async () => {
     const saves = createSaves();
     const at = server();
-    const heard = saves
-      .save(() => at.take("zoo"), added("zoo"))
+    const heard = saves.show(added("zoo"), () => at.take("zoo"))
       .then((outcome) => ({ outcome, screen: onScreen(saves) }));
 
     await at.reply(REFUSED);
@@ -122,10 +145,10 @@ describe("a change shown before it is saved", () => {
   it("is off the screen when the connection goes, and whoever asked is told", async () => {
     const saves = createSaves();
     const at = server();
-    const heard = expect(saves.save(() => at.take("zoo"), added("zoo"))).rejects.toThrow(
+    const heard = expect(saves.show(added("zoo"), () => at.take("zoo"))).rejects.toThrow(
       "The connection went.",
     );
-    const next = saves.save(() => at.take("park"), added("park"));
+    const next = saves.show(added("park"), () => at.take("park"));
 
     await at.hangUp();
     await heard;
@@ -140,8 +163,8 @@ describe("changes made one after another", () => {
   it("go out one at a time, each once the last one's page is on the screen", async () => {
     const saves = createSaves();
     const at = server();
-    void saves.save(() => at.take("zoo"), added("zoo"));
-    void saves.save(() => at.take("park"), added("park"));
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(added("park"), () => at.take("park"));
 
     expect(onScreen(saves)).toEqual(["zoo", "park"]);
     expect(at.sent).toEqual(["zoo"]);
@@ -159,9 +182,9 @@ describe("changes made one after another", () => {
   it("wait for the last one's page when they are made after its answer, too", async () => {
     const saves = createSaves();
     const at = server();
-    void saves.save(() => at.take("zoo"), added("zoo"));
+    void saves.show(added("zoo"), () => at.take("zoo"));
     await at.reply();
-    void saves.save(() => at.take("park"), added("park"));
+    void saves.show(added("park"), () => at.take("park"));
 
     expect(at.sent).toEqual(["zoo"]);
     saves.pageArrived();
@@ -171,8 +194,8 @@ describe("changes made one after another", () => {
   it("do not wait for ever for a page that never comes", async () => {
     const saves = createSaves();
     const at = server();
-    void saves.save(() => at.take("zoo"), added("zoo"));
-    void saves.save(() => at.take("park"), added("park"));
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(added("park"), () => at.take("park"));
 
     await at.reply();
     await vi.advanceTimersByTimeAsync(4999);
@@ -184,8 +207,8 @@ describe("changes made one after another", () => {
   it("do not wait for a page while somebody is watching a control for an answer", async () => {
     const saves = createSaves();
     const at = server();
-    void saves.save(() => at.take("zoo"), added("zoo"));
-    void saves.save(() => at.take("park"), added("park"));
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(added("park"), () => at.take("park"));
     void saves.save(() => at.take("note"));
 
     // The note holds every page up until it is answered, so nothing ahead of
@@ -216,8 +239,8 @@ describe("changes made one after another", () => {
   it("go on after one is refused", async () => {
     const saves = createSaves();
     const at = server();
-    void saves.save(() => at.take("zoo"), added("zoo"));
-    void saves.save(() => at.take("park"), added("park"));
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(added("park"), () => at.take("park"));
 
     await at.reply(REFUSED);
     expect(at.sent).toEqual(["zoo", "park"]);
@@ -227,10 +250,10 @@ describe("changes made one after another", () => {
   it("are said to be unsent until the last has gone out", async () => {
     const saves = createSaves();
     const at = server();
-    void saves.save(() => at.take("zoo"), added("zoo"));
+    void saves.show(added("zoo"), () => at.take("zoo"));
     expect(saves.state().unsent).toBe(false);
 
-    void saves.save(() => at.take("park"), added("park"));
+    void saves.show(added("park"), () => at.take("park"));
     expect(saves.state().unsent).toBe(true);
 
     await at.reply();
@@ -270,7 +293,7 @@ describe("stops moved one after another", () => {
     const at = server();
     void saves.arrange(order("one", "ba"), at.takeOrders);
     void saves.arrange(order("one", "ab"), at.takeOrders);
-    void saves.save(() => at.take("zoo"), added("z"));
+    void saves.show(added("z"), () => at.take("zoo"));
     void saves.arrange(order("one", "zab"), at.takeOrders);
 
     for (let turn = 0; turn < 4; turn += 1) {
@@ -354,6 +377,204 @@ describe("stops moved one after another", () => {
   });
 });
 
+describe("one thing chosen over and over", () => {
+  it("goes out at once, and then as the last it was set to", async () => {
+    const saves = createSaves();
+    const at = server();
+    const asked = (["drive", "transit", "walk"] as const).map((mode) =>
+      saves.show(way("b", mode), () => at.take(mode)),
+    );
+
+    expect(at.sent).toEqual(["drive"]);
+    expect(onScreen(saves)).toEqual(["drive to b", "walk to b"]);
+
+    await at.reply();
+    saves.pageArrived();
+    expect(at.sent).toEqual(["drive", "walk"]);
+
+    await at.reply();
+    expect(await Promise.all(asked)).toEqual([DONE, DONE, DONE]);
+  });
+
+  it("leaves alone what is chosen of anything else", async () => {
+    const saves = createSaves();
+    const at = server();
+    const all: ShownChange[] = [
+      stay("a", 90),
+      stay("b", 90),
+      way("b", "drive"),
+      way(null, "drive"),
+      { kind: "leaves", dayId: "one", startAtMinutes: 600 },
+      { kind: "leaves", dayId: "two", startAtMinutes: 600 },
+      { kind: "end-removed", dayId: "one", which: "start" },
+      { kind: "end-removed", dayId: "one", which: "end" },
+    ];
+    all.forEach((change, index) => {
+      void saves.show(change, () => at.take(String(index)));
+    });
+
+    for (let turn = 0; turn < all.length; turn += 1) {
+      await at.reply();
+      saves.pageArrived();
+    }
+    expect(at.sent).toEqual(all.map((_change, index) => String(index)));
+  });
+
+  it("keeps its place behind an order it was chosen after, which would undo it", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.save(() => at.take("note"));
+    void saves.show(way("b", "drive"), () => at.take("drive"));
+    void saves.arrange(order("one", "ba"), at.takeOrders);
+    void saves.show(way("b", "walk"), () => at.take("walk"));
+
+    for (let turn = 0; turn < 4; turn += 1) {
+      await at.reply();
+      saves.pageArrived();
+    }
+    expect(at.sent).toEqual(["note", "drive", "one:ba", "walk"]);
+  });
+
+  it("is not said to be refused while what was chosen since is still to go", async () => {
+    const saves = createSaves();
+    const at = server();
+    const first = saves.show(stay("a", 90), () => at.take("90"));
+    const second = saves.show(stay("a", 120), () => at.take("120"));
+
+    await at.reply(REFUSED);
+    expect(at.sent).toEqual(["90", "120"]);
+    expect(onScreen(saves)).toEqual(["a for 120"]);
+
+    await at.reply();
+    expect(await Promise.all([first, second])).toEqual([DONE, DONE]);
+  });
+
+  it("goes back, and everyone who asked is told, when the last of it is refused too", async () => {
+    const saves = createSaves();
+    const at = server();
+    const first = saves.show(stay("a", 90), () => at.take("90"));
+    const second = saves.show(stay("a", 120), () => at.take("120"));
+
+    await at.reply(REFUSED);
+    await at.reply(REFUSED);
+    expect(await Promise.all([first, second])).toEqual([REFUSED, REFUSED]);
+    expect(onScreen(saves)).toEqual([]);
+  });
+});
+
+describe("a control pressed over and over", () => {
+  it("shows every press, and is sent once the presses stop", async () => {
+    const saves = createSaves();
+    const at = server();
+    for (const minutes of [75, 90, 105]) {
+      void saves.show(stay("a", minutes), () => at.take(String(minutes)), 700);
+      expect(onScreen(saves)).toEqual([`a for ${String(minutes)}`]);
+      await vi.advanceTimersByTimeAsync(600);
+    }
+    expect(at.sent).toEqual([]);
+    expect(saves.state().unsent).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(at.sent).toEqual(["105"]);
+    expect(saves.state().unsent).toBe(false);
+  });
+
+  it("goes at once when something else is asked for", () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(stay("a", 75), () => at.take("75"), 700);
+    void saves.arrange(order("one", "ba"), at.takeOrders);
+    expect(at.sent).toEqual(["75"]);
+  });
+
+  it("does not go twice when its moment comes after it has gone", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(stay("a", 75), () => at.take("75"), 700);
+    void saves.save(() => at.take("note"));
+    await at.reply();
+    await at.reply();
+    saves.pageArrived();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(at.sent).toEqual(["75", "note"]);
+  });
+});
+
+describe("a stop taken off its day", () => {
+  it("takes whatever was still to be set about it with it", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(way("b", "drive"), () => at.take("drive"));
+    const longer = saves.show(stay("a", 90), () => at.take("90"));
+    const gone = saves.show(removed("a"), () => at.take("no a"));
+
+    expect(onScreen(saves)).toEqual(["drive to b", "no a"]);
+    await at.reply();
+    saves.pageArrived();
+    expect(at.sent).toEqual(["drive", "no a"]);
+    await at.reply();
+    expect(await Promise.all([longer, gone])).toEqual([DONE, DONE]);
+  });
+
+  it("leaves nothing to be said of a choice about it that was refused", async () => {
+    const saves = createSaves();
+    const at = server();
+    const longer = saves.show(stay("a", 90), () => at.take("90"));
+    const gone = saves.show(removed("a"), () => at.take("no a"));
+
+    await at.reply(REFUSED);
+    await at.reply();
+    expect(await Promise.all([longer, gone])).toEqual([DONE, DONE]);
+  });
+
+  it("has nothing more set about it, and nobody is told that it could not be", async () => {
+    const saves = createSaves();
+    const at = server();
+    const gone = saves.show(removed("a"), () => at.take("no a"));
+    const longer = saves.show(stay("a", 90), () => at.take("90"));
+
+    expect(await longer).toEqual(DONE);
+    expect(onScreen(saves)).toEqual(["no a"]);
+    await at.reply();
+    expect(await gone).toBe(DONE);
+    expect(at.sent).toEqual(["no a"]);
+  });
+
+  it("is put on first when it was never saved", async () => {
+    const saves = createSaves();
+    const at = server();
+    void saves.show(added("park"), () => at.take("park"));
+    void saves.show(added("zoo"), () => at.take("zoo"));
+    void saves.show(removed("zoo"), () => at.take("no zoo"));
+
+    for (let turn = 0; turn < 3; turn += 1) {
+      await at.reply();
+      saves.pageArrived();
+    }
+    expect(at.sent).toEqual(["park", "zoo", "no zoo"]);
+  });
+});
+
+describe("a place that is refused", () => {
+  it("takes what was still to be done to it with it, and only whoever added it is told", async () => {
+    const saves = createSaves();
+    const at = server();
+    const adding = saves.show(added("zoo"), () => at.take("zoo"));
+    const longer = saves.show(stay("zoo", 90), () => at.take("90"), 700);
+    const other = saves.show(stay("a", 30), () => at.take("30"));
+    const gone = saves.show(removed("zoo"), () => at.take("no zoo"));
+
+    await at.reply(REFUSED);
+    expect(await Promise.all([adding, longer, gone])).toEqual([REFUSED, DONE, DONE]);
+    expect(onScreen(saves)).toEqual(["a for 30"]);
+
+    await at.reply();
+    expect(await other).toBe(DONE);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(at.sent).toEqual(["zoo", "30"]);
+  });
+});
+
 describe("the state", () => {
   it("is the same one until something in it changes, and is said each time it does", async () => {
     const saves = createSaves();
@@ -366,7 +587,7 @@ describe("the state", () => {
     expect(saves.state()).toBe(before);
     expect(heard).not.toHaveBeenCalled();
 
-    void saves.save(() => at.take("zoo"), added("zoo"));
+    void saves.show(added("zoo"), () => at.take("zoo"));
     const shown = saves.state().unsaved;
     void saves.save(() => at.take("note"));
     // A change that is not shown alters nothing that is.

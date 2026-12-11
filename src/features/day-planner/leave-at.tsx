@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
+import { afterPress } from "@/ui/after-press";
 import { ChevronDownIcon } from "@/ui/icons";
 import { ColumnPicker } from "./column-picker";
-import type { EditOutcome } from "./day-actions";
+import type { Answer } from "./day-actions";
+import { useRefusal } from "./unsaved/use-refusal";
 import { Notice } from "@/ui/notice";
 import { useDropPanel } from "@/ui/use-drop-panel";
 import { useOutsidePress } from "@/ui/use-outside-press";
@@ -38,9 +40,6 @@ function twoDigits(value: number): string {
  *
  * The weight is the time step's own, which comes with it when no line height
  * is named after it.
- *
- * Only an enabled pill lifts. While a time is being saved it cannot be
- * pressed, and a pill that still rose under the pointer said it could.
  */
 /**
  * On a phone the pill answers a finger forty tall, though it is drawn no
@@ -49,7 +48,7 @@ function twoDigits(value: number): string {
  * nothing else is pressed.
  */
 const TRIGGER =
-  "flex items-center rounded-pill border py-px tabular-nums disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:relative max-lg:before:absolute max-lg:before:-inset-x-1 max-lg:before:-inset-y-[10px]";
+  "flex items-center rounded-pill border py-px tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:relative max-lg:before:absolute max-lg:before:-inset-x-1 max-lg:before:-inset-y-[10px]";
 
 /**
  * How the time is drawn, for each place it stands, and the colours of the
@@ -77,28 +76,28 @@ const TRIGGER =
 const LOOKS = {
   deskStart: {
     type: "gap-[5px] pr-[4px] pl-[6px] font-display text-time",
-    closed: "border-transparent text-sage-800 enabled:hover:bg-sage-200",
+    closed: "border-transparent text-sage-800 hover:bg-sage-200",
     open: "border-transparent bg-sage-200 text-sage-800",
     chevron: "text-sage-800",
     picker: "sage",
   },
   deskStop: {
     type: "gap-[5px] pr-[4px] pl-[6px] font-display text-time",
-    closed: "border-transparent text-terracotta-700 enabled:hover:bg-terracotta-200",
+    closed: "border-transparent text-terracotta-700 hover:bg-terracotta-200",
     open: "border-transparent bg-terracotta-200 text-terracotta-700",
     chevron: "text-terracotta-700/65",
     picker: "accent",
   },
   start: {
     type: "gap-[3px] pr-0.5 pl-1 text-place/none font-bold",
-    closed: "border-transparent text-sage-800 enabled:hover:bg-sage-100",
+    closed: "border-transparent text-sage-800 hover:bg-sage-100",
     open: "border-transparent bg-sage-100 text-sage-800",
     chevron: "text-sage-800",
     picker: "sage",
   },
   stop: {
     type: "gap-[3px] pr-0.5 pl-1 text-place/none font-bold",
-    closed: "border-transparent text-terracotta-800 enabled:hover:bg-terracotta-200",
+    closed: "border-transparent text-terracotta-800 hover:bg-terracotta-200",
     open: "border-transparent bg-terracotta-200 text-terracotta-800",
     chevron: "text-terracotta-800",
     picker: "accent",
@@ -113,18 +112,18 @@ function toClock(minutes: number): string {
 }
 
 interface LeaveAtProps {
-  /** When the day begins, as minutes from local midnight, as it is stored. */
+  /** When the day begins, as minutes from local midnight, as it was last set. */
   readonly value: number;
   /**
    * When the day actually leaves, as the day's other times were worked out
-   * from it. The same as the stored time on every day but the one a clock
+   * from it. The same as the time set on every day but the one a clock
    * jumps forward on, where a time inside the missing hour is read as the
-   * hour after it: stored 02:30, the day leaves at 03:30, and the arrow after
+   * hour after it: set to 02:30, the day leaves at 03:30, and the arrow after
    * the pill agrees with 03:30. So this is what the pill says when it is
-   * closed with nothing waiting to be written.
+   * closed.
    */
   readonly clock: string;
-  readonly onChoose: (minutes: number) => Promise<EditOutcome>;
+  readonly onChoose: (minutes: number, answer: Answer) => void;
   /**
    * Which end of the pill its picker and its notice hang from. The right on a
    * desk's card, where the times stand at the right; the left on a phone,
@@ -152,7 +151,8 @@ interface LeaveAtProps {
  *
  * Nothing is written while a time is still being chosen. The picker writes
  * when it closes, so a morning picked as an hour and then a minute is one
- * trip to the server rather than two.
+ * trip to the server rather than two. The whole day moves as it closes, and
+ * the time can be set again at once.
  */
 export function LeaveAt({
   value,
@@ -164,27 +164,33 @@ export function LeaveAt({
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
   const container = useRef<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const refusal = useRefusal(container);
+  /**
+   * Why a time went back hangs under the control, and on a phone held sideways
+   * that can be under the bar of views, so it is brought clear of it.
+   */
+  useEffect(() => {
+    if (refusal.words !== null) {
+      container.current?.querySelector("[role='alert']")?.scrollIntoView({ block: "nearest" });
+    }
+  }, [refusal.words]);
 
-  // A time that came back from the server is what the line shows, unless the
-  // picker is open on a choice that has not been written yet, which must not
-  // be snatched back by the save that went before it.
+  // The time the day has is what the line shows, and goes back to if a choice
+  // is refused, unless the picker is open on another that has not been written
+  // yet, which must not be snatched back by the one that went before it.
   if (seen !== value) {
     setSeen(value);
     if (!open) {
       setDraft(value);
     }
-    // What went wrong was about a time that is no longer the one set.
-    setError(null);
   }
 
   const hour = Math.floor(draft / 60) % 24;
   const minute = draft % 60;
 
-  /** A time being chosen, or chosen and not back yet, is said as chosen. */
+  /** A time still being chosen is said as chosen. */
   const shown = open || draft !== value ? toClock(draft) : clock;
 
   /**
@@ -194,33 +200,36 @@ export function LeaveAt({
    * put a different card first, so the one a time was being chosen on can be
    * taken away with the picker still open. Closing is what writes, and a pill
    * taken away is never closed, so without this the choice would be dropped
-   * without a word. What is sent is read at the moment it goes, from here.
-   * The answer comes back to nothing: the pill that would show an error is
-   * gone, and the day is read again after the write whatever it says.
+   * without a word. What is sent is read at the moment it goes, from here. A
+   * refusal is the planner's to say, the pill that would have said it gone.
    */
-  const pending = useRef({ open, draft, value, onChoose });
+  const { asked } = refusal;
+  const pending = useRef({ open, draft, value, onChoose, asked });
   useEffect(() => {
-    pending.current = { open, draft, value, onChoose };
+    pending.current = { open, draft, value, onChoose, asked };
   });
   useEffect(
     () => () => {
       const last = pending.current;
       if (last.open && last.draft !== last.value) {
-        void last.onChoose(last.draft);
+        last.onChoose(last.draft, last.asked());
       }
     },
     [],
   );
 
-  /** Setting the time to the one it already was is not a change worth a write. */
-  const close = (): void => {
+  /**
+   * Setting the time to the one it already was is not a change worth a write.
+   * The whole day moves as a new one is written, so closed by a press on
+   * something else it is written once that press has landed.
+   */
+  const close = (by?: Event): void => {
     setOpen(false);
-    if (draft === value) {
-      return;
+    if (draft !== value) {
+      afterPress(by, () => {
+        onChoose(draft, asked());
+      });
     }
-    startSaving(async () => {
-      setError((await onChoose(draft)).error);
-    });
   };
 
   useOutsidePress(container, open, close);
@@ -236,7 +245,6 @@ export function LeaveAt({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Leave at ${shown}`}
-        disabled={saving}
         // Escape puts the columns away from here as well as from inside
         // them, the focus staying where it is. One layer for one press, so
         // nothing further out hears it too.
@@ -255,7 +263,7 @@ export function LeaveAt({
           // Choosing again is what the refusal asked for, so it goes as the
           // columns open, as a name's goes once the name is changed, and
           // comes back only if the new time is refused too.
-          setError(null);
+          refusal.clear();
           setOpen(true);
         }}
         className={`${TRIGGER} ${LOOKS[look].type} ${open ? LOOKS[look].open : LOOKS[look].closed}`}
@@ -299,13 +307,13 @@ export function LeaveAt({
 
       {/* Hangs off the control, over what is under it rather than in the row
           with it, the way the name and the dates say what went wrong. */}
-      {error === null ? null : (
+      {refusal.words === null ? null : (
         <Notice
           role="alert"
           shape="bubble"
           className={`${align === "right" ? "right-0" : "left-0 w-max"} max-w-[260px]`}
         >
-            {error}
+            {refusal.words}
         </Notice>
       )}
     </div>

@@ -1,6 +1,7 @@
+import type { StopId } from "@/core/model/stop";
 import type { DayOrder } from "@/core/model/stop-order";
 import type { EditOutcome } from "../day-actions";
-import type { AddedStop, ArrangedStops, UnsavedChange } from "./shown-days";
+import type { ArrangedStops, UnsavedChange } from "./shown-days";
 
 /**
  * The longest a change waits for the page drawn from the one before it, in
@@ -12,6 +13,9 @@ const LONGEST_PAGE_MS = 5000;
 
 /** The longest an order waits for a stop in the air to be let go, in case word of that never comes. */
 const LONGEST_CARRY_MS = 5000;
+
+/** Any change shown before it is saved but an order, which is sent with whatever others are waiting. */
+export type ShownChange = Exclude<UnsavedChange, ArrangedStops>;
 
 /** What the line of changes comes to, for the page to be drawn from. */
 export interface SavesState {
@@ -29,14 +33,25 @@ export interface Saves {
   /** Told each time the state is a new one. Answers with how to stop being told. */
   readonly subscribe: (listener: () => void) => () => void;
   /**
-   * A change to be sent when its turn comes, answered with what the server
-   * said of it. One that says how it is `shown` is on the screen from now on,
-   * and off it again if it is refused; any other is seen once it is saved.
+   * A change seen once it is saved: sent when its turn comes, and answered
+   * with what the server said of it.
    */
-  readonly save: <Outcome extends EditOutcome>(
-    send: () => Promise<Outcome>,
-    shown?: AddedStop,
-  ) => Promise<Outcome>;
+  readonly save: <Outcome extends EditOutcome>(send: () => Promise<Outcome>) => Promise<Outcome>;
+  /**
+   * A change on the screen from now on, sent when its turn comes, and off the
+   * screen again if it is refused. Where the last one in line has yet to go
+   * out and this leaves nothing of it to send, another length for the same
+   * stay say, this takes its place.
+   *
+   * With `hold`, it is kept back that many milliseconds, or until something
+   * else is asked for: for a control pressed over and over, each press of it a
+   * change, so that they go out together as where they end up.
+   */
+  readonly show: (
+    change: ShownChange,
+    send: () => Promise<EditOutcome>,
+    hold?: number,
+  ) => Promise<EditOutcome>;
   /**
    * Days put in other orders: on the screen from now on, and sent together
    * with any orders still waiting, as where the days end up.
@@ -65,13 +80,26 @@ interface Answered {
 /** Waiting its turn, gone to the server, or written down there and waiting for the page drawn from it. */
 type Stage = "waiting" | "sent" | "written";
 
-interface OneChange {
-  readonly kind: "one";
+/** A change seen once it is saved. */
+interface Unseen {
+  readonly kind: "unseen";
   stage: Stage;
-  readonly shown: AddedStop | null;
+  readonly shown: null;
   readonly send: () => Promise<Answered>;
 }
 
+/** A change on the screen already. */
+interface Seen {
+  readonly kind: "seen";
+  stage: Stage;
+  shown: ShownChange;
+  send: () => Promise<EditOutcome>;
+  readonly askers: Asker<EditOutcome>[];
+  /** Set while it is kept back, since the control it came from may yet be pressed again. */
+  heldBack: ReturnType<typeof setTimeout> | null;
+}
+
+/** The order some days are in, on the screen already. */
 interface Arrangement {
   readonly kind: "orders";
   stage: Stage;
@@ -80,7 +108,7 @@ interface Arrangement {
   readonly askers: Asker<EditOutcome>[];
 }
 
-type Entry = OneChange | Arrangement;
+type Entry = Unseen | Seen | Arrangement;
 
 /** What was said to the askers of a change, or why nothing was. */
 function answering<Outcome extends EditOutcome>(
@@ -107,6 +135,51 @@ function answering<Outcome extends EditOutcome>(
   );
 }
 
+/** The stop a change is about, or null for one about a day. */
+function stopOf(change: ShownChange): StopId | null {
+  switch (change.kind) {
+    case "added":
+      return change.stop.id;
+    case "removed":
+    case "stay":
+    case "way":
+      return change.stopId;
+    case "leaves":
+    case "end-removed":
+      return null;
+  }
+}
+
+/** What a change is a choice of, how long one stop lasts say, or null for one that is not a choice. */
+function choiceOf(change: ShownChange): string | null {
+  switch (change.kind) {
+    case "stay":
+      return `stay ${change.stopId}`;
+    case "way":
+      return `way ${change.dayId} ${change.stopId ?? "end"}`;
+    case "leaves":
+      return `leaves ${change.dayId}`;
+    case "added":
+    case "removed":
+    case "end-removed":
+      return null;
+  }
+}
+
+/**
+ * Whether a later change leaves nothing of an earlier one to be sent, or to be
+ * said: the same thing chosen again, or the stop it was about taken off its
+ * day. Not a stop taken off before it was ever on one, which has to be put on
+ * for the taking off to mean anything.
+ */
+function overtakes(later: ShownChange, earlier: ShownChange): boolean {
+  if (later.kind === "removed") {
+    return earlier.kind !== "added" && stopOf(earlier) === later.stopId;
+  }
+  const choice = choiceOf(later);
+  return choice !== null && choice === choiceOf(earlier);
+}
+
 /** Orders with later ones laid over them, a day's later order taking its earlier one's place. */
 function laidOver(earlier: ArrangedStops, later: readonly DayOrder[]): ArrangedStops {
   const orders = new Map([...earlier.orders, ...later].map((order) => [order.dayId, order]));
@@ -131,11 +204,16 @@ function laidOver(earlier: ArrangedStops, later: readonly DayOrder[]): ArrangedS
  * is on its way are one order by the time it is back, so the day is timed for
  * where they all went rather than for every place they passed through, and
  * paid for once. Not while another stop is in the air, since letting it go is
- * about to change the order again.
+ * about to change the order again. One thing chosen over and over waits the
+ * same way: of the ways to get somewhere tried one after another, only the
+ * first and the last are ever sent.
  *
  * An order refused with a later one waiting is not a move undone. The later
  * one was made on top of it and carries it, so whoever asked for the first
- * hears what becomes of the second.
+ * hears what becomes of the second. The same goes for something chosen again
+ * since, and for a choice about a stop taken off its day since. What was still
+ * to be done to a place that is refused goes with the place, and only whoever
+ * added it is told why.
  */
 export function createSaves(): Saves {
   let line: readonly Entry[] = [];
@@ -165,10 +243,54 @@ export function createSaves(): Saves {
     });
   };
 
-  const waitingOrders = (): Arrangement | undefined =>
+  /**
+   * The change still waiting that a refused one is let go of for, and that its
+   * askers then hear of instead, or undefined.
+   */
+  const madeSince = (refused: Seen | Arrangement): Seen | Arrangement | undefined =>
     line.find(
-      (entry): entry is Arrangement => entry.kind === "orders" && entry.stage === "waiting",
+      (entry): entry is Seen | Arrangement =>
+        entry.stage === "waiting" &&
+        (refused.kind === "orders"
+          ? entry.kind === "orders"
+          : entry.kind === "seen" && overtakes(entry.shown, refused.shown)),
     );
+
+  /**
+   * Whether a stop is on its way off its day, with nothing left to set about
+   * it: the length of a stay chosen by pressing the stop's own cross, which put
+   * the columns away and took the stop off in the one press.
+   */
+  const takenOff = (stopId: StopId | null): boolean =>
+    stopId !== null &&
+    line.some((entry) => entry.shown?.kind === "removed" && entry.shown.stopId === stopId);
+
+  /** Takes out of the line what was still to be done to a stop that never came to be. */
+  const orphansOf = (refused: Entry): readonly Seen[] => {
+    if (refused.kind !== "seen" || refused.shown.kind !== "added") {
+      return [];
+    }
+    const stopId = refused.shown.stop.id;
+    const orphans = line.filter(
+      (entry): entry is Seen => entry.kind === "seen" && stopOf(entry.shown) === stopId,
+    );
+    line = line.filter((entry) => entry.kind !== "seen" || !orphans.includes(entry));
+    return orphans;
+  };
+
+  /** Keeps a change back for as long as is asked, from now, and lets it go when nothing is. */
+  const holdBack = (entry: Seen, hold?: number): void => {
+    if (entry.heldBack !== null) {
+      clearTimeout(entry.heldBack);
+    }
+    entry.heldBack =
+      hold === undefined
+        ? null
+        : setTimeout(() => {
+            entry.heldBack = null;
+            sendNext();
+          }, hold);
+  };
 
   const pageCame = (): void => {
     if (pageDue !== null) {
@@ -191,15 +313,24 @@ export function createSaves(): Saves {
       return;
     }
     line = line.filter((one) => one !== entry);
-    const later = entry.kind === "orders" ? waitingOrders() : undefined;
-    if (entry.kind === "orders" && later !== undefined) {
-      later.shown = laidOver(entry.shown, later.shown.orders);
+    const later = entry.kind === "unseen" ? undefined : madeSince(entry);
+    if (entry.kind !== "unseen" && later !== undefined) {
+      if (entry.kind === "orders" && later.kind === "orders") {
+        later.shown = laidOver(entry.shown, later.shown.orders);
+      }
       later.askers.unshift(...entry.askers);
       settle();
     } else {
+      const orphans = orphansOf(entry);
       // Off the screen first, so what is said about it is said of where it went back to.
       settle();
       tell();
+      orphans.forEach((orphan) => {
+        holdBack(orphan);
+        orphan.askers.forEach((asker) => {
+          asker.answer({ error: null });
+        });
+      });
     }
     sendNext();
   };
@@ -210,6 +341,12 @@ export function createSaves(): Saves {
     if (asking || next === undefined || (next.kind === "orders" && inTheAir)) {
       return;
     }
+    if (next.kind === "seen") {
+      if (next.heldBack !== null && waiting.length === 1) {
+        return;
+      }
+      holdBack(next);
+    }
     if (pageDue !== null && waiting.every((entry) => entry.shown !== null)) {
       return;
     }
@@ -217,9 +354,12 @@ export function createSaves(): Saves {
     next.stage = "sent";
     settle();
     const answered =
-      next.kind === "one"
+      next.kind === "unseen"
         ? next.send()
-        : answering(next.send(next.shown.orders), next.askers);
+        : answering(
+            next.kind === "orders" ? next.send(next.shown.orders) : next.send(),
+            next.askers,
+          );
     void answered.then((answer) => {
       finished(next, answer);
     });
@@ -241,14 +381,42 @@ export function createSaves(): Saves {
       };
     },
 
-    save: (send, shown) =>
+    save: (send) =>
       new Promise((answer, fail) => {
         join({
-          kind: "one",
+          kind: "unseen",
           stage: "waiting",
-          shown: shown ?? null,
+          shown: null,
           send: () => answering(send(), [{ answer, fail }]),
         });
+      }),
+
+    show: (change, send, hold) =>
+      new Promise((answer, fail) => {
+        if (takenOff(stopOf(change))) {
+          answer({ error: null });
+          return;
+        }
+        const last = line[line.length - 1];
+        if (last?.kind === "seen" && last.stage === "waiting" && overtakes(change, last.shown)) {
+          last.shown = change;
+          last.send = send;
+          last.askers.push({ answer, fail });
+          holdBack(last, hold);
+          settle();
+          sendNext();
+          return;
+        }
+        const entry: Seen = {
+          kind: "seen",
+          stage: "waiting",
+          shown: change,
+          send,
+          askers: [{ answer, fail }],
+          heldBack: null,
+        };
+        holdBack(entry, hold);
+        join(entry);
       }),
 
     arrange: (orders, send) =>

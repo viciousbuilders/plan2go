@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { TravelMode } from "@/core/model/leg";
 import type { ComputedLeg } from "@/core/time/compute-day";
 import { formatDuration } from "@/core/time/minutes";
@@ -8,7 +8,15 @@ import { ArrowUpRightIcon, ChevronDownIcon, ChevronUpIcon } from "@/ui/icons";
 import type { LegOption, PlannedLeg } from "./compute-trip";
 import { formatDistance } from "@/core/model/distance";
 import type { DayActions } from "./day-actions";
-import { legColor, legDisc, MODE_ICON, MODE_WORDS, WORKING_OUT_THE_WAY } from "./leg-marks";
+import {
+  LAST_KNOWN,
+  legColor,
+  legDisc,
+  MODE_ICON,
+  MODE_WORDS,
+  WORKING_OUT_THE_WAY,
+} from "./leg-marks";
+import { useRefusal } from "./unsaved/use-refusal";
 import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
 import "./leg-row.css";
@@ -17,6 +25,11 @@ interface LegRowProps {
   readonly leg: ComputedLeg;
   /** Every way of covering this leg, and which one the day is using. */
   readonly planned: PlannedLeg;
+  /**
+   * Whether it is set out on at another moment than it was answered for, so
+   * what public transport takes is the last time known, and being asked again.
+   */
+  readonly retimed: boolean;
   /** Whether the pointer is on this leg, here or on the route on the map. */
   readonly hovered: boolean;
   readonly onHover: (legIndex: number | null) => void;
@@ -27,12 +40,13 @@ interface LegRowProps {
 function Option({
   option,
   chosen,
-  disabled,
+  lastKnown,
   onPick,
 }: {
   readonly option: LegOption;
   readonly chosen: boolean;
-  readonly disabled: boolean;
+  /** Whether how long it takes is the last time known, and being worked out again. */
+  readonly lastKnown: boolean;
   readonly onPick: () => void;
 }) {
   const Icon = MODE_ICON[option.mode];
@@ -50,7 +64,7 @@ function Option({
     <button
       type="button"
       onClick={onPick}
-      disabled={disabled || unavailable}
+      disabled={unavailable}
       aria-pressed={isChosen}
       /*
        * The one in use is filled with the accent's lightest tint inside a
@@ -64,8 +78,7 @@ function Option({
        *
        * The rest sit straight on the panel's grey behind a hairline, and go
        * a step darker under the pointer, as the pill above them does: a
-       * hairline that only darkened was too little to see. Not while they
-       * cannot be chosen, when the times are being worked out.
+       * hairline that only darkened was too little to see.
        */
       /*
        * The tile's rows are the panel's rows: the glyph, the name, the time
@@ -106,7 +119,11 @@ function Option({
           tier: two facts, the second qualifying the first. The weight is
           stated because a step with its leading turned off loses the weight
           the scale gives it. */}
-      <span className="font-display text-place/none font-semibold tracking-[-0.01em] text-ink tabular-nums [overflow-wrap:anywhere]">
+      <span
+        className={`font-display text-place/none font-semibold tracking-[-0.01em] text-ink tabular-nums [overflow-wrap:anywhere] ${
+          lastKnown && !unavailable ? LAST_KNOWN : ""
+        }`}
+      >
         {unavailable
           ? "Unavailable"
           : `${option.rough ? "about " : ""}${formatDuration(option.durationMinutes ?? 0)}`}
@@ -167,23 +184,23 @@ function GoogleMapsLink({ href }: { readonly href: string }) {
  * with what each one costs in time, so the choice is made by reading the
  * alternatives rather than by trying them one at a time.
  *
- * Choosing leaves the panel open. The outline moves to what was picked and the
- * times down the rest of the day move with it, both of which are worth seeing
- * before deciding whether that is the mode you wanted, and trying a second one
- * should not mean opening the panel again. Collapse is what closes it, as the
- * way's name above it does too.
+ * Choosing leaves the panel open. The outline moves to what was picked as it is
+ * pressed and the times down the rest of the day move with it, both of which
+ * are worth seeing before deciding whether that is the mode you wanted, and
+ * trying a second one should not mean opening the panel again, or waiting for
+ * the first. Collapse is what closes it, as the way's name above it does too.
  */
 export function LegRow({
   leg,
   planned,
+  retimed,
   hovered,
   onHover,
   onChange,
 }: LegRowProps) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
   const row = useRef<HTMLDivElement | null>(null);
+  const refusal = useRefusal(row);
   /** The pill that opens the ways, which Escape hands the focus back to. */
   const toggleButton = useRef<HTMLButtonElement | null>(null);
   /** The panel of ways, which stays in the page folded, so the pill can name it. */
@@ -203,13 +220,9 @@ export function LegRow({
   const Icon = MODE_ICON[leg.mode];
 
   const choose = (mode: TravelMode): void => {
-    if (onChange === null || saving || mode === planned.chosen) {
-      return;
+    if (onChange !== null && mode !== planned.chosen) {
+      onChange({ stopId: stopIdOf(planned), mode }, refusal.asked());
     }
-    startSaving(async () => {
-      const outcome = await onChange({ stopId: stopIdOf(planned), mode });
-      setError(outcome.error);
-    });
   };
 
   /**
@@ -222,6 +235,8 @@ export function LegRow({
   const anyWay = planned.options.some((option) => option.durationMinutes !== null);
   /** The way in use was not found by the provider, so its time is a guess from the distance. */
   const rough = planned.options.some((option) => option.mode === leg.mode && option.rough);
+  /** The way in use runs to a timetable, and is being looked up again for when it is now caught. */
+  const faint = retimed && leg.mode === "transit" ? LAST_KNOWN : "";
 
   /**
    * How long and how far as one quiet run of words, "48 min · 45 km": the two
@@ -258,7 +273,7 @@ export function LegRow({
         ref={toggleButton}
         onClick={() => {
           setOpen(!open);
-          setError(null);
+          refusal.clear();
         }}
         aria-expanded={open}
         aria-controls={panelId}
@@ -363,7 +378,9 @@ export function LegRow({
                   {MODE_WORDS[leg.mode]}
                 </span>
               )}
-              <span className="text-body/none whitespace-nowrap text-ink-muted tabular-nums">
+              <span
+                className={`text-body/none whitespace-nowrap text-ink-muted tabular-nums ${faint}`}
+              >
                 {facts}
               </span>
               {planned.directions === null ? null : <GoogleMapsLink href={planned.directions} />}
@@ -374,7 +391,7 @@ export function LegRow({
                   the day has stored for this leg does not run at this time,
                   and the panel the way's toggle opens offers the ones that
                   do. */}
-              <span className="text-small/none text-ink-muted">
+              <span className={`text-small/none text-ink-muted ${faint}`}>
                 {anyWay
                   ? `No ${MODE_WORDS[leg.mode].toLowerCase()} at this time.${onChange === null ? "" : " Choose another way."}`
                   : "No way to get there"}
@@ -439,28 +456,28 @@ export function LegRow({
                       key={option.mode}
                       option={option}
                       chosen={option.mode === planned.chosen}
-                      disabled={saving}
+                      lastKnown={retimed && option.mode === "transit"}
                       onPick={() => {
                         choose(option.mode);
                       }}
                     />
                   ))}
                 </div>
-
-                {saving ? (
-                  <p className="mt-2 text-micro text-ink-muted">Working out the new times.</p>
-                ) : null}
-                <Unfolding value={error}>
-                  {(words) => (
-                    <Notice role="alert" className="mt-2">
-                      {words}
-                    </Notice>
-                  )}
-                </Unfolding>
               </div>
             </div>
           </div>
         )}
+
+        {/* Under the panel rather than in it: the panel may have been folded
+            away since the way was chosen, and on a short window it scrolls
+            inside itself. Folded, this is under the line. */}
+        <Unfolding value={refusal.words} inSight className="scroll-mb-4">
+          {(words) => (
+            <Notice role="alert" className="mt-2">
+              {words}
+            </Notice>
+          )}
+        </Unfolding>
       </div>
     </div>
   );

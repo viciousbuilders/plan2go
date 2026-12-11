@@ -164,8 +164,11 @@ interface TripAction {
   readonly kind: "add" | "remove";
   /** What the button says, naming the day or the end: "Add to Day 1", "Remove start point". */
   readonly words: string;
-  /** What it says while it is being done: "Adding to Day 1". */
-  readonly busy: string;
+  /**
+   * What it says while it is being done, "Starting Day 1 here", or null for
+   * what is done as it is pressed, the day showing it before it is saved.
+   */
+  readonly busy: string | null;
   /**
    * Passed in rather than imported, because a feature may not reach into the
    * route that owns the mutation. Answers with what went wrong, or nothing.
@@ -344,21 +347,28 @@ export function PlaceSheet({
   /**
    * Put the place on the day, or take it off. Once it is done the sheet
    * goes, the way it would if it had been closed: the day beside the map,
-   * with the stop's marker on it or without, is the confirmation. A stop
-   * taken off leaves the trip, and the sheet with it, before its going has
-   * finished; that is the sheet closing itself on a stop that has gone, as
-   * it does when the stop's own row takes it off.
+   * with the stop's marker on it or without, is the confirmation.
+   *
+   * Asked for outside the transition that waits for it, which would hold back
+   * whatever the asking puts on the page at once.
    */
   const act = (): void => {
     if (action === null) {
       return;
     }
-    startActing(async () => {
-      const outcome = await action.run();
-      setActionError(outcome.error);
-      if (outcome.error === null) {
+    const asking = action.run();
+    const done = ({ error }: { readonly error: string | null }): void => {
+      setActionError(error);
+      if (error === null) {
         onLeave();
       }
+    };
+    if (action.busy === null) {
+      void asking.then(done);
+      return;
+    }
+    startActing(async () => {
+      done(await asking);
     });
   };
   /** The last picture that was open, so closing it puts focus back where it was pressed. */
@@ -744,7 +754,7 @@ export function PlaceSheet({
                   ) : (
                     <CloseIcon size={16} strokeWidth={2.75} />
                   )}
-                  {acting ? action.busy : action.words}
+                  {acting ? (action.busy ?? action.words) : action.words}
                 </button>
                 <Unfolding value={actionError} gap={8}>
                   {(words) => (
