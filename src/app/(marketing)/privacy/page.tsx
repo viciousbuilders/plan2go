@@ -163,7 +163,7 @@ export default function PrivacyPage() {
           </a>
           .
         </p>
-        <p className="mt-4 text-[14px]">Last changed on 10 December 2026.</p>
+        <p className="mt-4 text-[14px]">Last changed on 11 December 2026.</p>
       </Section>
     </div>
   );
