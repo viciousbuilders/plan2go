@@ -69,6 +69,7 @@ import { TripSettings } from "@/features/trip-settings/trip-settings";
 import { MAP_NOT_LOADED, MapNotice } from "@/features/trip-map/map-notice";
 import { Contained } from "@/ui/contained";
 import { useBrowserOffline } from "@/ui/use-browser-offline";
+import { useHydrated } from "@/ui/use-hydrated";
 import { holdKeyboard } from "@/ui/keyboard-stand-in";
 import { addDayAction } from "./add-day-action";
 import { addStopAction } from "./add-stop-action";
@@ -364,10 +365,15 @@ export function TripEditor({
    * browser is asked here as well, since it is never wrong when it says it has
    * no network. In Safari, Next's own word was lost when the connection went
    * while part of the page was still arriving.
+   *
+   * Only once the page has hydrated: the page is drawn on the server as online,
+   * and Next can hear the connection go, or a request fail, while the browser
+   * is still matching that drawing, which then no longer matched.
    */
+  const hydrated = useHydrated();
   const nextOffline = useOffline();
   const browserOffline = useBrowserOffline();
-  const offline = nextOffline || browserOffline;
+  const offline = hydrated && (nextOffline || browserOffline);
   /**
    * The days as the server last drew them. What is printed and exported, and
    * what a search is measured from: the file is made from what is saved, and a
