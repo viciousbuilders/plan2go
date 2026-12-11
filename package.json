@@ -21,7 +21,7 @@
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
     "@neondatabase/serverless": "^1",
-    "@prisma/adapter-neon": "6.19.3",
+    "@prisma/adapter-neon": "7.10.1",
     "@prisma/client": "^6.19.1",
     "@sparticuz/chromium": "153.0.0",
     "mcp-handler": "2.5.0",
