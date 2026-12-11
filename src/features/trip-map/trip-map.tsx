@@ -859,13 +859,11 @@ export function TripMap({
   return (
     <div className="trip-map relative h-full w-full overflow-hidden">
       {/* It takes a finger for its own dragging and zooming, so a panel open
-          elsewhere hears a finger on it as it goes down (see useOutsidePress). */}
-      <div
-        ref={container}
-        data-own-touch
-        className="h-full w-full bg-paper-sunken"
-        aria-label="Map of this day"
-      />
+          elsewhere hears a finger on it as it goes down (see useOutsidePress).
+          Unnamed: the section the planner holds the map in is the region
+          named "Map of this day", and a name on a plain box is read by
+          nothing. */}
+      <div ref={container} data-own-touch className="h-full w-full bg-paper-sunken" />
 
       {BROWSER_KEY === null ? (
         <div className="absolute inset-0">

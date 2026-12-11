@@ -415,21 +415,34 @@ function NextPlace({
     <button
       type="button"
       onClick={onFind}
+      // Its words begin with everything it shows, in the order it is read,
+      // so voice control finds it by what is on it and a screen reader says
+      // what is seen: "Add a place from 10:38".
       aria-label={
         from === null || after === null || waiting
           ? `Add a place as stop ${String(number)}`
-          : `Add a place as stop ${String(number)}, after leaving ${after} at ${from}`
+          : `Add a place from ${from}, as stop ${String(number)}, after leaving ${after}`
       }
       className="relative flex w-full gap-3.5 rounded-row border-[1.5px] border-dashed border-terracotta-400 bg-terracotta-100 py-[6.5px] pr-[14.5px] pl-[8.5px] text-left hover:border-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
     >
+      {/* First in the page, as it is first in the button's name; drawn after
+          the time, which goes to the left by its order. The spaces between
+          the parts are for anything reading the words, not for the eye. */}
+      <span
+        aria-hidden="true"
+        className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2.5 text-place/none font-bold text-terracotta-700"
+      >
+        Add a place
+        <PlusIcon size={16} strokeWidth={2.75} className="ml-auto shrink-0" />
+      </span>{" "}
       {from === null && !waiting ? null : (
         <span
           aria-hidden="true"
-          className={`flex ${TIME_COLUMN} shrink-0 flex-col items-center justify-center gap-1 rounded-chip bg-terracotta-200 px-2 py-2.5 text-center tabular-nums`}
+          className={`order-first flex ${TIME_COLUMN} shrink-0 flex-col items-center justify-center gap-1 rounded-chip bg-terracotta-200 px-2 py-2.5 text-center tabular-nums`}
         >
           {from === null ? null : (
             <>
-              <span className="text-meta/none font-semibold text-terracotta-700">from</span>
+              <span className="text-meta/none font-semibold text-terracotta-700">from</span>{" "}
               <span
                 className={`text-place/none font-bold text-terracotta-800 ${waiting ? LAST_KNOWN : ""}`}
               >
@@ -439,13 +452,6 @@ function NextPlace({
           )}
         </span>
       )}
-      <span
-        aria-hidden="true"
-        className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2.5 text-place/none font-bold text-terracotta-700"
-      >
-        Add a place
-        <PlusIcon size={16} strokeWidth={2.75} className="ml-auto shrink-0" />
-      </span>
     </button>
   );
 }

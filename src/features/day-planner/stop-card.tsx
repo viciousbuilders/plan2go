@@ -94,12 +94,18 @@ interface Carry {
  * ends of a day draw theirs the same way, so a control means the same thing
  * wherever on the thread it hangs.
  *
+ * Twenty four on a desk, the least a pointer's target may be (WCAG 2.2,
+ * 2.5.8): at twenty two, side by side with nothing between them, each was
+ * short of it. The rows they stand in give back the two pixels, a pixel of
+ * gap above and of margin below and at the right, so every glyph is where
+ * it was and nothing round them moves.
+ *
  * Forty on a phone, the glyph the same size in the middle of it, where the
  * ends of a day on the timeline carry theirs: pressed with a finger, two of
  * them at twenty two side by side were a third of a fingertip each.
  */
 export const TOOL =
-  "grid h-[22px] w-[22px] place-items-center rounded-pill text-ink-muted hover:bg-neutral-200 hover:text-ink disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:h-10 max-lg:w-10";
+  "grid h-6 w-6 place-items-center rounded-pill text-ink-muted hover:bg-neutral-200 hover:text-ink disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:h-10 max-lg:w-10";
 
 /**
  * The glyph that opens what a place is like: its pictures, its rating, what
@@ -607,13 +613,15 @@ export function StopCard({
             read out first. */}
         <div className="flex items-start gap-[10px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-            <h3 className="min-w-0 font-display text-place text-ink">{stop.placeName}</h3>
+            {/* The level under the trip's name, which heads the page: a day's
+                stops are what the page is made of, as an empty day's words are. */}
+            <h2 className="min-w-0 font-display text-place text-ink">{stop.placeName}</h2>
             {address === null ? null : (
               <p className="min-w-0 text-meta text-ink-faint">{address}</p>
             )}
           </div>
 
-          <div className="flex flex-none flex-col items-end gap-[3px]">
+          <div className="flex flex-none flex-col items-end gap-[2px]">
             {/* Read, never set, but for one: every time on the day follows
                 from when it leaves, worked out through the legs and the stays,
                 so the one clock to change is that one, set where it shows.
@@ -674,7 +682,7 @@ export function StopCard({
                   under the pointer on the tools themselves; not under the
                   pointer on another of the card's controls, which is all
                   that answers it then. */
-              className={`-mr-1 flex items-center hover:opacity-100 focus-within:opacity-100 ${
+              className={`-mr-[5px] -mb-px flex items-center hover:opacity-100 focus-within:opacity-100 ${
                 hovered && !onControl ? "opacity-100" : "opacity-55"
               }`}
             >
@@ -839,22 +847,26 @@ export function StopCard({
             }}
             onClick={onAddNext ?? undefined}
             title=""
+            // Its words begin with everything it shows, in the order it is
+            // read, as a phone's slot's do: "Add a place from 10:38".
             aria-label={
               stop.departure === null || waiting
                 ? `Add a place as stop ${String(position + 1)}`
-                : `Add a place as stop ${String(position + 1)}, after leaving ${stop.placeName} at ${formatDayTime(stop.departure)}`
+                : `Add a place from ${formatDayTime(stop.departure)}, as stop ${String(position + 1)}, after leaving ${stop.placeName}`
             }
             className="group/next mt-[13px] grid w-full grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-[13px] rounded-pill pr-[10px] text-left hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
           >
+            {/* The number is drawn by the stylesheet rather than written in
+                the page: it says again what the name says, "as stop 4", and
+                written first it came before the words the button is found by. */}
             <span
               aria-hidden="true"
-              className="grid h-[30px] w-[30px] place-items-center rounded-pill border border-dashed border-terracotta/55 font-display text-body/none font-semibold text-terracotta-700 tabular-nums group-hover/next:border-terracotta"
-            >
-              {position + 1}
-            </span>
+              data-number={position + 1}
+              className="grid h-[30px] w-[30px] place-items-center rounded-pill border border-dashed border-terracotta/55 font-display text-body/none font-semibold text-terracotta-700 tabular-nums group-hover/next:border-terracotta before:content-[attr(data-number)]"
+            />
             <span className="text-small/none font-semibold text-terracotta-700">
               Add a place
-            </span>
+            </span>{" "}
             {stop.departure === null ? null : (
               <span
                 className={`text-micro/none whitespace-nowrap text-ink-muted tabular-nums ${

@@ -243,8 +243,11 @@ export function TripSettings({
         />
         {/* The name on a phone: the page's headline, at the step the trip's
             name is set at wherever it heads a page, drawn as a reader's is.
-            Plain words, since it is changed under Edit trip in the menu. */}
-        <h1 className="min-w-0 font-display text-headline tracking-[-0.01em] break-words text-ink lg:hidden">
+            Plain words, since it is changed under Edit trip in the menu. On a
+            desk the field above shows the name, and this stays as the page's
+            heading for a screen reader, out of sight, so the page still has
+            one to be found by. */}
+        <h1 className="min-w-0 font-display text-headline tracking-[-0.01em] break-words text-ink lg:sr-only">
           {title}
         </h1>
         {/* Under the name on a phone, where nothing on the row sets them: the

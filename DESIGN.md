@@ -934,7 +934,10 @@ a drop is drawn. The
 second pixel of the edge is a ring inside the first, so nothing on the card moves. The
 tools are drawn at 55 percent until the pointer is over the
 card, or over the tools themselves, and never hidden, since half the people using this
-have no pointer to hover with. How long the stop lasts is a pill with an hourglass on it,
+have no pointer to hover with. Each tool is a 24px target on a desk, the least a
+pointer's target may be, and 40px on a phone, its glyph the same size in either; the
+row they stand in gives back the two pixels the 24 adds, so every glyph is drawn where
+it was at 22. How long the stop lasts is a pill with an hourglass on it,
 titled "Time at this place" under the pointer, that opens two columns, hours and minutes, the same columns the day's leaving time
 opens, and writes when it closes; the opening hours sit beside it in words after a
 clock, and the note is either a field or the one line offering to start one. An
@@ -1020,7 +1023,12 @@ the right, "from" and the time this stop is left, at the micro step in `ink-mute
 step the opening hours are in. That is when the way to the next place would begin, not
 when the next place would start: the leg between them comes first. The slot is the
 card's second row, 13px under its body, as far as the body is from the card's edge. The
-whole row is one button that takes the traveller to the search field. It runs from the
+whole row is one button that takes the traveller to the search field. Its name begins
+with what it shows, in the order it is read, "Add a place from 10:38", then the stop it
+would be and the place it comes after, so voice control finds it by its words and a
+screen reader says what is seen; a phone's slot is named the same way. The number in
+the ring is drawn by the stylesheet rather than written in the page, since the name
+says it already and, written first, came before the words. It runs from the
 ring's left edge to where the times end, and the time sits 10px in from that end, as
 the stay's words do from its edge. Under the pointer the row is a pill as tall as the
 ring in `neutral-200`, the fill the card's tools take under the pointer, and the ring's

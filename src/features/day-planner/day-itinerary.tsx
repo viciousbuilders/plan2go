@@ -269,7 +269,7 @@ function Anchor({
           glyph stands for is its name and its tooltip, so it is read out and
           can be hovered for. Drawn at 55 percent until the row is under the
           pointer, or the tools themselves are, as a card's tools are. */}
-      <div className="flex flex-none flex-col items-end gap-[3px] self-start">
+      <div className="flex flex-none flex-col items-end gap-[2px] self-start">
         {setTime ?? (
           <p
             className={`font-display text-time whitespace-nowrap text-terracotta-700 tabular-nums ${
@@ -280,7 +280,7 @@ function Anchor({
           </p>
         )}
         <span
-          className={`-mr-1 flex items-center hover:opacity-100 focus-within:opacity-100 ${
+          className={`-mr-[5px] -mb-px flex items-center hover:opacity-100 focus-within:opacity-100 ${
             hovered && !onControl ? "opacity-100" : "opacity-55"
           }`}
         >
