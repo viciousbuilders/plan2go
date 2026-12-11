@@ -9,6 +9,10 @@ describe("isSupportedTimeZone", () => {
   it("rejects anything else", () => {
     expect(isSupportedTimeZone("Middle/Earth")).toBe(false);
   });
+
+  it("accepts UTC, which a server set to no zone says it is in", () => {
+    expect(isSupportedTimeZone("UTC")).toBe(true);
+  });
 });
 
 describe("openingTimeZone", () => {

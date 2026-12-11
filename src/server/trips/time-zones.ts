@@ -1,5 +1,11 @@
-/** Built once. The table behind Intl.supportedValuesOf is walked on every call. */
-const supported = new Set(Intl.supportedValuesOf("timeZone"));
+/**
+ * Built once. The table behind Intl.supportedValuesOf is walked on every call.
+ *
+ * With UTC, which the table leaves out and every date function takes: it is
+ * what a server set to no zone in particular says it is in, Vercel's and the
+ * checks' among them, and what a trip opens in when nothing better is known.
+ */
+const supported = new Set([...Intl.supportedValuesOf("timeZone"), "UTC"]);
 
 /** Set by Vercel from the caller's address. Absent everywhere else. */
 const GEO_TIME_ZONE_HEADER = "x-vercel-ip-timezone";
