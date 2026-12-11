@@ -18,7 +18,9 @@ const DESCRIPTION =
  * front door's name in place of its trip's.
  */
 export const metadata: Metadata = {
-  title: "plan2go",
+  // What the browser's tab says, and the line a search result is headed by:
+  // the name, and what it is for someone who has never heard of it.
+  title: "plan2go: plan a multi-day trip with real travel times",
   description: DESCRIPTION,
   openGraph: { type: "website", url: "/", title: "plan2go", description: DESCRIPTION },
   twitter: { card: "summary_large_image" },

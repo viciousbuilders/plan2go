@@ -1,11 +1,5 @@
 import { useSyncExternalStore } from "react";
-
-/**
- * The live site, the address the root layout gives as metadataBase. The page
- * is built once and served as it is, so this is the address it arrives with,
- * until the browser says where it is really being read.
- */
-const LIVE_ORIGIN = "https://plan2go.vietbrosinaus.com";
+import { LIVE_ORIGIN } from "../live-origin";
 
 /** Where every deployment serves its MCP server, the route in src/app/api/mcp. */
 const MCP_PATH = "/api/mcp";
@@ -21,6 +15,8 @@ function subscribeToNothing(): () => void {
  * so the address an assistant is given is the one in front of the reader.
  */
 export function useMcpAddress(): string {
+  // The page is built once and served as it is, so the live site's address is
+  // the one it arrives with, until the browser says where it is being read.
   const origin = useSyncExternalStore(
     subscribeToNothing,
     () => window.location.origin,

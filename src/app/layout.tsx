@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Baloo_2, Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
+import { LIVE_ORIGIN } from "./live-origin";
 
 /*
  * Both faces carry Vietnamese, and that is why they are these two.
@@ -61,7 +62,7 @@ const body = Be_Vietnam_Pro({
 export const metadata: Metadata = {
   // Where the site is served from. A link's preview picture has to be given
   // as a whole address, since the app showing it fetches it from outside.
-  metadataBase: new URL("https://plan2go.vietbrosinaus.com"),
+  metadataBase: new URL(LIVE_ORIGIN),
   title: "plan2go",
   description: "Plan a multi-day trip and see how long each day really takes.",
 };
