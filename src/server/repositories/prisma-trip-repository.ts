@@ -90,10 +90,27 @@ async function placeIdFor(tripId: string, place: Place): Promise<string> {
  * One more change counted on the trip (see Trip.revision), put in the same
  * transaction as the change, so a page that holds the count holds the change
  * with it. Scoped the way the change is, by the trip's own id once that has
- * been found, or by the tokens the browser holds.
+ * been found, or by the tokens the browser holds, and by what it is made to
+ * where that may have gone since it was asked for: a change that finds nothing
+ * to change is not counted, or every page open on the trip would be drawn
+ * again for nothing.
  */
 function counted(trip: Prisma.TripWhereInput) {
   return db.trip.updateMany({ where: trip, data: { revision: { increment: 1 } } });
+}
+
+/**
+ * One more change counted, as above, but only while the trip still stands at
+ * the count the change was worked out from. A change made in between has
+ * counted it on, so this finds no trip and throws, which takes the whole
+ * transaction back with it for `retriedOnClash` to work out again.
+ */
+function countedFrom(trip: { readonly slug: string; readonly editKeyHash: string }, revision: number) {
+  return db.trip.update({
+    where: { slug: trip.slug, editKeyHash: trip.editKeyHash, revision },
+    data: { revision: { increment: 1 } },
+    select: { revision: true },
+  });
 }
 
 /** Two slugs colliding is a lottery win, so a handful of attempts is plenty. */
@@ -103,6 +120,60 @@ const UNIQUE_CONSTRAINT = "P2002";
 
 /** Higher than any day could hold, so a reorder never collides mid flight. */
 const PARKING_OFFSET = 1000;
+
+/**
+ * How many times a change worked out from what it read is tried, each from a
+ * fresh read. Two changes landing in the same moment is rare, three rarer still.
+ */
+const CLASH_ATTEMPTS = 3;
+
+/**
+ * What Prisma says of a change that met another made at the same moment: a
+ * place in a day already taken, the trip counted on or a row gone since it was
+ * read, or the database turning one of the two away.
+ */
+const CLASH_CODES: ReadonlySet<string> = new Set([UNIQUE_CONSTRAINT, "P2025", "P2034"]);
+
+/**
+ * Postgres's code for two transactions each waiting on the other, which the
+ * database settles by turning one away. It reaches here as the driver's own
+ * error, with no code of Prisma's.
+ */
+const DEADLOCK = "40P01";
+
+function clashed(error: unknown): boolean {
+  if (error instanceof PrismaNamespace.PrismaClientKnownRequestError) {
+    return CLASH_CODES.has(error.code);
+  }
+  return (
+    error instanceof Error &&
+    typeof error.cause === "object" &&
+    error.cause !== null &&
+    "originalCode" in error.cause &&
+    error.cause.originalCode === DEADLOCK
+  );
+}
+
+/**
+ * A change worked out from what it read of the trip, done again from a fresh
+ * read when another change to the trip got in between: from another window,
+ * from someone else holding the link, or from an assistant. Moved and taken
+ * off at the same moment without this, a day's stops were left numbered
+ * -1, 1, 2, and the next place added to it was turned away.
+ */
+async function retriedOnClash<Result>(
+  change: () => Promise<Result>,
+  attempts: number = CLASH_ATTEMPTS,
+): Promise<Result> {
+  try {
+    return await change();
+  } catch (error) {
+    if (attempts <= 1 || !clashed(error)) {
+      throw error;
+    }
+    return retriedOnClash(change, attempts - 1);
+  }
+}
 
 const TRAVEL_MODE_FROM_DB: Readonly<Record<DbTravelMode, TravelMode>> = {
   WALK: "walk",
@@ -370,7 +441,13 @@ export const prismaTripRepository: TripRepository = {
         id: stop.dayId,
         trip: { slug: stop.slug, editKeyHash: stop.editKeyHash },
       },
-      select: { id: true, tripId: true, _count: { select: { stops: true } } },
+      select: {
+        id: true,
+        tripId: true,
+        // The place after the last stop, rather than as many as there are: a
+        // day whose numbering was left with a gap still takes a new stop.
+        stops: { orderBy: { position: "desc" }, take: 1, select: { position: true } },
+      },
     });
     if (day === null) {
       return { status: "refused" };
@@ -383,7 +460,7 @@ export const prismaTripRepository: TripRepository = {
           id: stop.stopId,
           dayId: day.id,
           placeId,
-          position: day._count.stops,
+          position: (day.stops[0]?.position ?? -1) + 1,
           stayMinutes: stop.stayMinutes,
           travelMode: TRAVEL_MODE_TO_DB[stop.travelMode],
         },
@@ -461,8 +538,10 @@ export const prismaTripRepository: TripRepository = {
           cityLng: update.city.position.lng,
         },
       }),
+      // Only while one of the days is still there: otherwise nothing moved,
+      // and nothing is counted or coloured.
       db.trip.updateMany({
-        where: trip,
+        where: { ...trip, days: { some: { id: { in: [...update.dayIds] } } } },
         data: { cityColors: { ...update.colors }, revision: { increment: 1 } },
       }),
     ]);
@@ -589,7 +668,15 @@ export const prismaTripRepository: TripRepository = {
             where: { id: update.stopId, dayId: update.dayId, day: { trip } },
             data: { travelMode: mode },
           }),
-      counted(trip),
+      counted({
+        ...trip,
+        days: {
+          some:
+            update.stopId === null
+              ? { id: update.dayId }
+              : { id: update.dayId, stops: { some: { id: update.stopId } } },
+        },
+      }),
     ]);
     return changed.count === 0 ? { status: "refused" } : { status: "set" };
   },
@@ -606,95 +693,113 @@ export const prismaTripRepository: TripRepository = {
           ...(update.note === undefined ? {} : { note: update.note }),
         },
       }),
-      counted(trip),
+      counted({ ...trip, days: { some: { stops: { some: { id: update.stopId } } } } }),
     ]);
     return changed.count === 0 ? { status: "refused" } : { status: "changed" };
   },
 
   async removeStop(removal: StopRemoval): Promise<StopChanged> {
-    const stop = await db.stop.findFirst({
-      where: {
-        id: removal.stopId,
-        day: {
-          trip: { slug: removal.slug, editKeyHash: removal.editKeyHash },
+    const trip = { slug: removal.slug, editKeyHash: removal.editKeyHash };
+    return retriedOnClash(async (): Promise<StopChanged> => {
+      // Read in one go with the trip's count, which the write below is made
+      // from: where the stop stands, and so which stops close up behind it.
+      const stop = await db.stop.findFirst({
+        where: { id: removal.stopId, day: { trip } },
+        select: {
+          id: true,
+          dayId: true,
+          position: true,
+          day: { select: { trip: { select: { revision: true } } } },
         },
-      },
-      select: { id: true, dayId: true, position: true },
-    });
-    if (stop === null) {
-      return { status: "refused" };
-    }
+        relationLoadStrategy: "join",
+      });
+      if (stop === null) {
+        return { status: "refused" };
+      }
 
-    // The stops after it close the gap in the same transaction, so a day is
-    // never briefly missing a position and the next stop added lands at the end
-    // rather than on top of an existing one. Parked out of the way first and
-    // then moved down as one, because a day's positions are unique and a row
-    // on its way down must not land on one that has not moved yet. Three
-    // statements however long the day is.
-    await db.$transaction([
-      db.stop.delete({ where: { id: stop.id } }),
-      db.stop.updateMany({
-        where: { dayId: stop.dayId, position: { gt: stop.position } },
-        data: { position: { increment: PARKING_OFFSET } },
-      }),
-      db.stop.updateMany({
-        where: { dayId: stop.dayId, position: { gt: stop.position + PARKING_OFFSET } },
-        data: { position: { decrement: PARKING_OFFSET + 1 } },
-      }),
-      counted({ slug: removal.slug, editKeyHash: removal.editKeyHash }),
-    ]);
-    return { status: "changed" };
+      // The stops after it close the gap in the same transaction, so a day is
+      // never briefly missing a position. Parked out of the way first and then
+      // moved down as one, because a day's positions are unique and a row on
+      // its way down must not land on one that has not moved yet. Four
+      // statements however long the day is, the last of them the check that
+      // nothing else changed the trip since it was read.
+      await db.$transaction([
+        db.stop.delete({ where: { id: stop.id } }),
+        db.stop.updateMany({
+          where: { dayId: stop.dayId, position: { gt: stop.position } },
+          data: { position: { increment: PARKING_OFFSET } },
+        }),
+        db.stop.updateMany({
+          where: { dayId: stop.dayId, position: { gt: stop.position + PARKING_OFFSET } },
+          data: { position: { decrement: PARKING_OFFSET + 1 } },
+        }),
+        countedFrom(trip, stop.day.trip.revision),
+      ]);
+      return { status: "changed" };
+    });
   },
 
   async arrangeStops({ slug, editKeyHash, orders }: StopsArrangement): Promise<StopsArranged> {
-    // Scoped to the tokens the browser holds, so reading the days is also the
-    // check that this trip may be changed, and a day on another trip moves
-    // nothing rather than being taken on trust.
     const dayIds = new Set(orders.map((order) => order.dayId));
-    const before = await db.day.findMany({
-      where: { id: { in: [...dayIds] }, trip: { slug, editKeyHash } },
-      select: {
-        id: true,
-        stops: { orderBy: { position: "asc" }, select: { id: true, position: true } },
-      },
-      relationLoadStrategy: "join",
-    });
-    if (before.length !== dayIds.size) {
-      return { status: "refused" };
-    }
+    return retriedOnClash(async (): Promise<StopsArranged> => {
+      // Scoped to the tokens the browser holds, so reading the days is also the
+      // check that this trip may be changed, and a day on another trip moves
+      // nothing rather than being taken on trust. Read in one go with the
+      // trip's count, which the write below is made from: every stop is moved
+      // by how far it is from where it was read to be.
+      const trip = await db.trip.findFirst({
+        where: { slug, editKeyHash },
+        select: {
+          revision: true,
+          days: {
+            where: { id: { in: [...dayIds] } },
+            select: {
+              id: true,
+              stops: { orderBy: { position: "asc" }, select: { id: true, position: true } },
+            },
+          },
+        },
+        relationLoadStrategy: "join",
+      });
+      if (trip === null || trip.days.length !== dayIds.size) {
+        return { status: "refused" };
+      }
 
-    const after = withStopOrders(before, orders);
-    const overfilled = after.some(
-      (day, at) =>
-        day.stops.length > MAX_STOPS_PER_DAY &&
-        day.stops.length > (before[at]?.stops.length ?? 0),
-    );
-    if (overfilled) {
-      return { status: "full" };
-    }
-    const moves = movedTogether(before, after);
-    if (moves.length === 0) {
-      return { status: "changed" };
-    }
+      const before = trip.days;
+      const after = withStopOrders(before, orders);
+      const overfilled = after.some(
+        (day, at) =>
+          day.stops.length > MAX_STOPS_PER_DAY &&
+          day.stops.length > (before[at]?.stops.length ?? 0),
+      );
+      if (overfilled) {
+        return { status: "full" };
+      }
+      const moves = movedTogether(before, after);
+      if (moves.length === 0) {
+        return { status: "changed" };
+      }
 
-    // A day's positions are unique, and a row on its way to its new place must
-    // not land on one that has not moved yet. So every stop that moves is
-    // parked out of the way first, and each lot of them then brought back to
-    // where it goes, into places that nothing else is in by then.
-    await db.$transaction([
-      db.stop.updateMany({
-        where: { id: { in: moves.flatMap((move) => move.stopIds) } },
-        data: { position: { increment: PARKING_OFFSET } },
-      }),
-      ...moves.map(({ dayId, by, stopIds }) =>
+      // A day's positions are unique, and a row on its way to its new place
+      // must not land on one that has not moved yet. So every stop that moves
+      // is parked out of the way first, and each lot of them then brought back
+      // to where it goes, into places that nothing else is in by then. Last,
+      // the check that nothing else changed the trip since it was read.
+      await db.$transaction([
         db.stop.updateMany({
-          where: { id: { in: stopIds } },
-          data: { dayId, position: { increment: by - PARKING_OFFSET } },
+          where: { id: { in: moves.flatMap((move) => move.stopIds) } },
+          data: { position: { increment: PARKING_OFFSET } },
         }),
-      ),
-      counted({ slug, editKeyHash }),
-    ]);
-    return { status: "changed" };
+        ...moves.map(({ dayId, by, stopIds }) =>
+          db.stop.updateMany({
+            where: { id: { in: stopIds } },
+            data: { dayId, position: { increment: by - PARKING_OFFSET } },
+          }),
+        ),
+        countedFrom({ slug, editKeyHash }, trip.revision),
+      ]);
+      return { status: "changed" };
+    });
   },
 
   async delete(removal: TripDeletion): Promise<TripDeleted> {
