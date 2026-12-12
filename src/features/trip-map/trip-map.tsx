@@ -491,6 +491,33 @@ export function TripMap({
   const openingView = useRef(centre);
   const [state, setState] = useState<MapState>({ status: "loading" });
 
+  /**
+   * Where the place the sheet is open on stands, when it is on the day being
+   * shown: a stop, by its id, or an end of the day, by its place. Nothing for
+   * a stop on another day, which the sheet can stay open on across the tabs
+   * and the map does not draw, nor for a place still being looked up, which
+   * has no marker yet. Kept as two numbers, so the map moves when the place
+   * does and not each time the day is handed over again.
+   */
+  const openedPoint = ((): google.maps.LatLngLiteral | null => {
+    if (openedStopId !== null) {
+      const stop = stops.find((one) => one.id === openedStopId);
+      return stop === undefined || unplaced.has(stop.id) ? null : pointOf(stop);
+    }
+    if (openedEndpointId === null) {
+      return null;
+    }
+    if (start !== null && start.place.id === openedEndpointId && !unplacedEnds.has("start")) {
+      return pointOf(start);
+    }
+    if (end !== null && end.place.id === openedEndpointId && !unplacedEnds.has("end")) {
+      return pointOf(end);
+    }
+    return null;
+  })();
+  const openedLat = openedPoint?.lat ?? null;
+  const openedLng = openedPoint?.lng ?? null;
+
   useEffect(() => {
     const element = container.current;
     if (element === null || BROWSER_KEY === null) {
@@ -771,15 +798,25 @@ export function TripMap({
     // whole window, and the map is out of sight for as long as it is open.
     const seen = window.matchMedia(WIDE_WINDOW).matches ? covered : 0;
 
-    if (candidate !== null) {
-      const point = { lat: candidate.position.lat, lng: candidate.position.lng };
-      // Taken to, not framed with the rest: the day stays where it was and
-      // the map slides over to the place, so where it is relative to the
-      // day is seen in the movement. Closer than the city if the map was
-      // wider than that, and left alone otherwise.
+    // The place the sheet is open on: one a search is looking at, and on a
+    // wide window, where the map is seen beside the sheet, one on the day as
+    // well. Framed with the whole day, a place on a day that runs out of town
+    // was a marker in a map of everywhere else, too small to see the streets
+    // round it, which is what the sheet was opened to see.
+    const place =
+      candidate !== null
+        ? { lat: candidate.position.lat, lng: candidate.position.lng }
+        : seen > 0 && openedLat !== null && openedLng !== null
+          ? { lat: openedLat, lng: openedLng }
+          : null;
+    if (place !== null) {
+      // Taken to, not framed with the rest: the map slides over to the
+      // place, so where it is relative to the day is seen in the movement.
+      // Closer than the city if the map was wider than that, and left alone
+      // otherwise. Closing the sheet frames the whole day again.
       const current = map.getZoom() ?? 0;
       const zoom = Math.max(current, SINGLE_POINT_ZOOM);
-      map.panTo(centredBeside(point, seen, zoom));
+      map.panTo(centredBeside(place, seen, zoom));
       if (zoom > current) {
         map.setZoom(zoom);
       }
@@ -821,7 +858,7 @@ export function TripMap({
         ? { top: FIT_PADDING, right: FIT_PADDING, bottom: FIT_PADDING, left: FIT_PADDING + seen }
         : phonePadding(map.getDiv().clientHeight, searchOnTop),
     );
-  }, [state, framed, centre, candidate, covered, searchOnTop]);
+  }, [state, framed, centre, candidate, covered, searchOnTop, openedLat, openedLng]);
 
   const drawnLegs = routeLegs(start, end, stops, endTravelMode).length;
 

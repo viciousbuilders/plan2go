@@ -1240,8 +1240,16 @@ the left edge of the map: a card 408px wide, standing 8px in from the map's edge
 with `rule` under `shadow-md`, with the map still in sight beside it, and the whole
 window on a phone. On a desk the stop card or the end's row it was opened from is
 marked for as long as the sheet is open on it, put aside included, as the marker on the
-map is held (see Components). The map frames the day, or the place a search is looking at,
-in what is left of it beside the sheet, so nothing it is showing is under the sheet.
+map is held (see Components). The map goes to the place the sheet is open on, in what is
+left of it beside the sheet, so nothing it is showing is under the sheet: a place a search
+is looking at, and on a desk a stop or an end of the day being shown as well. It slides
+over until the place stands in the middle of that part of the map, at zoom 14 at least,
+or closer if the reader had come closer, so the streets round it can be read. Framed with
+the whole day, a place on a day that runs out of town was a dot in a map of everywhere
+else. Opening another place takes the map on to it, and closing the sheet frames the whole
+day again. A stop on another day, which the sheet stays open on across the tabs and the
+map does not draw, leaves the day framed; on a phone the sheet is the whole window, and
+the map is not moved for it.
 The search field stays in the map's corner, floating over the top of the sheet: a 48px
 pill, 16px in from the sheet's sides and 20px down from its top, so over the sheet it
 sits in it the way a map search sits in the panel it opened, and over the map alone it
