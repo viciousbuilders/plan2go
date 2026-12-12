@@ -4,7 +4,6 @@ import type { KeyboardEvent } from "react";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { array, number, object, safeParse, string } from "zod/mini";
 import type { DayCity } from "@/core/model/day";
-import type { CityIdentity } from "@/core/model/day-city";
 import { sameCity } from "@/core/model/day-city";
 import { formatDistance } from "@/core/model/distance";
 import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
@@ -12,8 +11,6 @@ import { CheckIcon, ChevronDownIcon, PinIcon, SearchIcon } from "@/ui/icons";
 import { CityDot, cityColor } from "@/ui/city-dot";
 import { useOutsidePress } from "@/ui/use-outside-press";
 import { useScrollBar } from "@/ui/use-scroll-bar";
-import type { Refusal } from "./panel-refusal";
-import { PanelRefusal } from "./panel-refusal";
 import { askForPlaces } from "./search-api";
 import { useTypedSearch } from "./use-typed-search";
 
@@ -82,17 +79,7 @@ async function askForCitiesToVisit(providerPlaceId: string): Promise<readonly Fo
   }
 }
 
-/**
- * What moving the day came to: why it did not move, or the city it is in now
- * as the server wrote it, with where it is.
- */
-export type CityMove =
-  | { readonly error: string }
-  | { readonly error: null; readonly city: Omit<DayCity, "color"> };
-
 interface CityPickerProps {
-  /** The day open in the tabs, so a city still on its way to one is not shown on the next. */
-  readonly dayId: string;
   /** The city the open day is in, or null on a trip with no city at all. */
   readonly city: DayCity | null;
   /**
@@ -100,18 +87,17 @@ interface CityPickerProps {
    * be left out of the cities offered before anything is typed.
    */
   readonly cities: readonly DayCity[];
-  /** What the day is called in the tabs, so the sentence says which day moves. */
+  /** What the day is called in the tabs, which the pill and its panel are named for. */
   readonly dayName: string;
-  /**
-   * The colour a city will have once the day is moved to it, so the pill can
-   * show it the moment the city is chosen rather than when the page catches up.
-   */
-  readonly colorFor: (city: CityIdentity) => number;
   /** Whether the panel is open. Held by the bar, which glows and dims the page while it is. */
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /** A city chosen: the day moves there, and so do the empty days after it in the same city. */
-  readonly onChoose: (providerPlaceId: string) => Promise<CityMove>;
+  /**
+   * A city chosen: the day moves there as it is chosen, and so do the empty
+   * days after it in the same city. A refusal is said by whoever holds the
+   * trip, the panel having been put away by then.
+   */
+  readonly onChoose: (city: { readonly providerPlaceId: string; readonly name: string }) => void;
   /** The day is in the city now, for the bar to say so and turn back to places. */
   readonly onMoved: (cityName: string) => void;
 }
@@ -128,11 +114,9 @@ interface CityPickerProps {
  * country listed before anything is typed, nearest first.
  *
  * Choosing a city moves the day and the days straight after it that were in
- * the same city with nothing planned on them yet, which is decided on the
- * server from the trip as it stands.
- * The pill says the new city from the moment the choice is made: its name
- * slides in, and its dot pops with a ring of its colour spreading from it,
- * so it does not blink back to the old one while the page catches up.
+ * the same city with nothing planned on them yet, as it is chosen and as the
+ * server will. The pill says the new city at once: its name slides in, and
+ * its dot pops with a ring of its colour spreading from it.
  *
  * Laid out as part of the bar rather than in a box of its own, so the pill is
  * a flex item of the bar and the panel hangs from the bar itself.
@@ -143,11 +127,9 @@ interface CityPickerProps {
  * search turning to places.
  */
 export function CityPicker({
-  dayId,
   city,
   cities,
   dayName,
-  colorFor,
   open,
   onOpenChange,
   onChoose,
@@ -155,20 +137,8 @@ export function CityPicker({
 }: CityPickerProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  /** The city being written to the day, by name, while it is. */
-  const [saving, setSaving] = useState<string | null>(null);
-  /** Why the day did not move to the last city chosen, under the list. */
-  const [error, setError] = useState<Refusal | null>(null);
-  /**
-   * A city chosen and written, held on the pill until the day comes back in
-   * it, with where it is, so the search for a city is asked near it from the
-   * moment it is chosen.
-   */
-  const [moved, setMoved] = useState<DayCity | null>(null);
   /** How many times the day has been moved from here, which is what replays the pill's pop. */
   const [moves, setMoves] = useState(0);
-  /** The day the pill is about, so moving to another day lets go of a move in flight. */
-  const [forDay, setForDay] = useState(dayId);
   /**
    * The cities worth going to from the day's city, and which city they were
    * asked about. Null until an answer lands.
@@ -192,17 +162,6 @@ export function CityPicker({
   const panelId = useId();
   const listId = `${panelId}-list`;
 
-  // Adjusted during the render that carries the change rather than in an
-  // effect, so nothing is ever painted in the state it has just left: a new
-  // day lets go of a move made on the last one, the day come back in the
-  // city it was moved to lets the pill say what the day says again.
-  if (forDay !== dayId) {
-    setForDay(dayId);
-    setMoved(null);
-  }
-  if (moved !== null && sameCity(city, moved)) {
-    setMoved(null);
-  }
   /**
    * Whether the panel is drawn: open, or closed and on its way back up under
    * the bar, showing what it showed, until it has gone. What was typed in it
@@ -213,13 +172,12 @@ export function CityPicker({
     setDrawn(true);
   }
   const leaving = drawn && !open;
-  const shown: DayCity | null = moved ?? city;
   /**
    * Where the pill's city is, rounded, and plain numbers, so a trip redrawn
    * with the same city asks nothing again.
    */
-  const biasLat = shown === null ? null : shown.position.lat.toFixed(BIAS_DECIMALS);
-  const biasLng = shown === null ? null : shown.position.lng.toFixed(BIAS_DECIMALS);
+  const biasLat = city === null ? null : city.position.lat.toFixed(BIAS_DECIMALS);
+  const biasLng = city === null ? null : city.position.lng.toFixed(BIAS_DECIMALS);
 
   const trimmed = query.trim();
   const typed = useTypedSearch<Found>(
@@ -275,7 +233,7 @@ export function CityPicker({
    * list is never measured from the city the day has left. A city kept from
    * before cities had identifiers has nothing to go on, and gets none.
    */
-  const askAbout = shown?.providerPlaceId ?? null;
+  const askAbout = city?.providerPlaceId ?? null;
   const lookUpCities = (): void => {
     if (askAbout === null || askedAbout.current === askAbout) {
       return;
@@ -313,19 +271,17 @@ export function CityPicker({
    * none of its rows carries a colour.
    */
   const suggested: readonly Row[] = (toVisitHere?.cities ?? [])
-    .filter((one) => !cities.some((onTrip) => sameCity(onTrip, one)) && !sameCity(one, shown))
+    .filter((one) => !cities.some((onTrip) => sameCity(onTrip, one)) && !sameCity(one, city))
     .map((one) => ({ ...one, current: false, color: null }));
 
   const rows: readonly Row[] = searched
     ? typed.found.map((one) => ({
         ...one,
-        current: sameCity(one, shown),
+        current: sameCity(one, city),
         color: cities.find((onTrip) => sameCity(onTrip, one))?.color ?? null,
       }))
     : suggested;
   const activeIndex = active < rows.length ? active : 0;
-  /** Where in the list the city stands that the day did not move to, or -1. */
-  const refusedAt = rows.findIndex((row) => row.providerPlaceId === error?.placeId);
 
   const choose = (row: Row): void => {
     if (row.current) {
@@ -333,30 +289,12 @@ export function CityPicker({
       pill.current?.focus();
       return;
     }
-    setSaving(row.name);
-    setError(null);
-    // The keyboard a phone has up for the field goes with the choice, or it
-    // would stand over whatever the panel says next.
+    // The keyboard a phone has up for the field goes with the choice.
     field.current?.blur();
-    void onChoose(row.providerPlaceId)
-      // A change that never comes back, the connection gone or our own server
-      // failing, is answered as a refusal is. Left alone, the panel would stay
-      // switched off for as long as the page was open.
-      .catch(() => ({
-        error: `Could not move ${dayName} to ${row.name}. Check your connection and try it again.`,
-      }))
-      .then((outcome) => {
-        setSaving(null);
-        if (outcome.error !== null) {
-          setError({ words: outcome.error, placeId: row.providerPlaceId });
-          return;
-        }
-        const movedTo = outcome.city;
-        setMoved({ ...movedTo, color: colorFor(movedTo) });
-        setMoves((count) => count + 1);
-        close();
-        onMoved(movedTo.name);
-      });
+    onChoose({ providerPlaceId: row.providerPlaceId, name: row.name });
+    setMoves((count) => count + 1);
+    close();
+    onMoved(row.name);
   };
 
   const toggle = (): void => {
@@ -402,9 +340,6 @@ export function CityPicker({
 
   /** The one sentence the panel has when the list is not doing the talking. */
   const line = ((): string | null => {
-    if (saving !== null) {
-      return `Moving ${dayName} to ${saving}.`;
-    }
     if (!searched) {
       if (rows.length > 0) {
         return null;
@@ -438,34 +373,34 @@ export function CityPicker({
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={
-          shown === null
+          city === null
             ? `Choose the city ${dayName} is in`
-            : `${dayName} is in ${shown.name}. Change the city`
+            : `${dayName} is in ${city.name}. Change the city`
         }
         // The whole name under the pointer, since the pill cuts a long one
         // short, as a day's tab names its city.
-        title={shown?.name}
+        title={city?.name}
         className="search-pill"
       >
         {/* Its own dot, the one its days carry in the strip, which makes the
             pill the key to them; lightened while the pill is dark. Keyed by
             the moves made here, so each one pops it afresh. Not drawn on a
             phone, whose days carry no dot (place-search.css). */}
-        {shown === null ? (
+        {city === null ? (
           <PinIcon size={13} strokeWidth={2.75} className="shrink-0" />
         ) : (
           <span key={moveKey} className="search-dot" data-moved={moves > 0 ? "" : undefined}>
-            <CityDot slot={shown.color} size={10} light={open} />
+            <CityDot slot={city.color} size={10} light={open} />
             {moves > 0 ? (
               <span
                 className="search-ripple"
-                style={{ backgroundColor: cityColor(shown.color, open) }}
+                style={{ backgroundColor: cityColor(city.color, open) }}
               />
             ) : null}
           </span>
         )}
         <span key={`name-${moveKey}`} className="search-name" data-moved={moves > 0 ? "" : undefined}>
-          {shown?.name ?? "City"}
+          {city?.name ?? "City"}
         </span>
         <span className="search-chevron">
           <ChevronDownIcon size={12} strokeWidth={3} />
@@ -489,7 +424,6 @@ export function CityPicker({
             ) {
               setDrawn(false);
               setQuery("");
-              setError(null);
             }
           }}
           className={`search-panel ${leaving ? "search-panel-leaving" : "search-panel-arriving"}`}
@@ -518,10 +452,8 @@ export function CityPicker({
                     listed ? `${listId}-option-${String(activeIndex)}` : undefined
                   }
                   value={query}
-                  disabled={saving !== null}
                   onChange={(event) => {
                     setQuery(event.target.value);
-                    setError(null);
                   }}
                   onKeyDown={onKeyDown}
                 />
@@ -541,7 +473,6 @@ export function CityPicker({
                     id={listId}
                     role="listbox"
                     aria-label={searched ? "Cities that match" : heading}
-                    aria-busy={saving !== null}
                   >
                     {rows.map((row, index) => (
                       <li
@@ -558,7 +489,6 @@ export function CityPicker({
                         <button
                           type="button"
                           tabIndex={-1}
-                          disabled={saving !== null}
                           onClick={() => {
                             choose(row);
                           }}
@@ -606,12 +536,6 @@ export function CityPicker({
             </div>
           </div>
 
-          {error === null ? null : (
-            <PanelRefusal
-              words={error.words}
-              rowId={refusedAt === -1 ? null : `${listId}-option-${String(refusedAt)}`}
-            />
-          )}
         </div>
       ) : null}
     </div>

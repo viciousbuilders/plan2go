@@ -557,11 +557,12 @@ from it. With nothing changed Enter puts the sheet away, there being nothing to 
 A desk's calendar takes Enter the same way on the day just pressed to end the dates:
 it saves them as Save dates does, or with nothing changed puts the calendar away. The
 starter page's calendar, which saves nothing, is put away by it with the dates kept. A
-new name and nothing else is on the trip as Save trip is pressed,
-and the sheet goes at once, a refusal being said in the corner, "The trip's name was not
-changed"; an empty name is refused under the field, "Give the trip a name.", and the
-sheet stays. New dates are saved first, Save trip saying "Saving" until they are, since
-the server works out every time on every day they move. The dates keep to the same rules as a desk's calendar: any day may
+new name and new dates are on the trip as Save trip is pressed, and the sheet goes at
+once, a refusal being said in the corner, "The trip's name was not changed" or "The
+trip's dates were not changed"; an empty name is refused under the field, "Give the trip
+a name.", and the sheet stays. Dates that take a day with stops on it off the trip, which
+the notice over Save trip has said, are written first, Save trip saying "Saving" until
+they are, as deleting a day waits; so are a desk's, Save dates saying it. The dates keep to the same rules as a desk's calendar: any day may
 be chosen first, and a trip runs to 365 days at most, so while the last day is being
 chosen the days past that are in `ink-faint` and not offered.
 
@@ -1121,13 +1122,13 @@ and why is said under the panel, or under the line once the panel is folded.
 Everything done to what is on a day is on the screen as it is asked for, and saved after:
 a place added or taken off, its start or its end set or taken off, a stop moved, how a leg
 is travelled, how long a stop lasts, the note on it and when the day leaves. So is a day
-added to the end of the trip, and a name given to the trip on its own on a phone's Edit
-trip. Saving takes a quarter of a second, but working out the new travel times takes a
-second or two, and a day that showed nothing until then, or stood faded and locked, could
-not be planned as fast as it can be thought about. What waits for the server is a day's
-city, whose place on the map is looked up, and the trip's dates, which move every time on
-every day, and what cannot be taken back, resetting or deleting a day and deleting the
-trip, which waits because it should.
+added to the end of the trip, a day moved to another city, the trip's dates, and a name
+given to the trip on a phone's Edit trip. Saving takes a quarter of a second, but working
+out the new travel times takes a second or two, and a day that showed nothing until then,
+or stood faded and locked, could not be planned as fast as it can be thought about. What
+waits for the server is what cannot be taken back, resetting or deleting a day, deleting
+the trip, and dates that take a day with stops on it off the trip, which wait because
+they should.
 
 A start or an end is on the day by the name and the address it was chosen by, as a place
 added from a row of the search is, and the leg to it or from it says "Working out how to
@@ -1141,9 +1142,29 @@ empty, leaving at 09:00 and in the city the last day is in, as the server makes 
 can be planned straight away. The second press of a double press adds no second day, since
 the plus slides along after the day it added. Until the day is saved, a moment, no day is
 picked up to be swapped: a swap is sent as the days' places in the trip, and the server
-has no place for that one yet. A trip as long as a trip may be says so under the strip at
+has no place for that one yet. New dates hold the days still in the same way. A trip as long as a trip may be says so under the strip at
 once, "A trip runs to 365 days at most. Delete a day before adding another.", and nothing
 is sent.
+
+A day moved to another city is in it as the city is chosen, and so are the empty days
+after it that were in the same city, up to the first with a stop on it, as the server
+moves them: their names in the strip, their dots in the colour the city takes, and the
+city on the search's pill. Where it is waits for the city to be looked up, since the
+city's search finds names: the map stays where it was until then, and the search's list
+of what the city is known for says it is looking. A city the trip already goes to is where
+the trip has it at once. Nothing on the days moves, and none of their times, since a city
+does not change the clock a trip keeps. The panel it was chosen in is put away as it is,
+so a refusal is said in the corner, "Day 2 was not moved to Hue".
+
+New dates are on the trip as they are saved: each day takes the date of its place in the
+trip, days are added at the end in the city the last day is in, and empty days are taken
+off it. Every walk and drive is as long on another day, so the times they lead to are
+exact at once; public transport is caught at another moment and asked about again, and is
+drawn at 55 percent, with the times after it, until it is answered. The calendar on a
+desk and Edit trip on a phone are put away as the dates are saved, so a refusal is said
+in the corner, "The trip's dates were not changed". Dates that take a day with stops on
+it off the trip are said for what they cost before they are saved, and wait to be
+written, Save dates or Save trip saying "Saving" until they are, as deleting a day does.
 
 What is certain is drawn as certain, and only what is not looks unfinished. Every time
 up to the first leg that joins two places it did not join before is exact, worked out in
@@ -1447,9 +1468,10 @@ its dot in the pin's place and any other with a pin, since a city has no colour 
 day is in it, each with its distance at the end of its row as above, which the provider
 measures from the day's city at no charge, and the city the day is in ticked there
 instead, where a place's plus stands. Choosing
-one moves the day there, and with it the days straight after it that were in the same
+one moves the day there as it is chosen, the panel going as the pill takes the city's
+name, and with it the days straight after it that were in the same
 city and have nothing planned on them yet, up to the first that was somewhere else or
-has a stop on it. A later day with a stop has been planned in its city, so it stays,
+has a stop on it (see Shown before it is saved). A later day with a stop has been planned in its city, so it stays,
 and the days after it stay with it; the days before the one moved never move, and
 nothing on a moved day moves with it. A day added to the end of the trip is in the city
 the last day was in. An empty day opens the map on its city, so the next city of the

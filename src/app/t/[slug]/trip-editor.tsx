@@ -17,6 +17,7 @@ import { flushSync } from "react-dom";
 import type { DayId, DayPlan } from "@/core/model/day";
 import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
+import { daysBetween } from "@/core/time/zoned";
 import type { LatLng, Place } from "@/core/model/place";
 import type { DayOrder, StopMove } from "@/core/model/stop-order";
 import { ordersAfterMove, withStopOrders } from "@/core/model/stop-order";
@@ -49,6 +50,7 @@ import type {
 import {
   addedStop,
   endsAt,
+  movedToCity,
   placedEnd,
   placedStops,
   roadsOf,
@@ -60,7 +62,6 @@ import {
 } from "@/features/day-planner/unsaved/shown-days";
 import { placesOnTheTrip } from "@/features/place-search/places-on-the-trip";
 import { searchBias } from "@/features/place-search/search-bias";
-import { colorAfterMove } from "@/core/model/city-colors";
 import { citiesOf } from "@/core/model/day-city";
 import { TripMenu, useMenuPages } from "@/features/trip-settings/trip-menu";
 import { TripExport } from "@/features/day-planner/export/trip-export";
@@ -94,6 +95,7 @@ import { setDayCityAction } from "./set-day-city-action";
 import { setDayEndpointAction } from "./set-day-endpoint-action";
 import { setDayStartAction } from "./set-day-start-action";
 import { setLegModeAction } from "./set-leg-mode-action";
+import { setTripDatesAction } from "./set-trip-dates-action";
 import { swapDaysAction } from "./swap-days-action";
 import { useTripWatch } from "./use-trip-watch";
 import type { TripSettingsState } from "./update-trip-action";
@@ -420,13 +422,15 @@ export function TripEditor({
    */
   const title = shownTitle(savedTitle, unsaved);
   /**
-   * Whether a day put on the end of the trip is still to be saved, which the
-   * strip holds its days still for: a swap is sent as the days' places in
-   * the trip, and the server has no place for it yet.
+   * Whether days are being put on the trip or taken off it and that is still
+   * to be saved, a day on the end or new dates, which the strip holds its days
+   * still for: a swap is sent as the days' places in the trip, and the server
+   * does not have those places yet.
    */
   const addingDay = unsaved.some(
     (change) =>
-      change.kind === "day-added" && drawnDays.every((day) => day.plan.id !== change.dayId),
+      (change.kind === "day-added" && drawnDays.every((day) => day.plan.id !== change.dayId)) ||
+      change.kind === "dates",
   );
   /**
    * Said as the page is put on the screen rather than after it, so the notice
@@ -896,6 +900,20 @@ export function TripEditor({
         return addDayAction({ slug, editKey: key, dayId: what.dayId });
       case "named":
         return renameTripAction({ slug, editKey: key, title: what.title });
+      case "city-set":
+        return setDayCityAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          providerPlaceId: what.city.providerPlaceId,
+        });
+      case "dates":
+        return setTripDatesAction({
+          slug,
+          editKey: key,
+          dates: { startDate: what.startDate, endDate: what.endDate },
+          addedDayIds: what.addedDayIds,
+        });
     }
   };
   /** And what sends stops moved, as the orders their days end up in. */
@@ -955,6 +973,10 @@ export function TripEditor({
       }
       case "named":
         return "The trip's name was not changed";
+      case "city-set":
+        return `${dayNamed(what.dayId)} was not moved to ${what.city.name}`;
+      case "dates":
+        return "The trip's dates were not changed";
     }
   };
   /**
@@ -1178,6 +1200,43 @@ export function TripEditor({
     const what: ShownChange = { kind: "named", title: name };
     void show(what, () => sendOf(key, what)).then(
       tell(NOWHERE_TO_SAY_IT, "The trip's name was not changed"),
+    );
+  };
+  /**
+   * A day moved to another city, with the empty days after it in the same
+   * one, as the city is chosen: by its name at once, and on the map once it
+   * has been looked up. The panel it was chosen in is put away as it is, so
+   * a refusal is said in the corner.
+   */
+  const moveToCity = (
+    key: string,
+    day: DayPlan,
+    city: { readonly providerPlaceId: string; readonly name: string },
+  ): void => {
+    const at = days.findIndex((one) => one.plan.id === day.id);
+    const what = movedToCity(days, day, city);
+    void show(what, () => sendOf(key, what)).then(
+      tell(NOWHERE_TO_SAY_IT, `Day ${String(at + 1)} was not moved to ${city.name}`),
+    );
+  };
+  /**
+   * The trip's first and last day, on the trip as they are saved, from a desk's
+   * calendar or a phone's Edit trip, both of which are put away as they are.
+   * Only dates that take no day with stops on it off the trip: those are
+   * written first, through the settings form, as deleting a day is.
+   */
+  const changeDates = (key: string, startDate: string, endDate: string): void => {
+    const count = daysBetween(startDate, endDate) + 1;
+    const what: ShownChange = {
+      kind: "dates",
+      startDate,
+      endDate,
+      addedDayIds: Array.from({ length: Math.max(0, count - days.length) }, () =>
+        crypto.randomUUID(),
+      ),
+    };
+    void show(what, () => sendOf(key, what)).then(
+      tell(NOWHERE_TO_SAY_IT, "The trip's dates were not changed"),
     );
   };
   /**
@@ -1481,7 +1540,6 @@ export function TripEditor({
           <PlaceSearch
             slug={slug}
             editKey={editKey}
-            dayId={selected.plan.id}
             dayName={dayName}
             field={searchField}
             near={searchBias(
@@ -1489,24 +1547,11 @@ export function TripEditor({
               selectedIndex,
             )}
             dayCity={selected.plan.city}
+            cityPlaced={selected.waiting?.cityUnplaced !== true}
             cities={citiesOf(days.map((day) => day.plan))}
-            cityColorFor={(city) =>
-              colorAfterMove(
-                days.map((day) => day.plan),
-                selected.plan.id,
-                city,
-              )
-            }
-            onChangeCity={(providerPlaceId) =>
-              save(() =>
-                setDayCityAction({
-                  slug,
-                  editKey,
-                  dayId: selected.plan.id,
-                  providerPlaceId,
-                }),
-              )
-            }
+            onChangeCity={(city) => {
+              moveToCity(editKey, selected.plan, city);
+            }}
             onTheTrip={placesOnTheTrip(days.map((day) => day.plan))}
             showing={openedPlace?.name ?? null}
             onChoose={(place) => {
@@ -1790,6 +1835,9 @@ export function TripEditor({
                       onRename={(name) => {
                         rename(editKey, name);
                       }}
+                      onDates={(startDate, endDate) => {
+                        changeDates(editKey, startDate, endDate);
+                      }}
                     />
                     <ShareLinks slug={slug} editKey={editKey} />
                     <MenuExport disabled={nothingToExport} onOpen={openExport} />
@@ -1802,6 +1850,9 @@ export function TripEditor({
                   </TripMenu>
                 }
                 onSave={saveSettings}
+                onDates={(startDate, endDate) => {
+                  changeDates(editKey, startDate, endDate);
+                }}
               />
             ) : null
           }

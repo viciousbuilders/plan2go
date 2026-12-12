@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TRAVEL_MODES } from "@/core/model/leg";
+import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import type { UnsavedChange } from "./shown-days";
 
 /**
@@ -18,6 +19,7 @@ const latLng = z.object({ lat: z.number(), lng: z.number() });
 const id = z.string().min(1).max(300);
 const mode = z.enum(TRAVEL_MODES);
 const end = z.enum(["start", "end"]);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /**
  * A place being put on the trip, kept without its opening hours, which a place
@@ -70,6 +72,18 @@ const keptChange = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("note"), stopId: id, note: z.string().nullable() }),
   z.object({ kind: z.literal("day-added"), dayId: id }),
   z.object({ kind: z.literal("named"), title: z.string().max(500) }),
+  z.object({
+    kind: z.literal("city-set"),
+    dayId: id,
+    city: z.object({ providerPlaceId: id, name: z.string().max(500), position: latLng }),
+    placed: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("dates"),
+    startDate: isoDate,
+    endDate: isoDate,
+    addedDayIds: z.array(id).max(MAX_TRIP_DAYS).readonly(),
+  }),
 ]);
 
 const kept = z.object({ changes: z.array(keptChange).max(MOST_KEPT) });

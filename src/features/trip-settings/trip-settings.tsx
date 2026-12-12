@@ -81,6 +81,12 @@ interface TripSettingsProps {
     previous: TripSettingsOutcome,
     formData: FormData,
   ) => Promise<TripSettingsOutcome>;
+  /**
+   * The dates on their own, for dates that take no day with stops on it off
+   * the trip: on the trip as Save dates is pressed, and said in the corner if
+   * the server turns them away, the calendar having been put away by then.
+   */
+  readonly onDates: (startDate: string, endDate: string) => void;
 }
 
 /** Whole days from one end of the trip to the other, or null while it is unreadable. */
@@ -113,6 +119,7 @@ export function TripSettings({
   actions,
   tabs,
   onSave,
+  onDates,
 }: TripSettingsProps) {
   const [state, submit, pending] = useActionState(onSave, UNSAVED);
   /** For the calendar's ring: today on the reader's clock, the day the tabs mark too. */
@@ -207,10 +214,15 @@ export function TripSettings({
   }, [pending, state]);
 
   /**
-   * Enter on the day that ended the dates: sent as Save dates sends them, or
-   * with nothing changed the calendar put away, as there is nothing to save.
+   * The dates drawn, saved, from Save dates or from Enter on the day that
+   * ended them, or with nothing changed the calendar put away, as there is
+   * nothing to save. Dates that take nothing planned off the trip are on it at
+   * once, and the calendar goes. Dates that take a day with stops on it off
+   * are said for what they cost before they are pressed, and written first,
+   * through the form, as deleting a day is: the calendar goes once they are,
+   * and stays, with what went wrong, if they are turned away.
    */
-  const confirmDates = (): void => {
+  const saveDates = (): void => {
     if (pending) {
       return;
     }
@@ -218,11 +230,19 @@ export function TripSettings({
       putCalendarAway.current?.();
       return;
     }
-    sendingDates.current = true;
-    form.current?.requestSubmit();
+    if (span === null) {
+      return;
+    }
+    if (stopsByDay.slice(span).some((stops) => stops > 0)) {
+      sendingDates.current = true;
+      form.current?.requestSubmit();
+      return;
+    }
+    putCalendarAway.current?.();
+    onDates(first, last);
   };
 
-  const saveDates =
+  const datesFooter =
     datesChanged || pending ? (
       <>
         {/* Said before the save rather than found out after it: the days
@@ -235,11 +255,9 @@ export function TripSettings({
           )}
         </Unfolding>
         <button
-          type="submit"
+          type="button"
           disabled={pending}
-          onClick={() => {
-            sendingDates.current = true;
-          }}
+          onClick={saveDates}
           className="w-full rounded-pill bg-terracotta px-5 py-[10px] text-body font-semibold text-paper hover:bg-terracotta-600 active:bg-terracotta-700 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
         >
           {pending ? "Saving" : "Save dates"}
@@ -274,9 +292,8 @@ export function TripSettings({
           onBlur={commitName}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
-              // The browser would submit anyway, but only sometimes: implicit
-              // submission depends on the form having a submit button, and this
-              // one only has one while a calendar is open.
+              // Committed here rather than left to the browser, whose own
+              // submission on Enter depends on what else the form holds.
               event.preventDefault();
               commitName();
             }
@@ -309,9 +326,9 @@ export function TripSettings({
             setFirst(range.start);
             setLast(range.end);
           }}
-          footer={saveDates}
+          footer={datesFooter}
           onClose={abandonDates}
-          onConfirm={confirmDates}
+          onConfirm={saveDates}
           closeRef={putCalendarAway}
           size="inline"
         />

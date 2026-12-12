@@ -1,5 +1,7 @@
-import type { DayEndpoint, DayId, DayPlan } from "@/core/model/day";
+import { cityKey, colorsAfterMove } from "@/core/model/city-colors";
+import type { DayCity, DayEndpoint, DayId, DayPlan, IsoDate } from "@/core/model/day";
 import { DEFAULT_START_AT_MINUTES } from "@/core/model/day";
+import { cityRun, sameCity } from "@/core/model/day-city";
 import type { LegResolution, TravelMode } from "@/core/model/leg";
 import type { LatLng, Place } from "@/core/model/place";
 import type { Stop, StopId } from "@/core/model/stop";
@@ -10,7 +12,7 @@ import { computeDay } from "@/core/time/compute-day";
 import type { LegTarget } from "@/core/time/day-points";
 import { legPoints, modeArrivingAt, pointPlace } from "@/core/time/day-points";
 import { legsWithNewEnds } from "@/core/time/relaid-legs";
-import { addDays } from "@/core/time/zoned";
+import { addDays, daysBetween } from "@/core/time/zoned";
 import type { PlannedDay, PlannedLeg } from "../compute-trip";
 import { directionsUrl } from "../directions-url";
 
@@ -79,6 +81,43 @@ export interface NamedTrip {
   readonly title: string;
 }
 
+/** A city as it is chosen: what it is called, and where it is, lent until it has been looked up. */
+export interface ChosenCity {
+  readonly providerPlaceId: string;
+  readonly name: string;
+  readonly position: LatLng;
+}
+
+/**
+ * A day moved to another city, and with it the days straight after it that
+ * were in the same city with nothing planned on them yet, as the server moves
+ * them. Drawn before the server has looked the city up.
+ */
+export interface CitySet {
+  readonly kind: "city-set";
+  readonly dayId: DayId;
+  readonly city: ChosenCity;
+  /**
+   * Whether it is known where the city is: it is for one the trip already
+   * goes to, and not for one chosen from the city search, which finds names.
+   */
+  readonly placed: boolean;
+}
+
+/**
+ * The trip's first day and its last. Every day keeps its place in the trip
+ * and takes the date of that place; days are added at the end, known by the
+ * names the planner gave them, or taken off it when they have no stops on
+ * them, which is the only way dates are changed at once.
+ */
+export interface TripDates {
+  readonly kind: "dates";
+  readonly startDate: IsoDate;
+  readonly endDate: IsoDate;
+  /** What the days added at the end are to be known by, in order. */
+  readonly addedDayIds: readonly DayId[];
+}
+
 /** How long a stop is to last, in whole minutes. */
 export interface ChosenStay {
   readonly kind: "stay";
@@ -121,7 +160,9 @@ export type UnsavedChange =
   | ChosenStart
   | WrittenNote
   | AddedDay
-  | NamedTrip;
+  | NamedTrip
+  | CitySet
+  | TripDates;
 
 /** What on a day nobody has worked out yet, because a change to it is still being saved. */
 export interface Waiting {
@@ -145,6 +186,8 @@ export interface Waiting {
   readonly unplaced: ReadonlySet<StopId>;
   /** The same for the day's ends. */
   readonly unplacedEnds: ReadonlySet<DayEnd>;
+  /** Whether the day's city has not been looked up, so the map and a search near it wait for it. */
+  readonly cityUnplaced: boolean;
 }
 
 /**
@@ -271,6 +314,38 @@ export function shownTitle(title: string, changes: readonly UnsavedChange[]): st
   return changes.reduce((named, change) => (change.kind === "named" ? change.title : named), title);
 }
 
+/**
+ * A day moved to a city just chosen. A city the trip already goes to is where
+ * the trip has it; another is lent where the day is now, so the map stays
+ * where it is until the city has been looked up rather than going somewhere
+ * it is not, and is marked as not placed.
+ */
+export function movedToCity(
+  days: readonly ShownDay[],
+  day: DayPlan,
+  city: Omit<ChosenCity, "position">,
+): CitySet {
+  const known = days.find(
+    (one) => one.plan.city !== null && sameCity(one.plan.city, city) && one.waiting?.cityUnplaced !== true,
+  )?.plan.city;
+  if (known !== undefined && known !== null) {
+    return {
+      kind: "city-set",
+      dayId: day.id,
+      city: { providerPlaceId: city.providerPlaceId, name: city.name, position: known.position },
+      placed: true,
+    };
+  }
+  const here = day.city?.position ?? NOWHERE;
+  return {
+    kind: "city-set",
+    dayId: day.id,
+    // Its own copy, so it is not taken for the position of a day still in the city it was in.
+    city: { providerPlaceId: city.providerPlaceId, name: city.name, position: { ...here } },
+    placed: false,
+  };
+}
+
 /** Both ends of a day, the start first. */
 const ENDS: readonly DayEnd[] = ["start", "end"];
 
@@ -383,6 +458,37 @@ function withChange(days: readonly DayPlan[], change: UnsavedChange): readonly D
     }
     case "named":
       return days;
+    case "city-set": {
+      const day = days.find((one) => one.id === change.dayId);
+      if (day === undefined || sameCity(day.city, change.city)) {
+        return days;
+      }
+      const moving = new Set(cityRun(days, change.dayId));
+      const colors = colorsAfterMove(days, change.dayId, change.city);
+      // One city for every day that moves, so its lent position is the
+      // change's own and can be told apart from any other city's.
+      const city: DayCity = { ...change.city, color: colors[cityKey(change.city)] ?? 0 };
+      return days.map((one) => (moving.has(one.id) ? { ...one, city } : one));
+    }
+    case "dates": {
+      const count = daysBetween(change.startDate, change.endDate) + 1;
+      const last = days[days.length - 1];
+      // Dates that would take a day with stops on it off the trip are not
+      // shown before they are saved, and the server turns them away: the
+      // day was planned on since they were chosen.
+      if (last === undefined || count < 1 || days.slice(count).some((day) => day.stops.length > 0)) {
+        return days;
+      }
+      const kept = days
+        .slice(0, count)
+        .map((day, at) => having(day, "date", addDays(change.startDate, at)));
+      const added = Array.from({ length: Math.max(0, count - days.length) }, (_unused, at) => {
+        const position = days.length + at;
+        const dayId = change.addedDayIds[at] ?? `${change.startDate}+${String(position)}`;
+        return having(dayAfter(last, dayId), "date", addDays(change.startDate, position));
+      });
+      return [...kept, ...added];
+    }
   }
 }
 
@@ -395,6 +501,12 @@ function arrivesAt(target: LegTarget): Arrival {
 
 function targetOf(arrival: Arrival): LegTarget {
   return arrival === null ? { kind: "day-end" } : { kind: "stop", stopId: arrival };
+}
+
+/** The ends and the cities on the screen that have a position lent until they are looked up. */
+interface Lent {
+  readonly places: ReadonlySet<Place>;
+  readonly cities: ReadonlySet<LatLng>;
 }
 
 /** A day with the changes made to it so far, and the legs those have put in doubt. */
@@ -450,6 +562,8 @@ function afterChange(days: readonly Changed[], change: UnsavedChange): readonly 
 function asDrawn({ was: { plan: drawn }, plan, relaid }: Changed): boolean {
   return (
     relaid.size === 0 &&
+    plan.date === drawn.date &&
+    plan.city === drawn.city &&
     plan.start === drawn.start &&
     plan.end === drawn.end &&
     plan.startAtMinutes === drawn.startAtMinutes &&
@@ -501,7 +615,7 @@ function answerOf({ options }: PlannedLeg, mode: TravelMode): LegResolution {
 function workedOutSoFar(
   { was, plan, relaid }: Changed,
   unplaced: ReadonlySet<StopId>,
-  lent: ReadonlySet<Place>,
+  lent: Lent,
 ): ShownDay {
   const answered = new Map(
     was.legs.map((leg, index) => [
@@ -611,9 +725,10 @@ function workedOutSoFar(
       unplacedEnds: new Set(
         ENDS.filter((which) => {
           const end = plan[which];
-          return end !== null && lent.has(end.place);
+          return end !== null && lent.places.has(end.place);
         }),
       ),
+      cityUnplaced: plan.city !== null && lent.cities.has(plan.city.position),
     },
   };
 }
@@ -646,13 +761,31 @@ export function shownDays(
         : [],
     ),
   );
-  // An end the server holds is its own place, so only one still lent a
+  // An end or a city the server holds is its own, so only one still lent a
   // position is one of these.
-  const lent = new Set(
-    changes.flatMap((change) => (change.kind === "end-set" && !change.placed ? [change.place] : [])),
-  );
+  const lent: Lent = {
+    places: new Set(
+      changes.flatMap((change) =>
+        change.kind === "end-set" && !change.placed ? [change.place] : [],
+      ),
+    ),
+    cities: new Set(
+      changes.flatMap((change) =>
+        change.kind === "city-set" && !change.placed ? [change.city.position] : [],
+      ),
+    ),
+  };
+  /**
+   * Whether a day has somewhere on it that has not been looked up: a day
+   * added on the end can be in a city chosen a moment ago for the day before
+   * it, without anything else on it having changed.
+   */
+  const lentOn = ({ city, start, end }: DayPlan): boolean =>
+    (city !== null && lent.cities.has(city.position)) ||
+    (start !== null && lent.places.has(start.place)) ||
+    (end !== null && lent.places.has(end.place));
   const shown = changed.map((now) =>
-    asDrawn(now) ? now.was : workedOutSoFar(now, unplaced, lent),
+    asDrawn(now) && !lentOn(now.plan) ? now.was : workedOutSoFar(now, unplaced, lent),
   );
   return shown.length === days.length && shown.every((day, at) => day === days[at])
     ? days

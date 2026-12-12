@@ -10,6 +10,31 @@ export const tripTitleSchema = z
   .min(1, "Give the trip a name.")
   .max(80, "Use 80 characters or fewer.");
 
+interface TripEnds {
+  readonly startDate: string;
+  readonly endDate: string;
+}
+
+/** Whether the last day is not before the first. */
+function inOrder(value: TripEnds): boolean {
+  return daysBetween(value.startDate, value.endDate) >= 0;
+}
+
+const IN_ORDER = {
+  message: "The last day is before the first day. Choose a later last day.",
+  path: ["endDate"],
+};
+
+/** Whether the days from the first to the last are as many as a trip may have, or fewer. */
+function notTooLong(value: TripEnds): boolean {
+  return daysBetween(value.startDate, value.endDate) + 1 <= MAX_TRIP_DAYS;
+}
+
+const NOT_TOO_LONG = {
+  message: `A trip runs to ${String(MAX_TRIP_DAYS)} days at most. Choose an earlier last day.`,
+  path: ["endDate"],
+};
+
 /**
  * What a traveller may change about a trip once it is open. A trip is not one
  * city, so the name is whatever they call the whole thing rather than a place.
@@ -33,13 +58,19 @@ export const tripSettingsSchema = z
     startDate: calendarDate("The first day is missing. Enter a date."),
     endDate: calendarDate("The last day is missing. Enter a date."),
   })
-  .refine((value) => daysBetween(value.startDate, value.endDate) >= 0, {
-    message: "The last day is before the first day. Choose a later last day.",
-    path: ["endDate"],
-  })
-  .refine((value) => daysBetween(value.startDate, value.endDate) + 1 <= MAX_TRIP_DAYS, {
-    message: `A trip runs to ${String(MAX_TRIP_DAYS)} days at most. Choose an earlier last day.`,
-    path: ["endDate"],
-  });
+  .refine((value) => inOrder(value), IN_ORDER)
+  .refine((value) => notTooLong(value), NOT_TOO_LONG);
 
 export type TripSettings = z.infer<typeof tripSettingsSchema>;
+
+/**
+ * The trip's two ends on their own, as a change of dates made at once sends
+ * them, held to the same rules and said in the same words as the form's.
+ */
+export const tripDatesSchema = z
+  .object({
+    startDate: calendarDate("The first day is missing. Enter a date."),
+    endDate: calendarDate("The last day is missing. Enter a date."),
+  })
+  .refine((value) => inOrder(value), IN_ORDER)
+  .refine((value) => notTooLong(value), NOT_TOO_LONG);

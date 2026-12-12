@@ -105,16 +105,3 @@ export function colorsAfterMove(
     days.map((day) => (moving.has(day.id) ? city : day.city)),
   );
 }
-
-/**
- * The colour a city would have if the day were moved to it: its own colour
- * when the trip already goes there, and otherwise the one it will be given
- * once the move is written.
- */
-export function colorAfterMove(
-  days: readonly DayPlan[],
-  dayId: DayId,
-  city: CityIdentity,
-): number {
-  return colorsAfterMove(days, dayId, city)[cityKey(city)] ?? 0;
-}

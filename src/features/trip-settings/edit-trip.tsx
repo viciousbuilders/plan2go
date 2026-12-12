@@ -46,9 +46,10 @@ interface EditTripProps {
    */
   readonly stopsByDay: readonly number[];
   /**
-   * The same save the name's row uses on a desk, for dates changed. Passed in
-   * rather than imported, because a feature may not reach into the route that
-   * owns the mutation.
+   * The same save the name's row uses on a desk, for dates that take a day
+   * with stops on it off the trip, which are written before the sheet goes.
+   * Passed in rather than imported, because a feature may not reach into the
+   * route that owns the mutation.
    */
   readonly onSave: (
     previous: TripSettingsOutcome,
@@ -61,6 +62,12 @@ interface EditTripProps {
    * gone by then.
    */
   readonly onRename: (title: string) => void;
+  /**
+   * The dates on their own, for dates that take nothing planned off the trip:
+   * on the trip as Save trip is pressed, as a new name is, and said in the
+   * corner if the server turns them away.
+   */
+  readonly onDates: (startDate: string, endDate: string) => void;
 }
 
 /**
@@ -77,9 +84,11 @@ interface EditTripProps {
  * (see MonthCalendar), and with nothing changed puts the sheet away, there
  * being nothing to write. Going back to the cards, or putting the sheet away,
  * leaves the trip as it was. Once it is saved the sheet goes, and what is left
- * is the trip as it now is. A new name and nothing else is on the trip as
- * Save trip is pressed, and the sheet goes at once; new dates wait for the
- * server, which works out every time on the days they move.
+ * is the trip as it now is. A new name and new dates are on the trip as Save
+ * trip is pressed, and the sheet goes at once, but for dates that take a day
+ * with stops on it off the trip: those are said for what they cost before
+ * Save trip is pressed, and written before the sheet goes, as deleting a day
+ * is.
  *
  * Saved by hand rather than by a form: the menu is drawn inside the form on
  * the name's row, and a form cannot hold another.
@@ -93,6 +102,7 @@ function EditTripPage({
   stopsByDay,
   onSave,
   onRename,
+  onDates,
 }: EditTripProps) {
   const pages = useMenuPages();
   const fieldId = useId();
@@ -114,21 +124,28 @@ function EditTripPage({
     }
     const sameDates = range.start === startDate && last === endDate;
     // Trimmed, as the save trims it: spaces round the same name are no change.
-    if (name.trim() === title && sameDates) {
+    const sameName = name.trim() === title;
+    if (sameName && sameDates) {
       pages.close();
       return;
     }
-    if (sameDates) {
-      const named = tripTitleSchema.safeParse(name);
-      if (!named.success) {
-        setRefusal({
-          saved: false,
-          error: named.error.issues[0]?.message ?? "Check the name and save it again.",
-          field: "title",
-        });
-        return;
+    const named = tripTitleSchema.safeParse(name);
+    if (!named.success) {
+      setRefusal({
+        saved: false,
+        error: named.error.issues[0]?.message ?? "Check the name and save it again.",
+        field: "title",
+      });
+      return;
+    }
+    const dayCount = daysBetween(range.start, last) + 1;
+    if (!stopsByDay.slice(dayCount).some((stops) => stops > 0)) {
+      if (!sameName) {
+        onRename(named.data);
       }
-      onRename(named.data);
+      if (!sameDates) {
+        onDates(range.start, last);
+      }
       pages.close();
       return;
     }

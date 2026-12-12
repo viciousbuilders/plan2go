@@ -64,6 +64,18 @@ const EVERY_KIND: readonly UnsavedChange[] = [
   },
   { kind: "day-added", dayId: "0e7c4d8a-2b6f-4f1e-8d3a-5c9b7a1e2f40" },
   { kind: "named", title: "Adelaide with the kids" },
+  {
+    kind: "city-set",
+    dayId: "d2",
+    city: { providerPlaceId: "g-barossa", name: "Barossa Valley", position: { lat: -34.92, lng: 138.6 } },
+    placed: false,
+  },
+  {
+    kind: "dates",
+    startDate: "2026-12-03",
+    endDate: "2026-12-06",
+    addedDayIds: ["7a1e2f40-0e7c-4d8a-8d3a-2b6f4f1e5c9b"],
+  },
 ];
 
 describe("kept changes", () => {

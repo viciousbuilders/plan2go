@@ -4,14 +4,12 @@ import type { KeyboardEvent, RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { nullable, number, object, safeParse, string } from "zod/mini";
 import type { DayCity } from "@/core/model/day";
-import type { CityIdentity } from "@/core/model/day-city";
 import type { PlaceKind } from "@/core/model/place-kind";
 import type { LatLng, Place } from "@/core/model/place";
 import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { CloseIcon, SearchIcon } from "@/ui/icons";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import { useOutsidePress } from "@/ui/use-outside-press";
-import type { CityMove } from "./city-picker";
 import { CityPicker } from "./city-picker";
 import { cityListWords } from "./place-kinds";
 import type { Refusal } from "./panel-refusal";
@@ -88,7 +86,6 @@ interface PlaceSearchProps {
   readonly slug: string;
   /** Travels with the look at a chosen place: only an editor may look before adding. */
   readonly editKey: string;
-  readonly dayId: string;
   /** What the day is called in the tabs, so a row's button says where a place would go. */
   readonly dayName: string;
   /**
@@ -108,16 +105,22 @@ interface PlaceSearchProps {
    * which is true and says less.
    */
   readonly dayCity: DayCity | null;
+  /**
+   * Whether it is known where the day's city is. A city chosen a moment ago
+   * is known by its name until it has been looked up, and what it is known
+   * for is not asked about until then, since it would be asked about wherever
+   * the day was before.
+   */
+  readonly cityPlaced: boolean;
   /** Every city the trip goes to, for the picker's colours and to leave out of its list. */
   readonly cities: readonly DayCity[];
-  /** The colour a city will have once the open day is moved to it. */
-  readonly cityColorFor: (city: CityIdentity) => number;
   /**
    * The open day moved to another city, and the empty days after it that
-   * were in the same one. Passed in rather than imported, because a feature
-   * may not reach into the route that owns the mutation.
+   * were in the same one, as the city is chosen. Passed in rather than
+   * imported, because a feature may not reach into the route that owns the
+   * mutation.
    */
-  readonly onChangeCity: (providerPlaceId: string) => Promise<CityMove>;
+  readonly onChangeCity: (city: { readonly providerPlaceId: string; readonly name: string }) => void;
   /**
    * Everywhere the trip already goes, by provider identifier. Recommending a
    * place that is on the trip already wastes the only six lines this panel has
@@ -236,13 +239,12 @@ function typingIn(target: EventTarget | null): boolean {
 export function PlaceSearch({
   slug,
   editKey,
-  dayId,
   dayName,
   field,
   near,
   dayCity,
+  cityPlaced,
   cities,
-  cityColorFor,
   onChangeCity,
   onTheTrip,
   showing,
@@ -382,7 +384,11 @@ export function PlaceSearch({
     },
   );
 
-  const cityList = useCityList(picked, dayCity?.position ?? null, placesOpen && !typed.searched);
+  const cityList = useCityList(
+    picked,
+    cityPlaced ? (dayCity?.position ?? null) : null,
+    placesOpen && !typed.searched,
+  );
 
   /**
    * Which list the panel is showing: what was typed, or the city's best known
@@ -778,11 +784,9 @@ export function PlaceSearch({
         {/* Which city the search is in comes first, since a place is looked
             for in it. */}
         <CityPicker
-          dayId={dayId}
           city={dayCity}
           cities={cities}
           dayName={dayName}
-          colorFor={cityColorFor}
           open={panel === "cities"}
           onOpenChange={(next) => {
             if (next) {

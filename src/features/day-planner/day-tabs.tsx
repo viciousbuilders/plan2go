@@ -32,9 +32,9 @@ interface DayTabsProps {
    */
   readonly onAddDay: ((answer: Answer) => void) | null;
   /**
-   * Whether a day put on the end is still being saved, a moment, while which
-   * no day is picked up: a swap is sent as the days' places in the trip, and
-   * the server has no place for that day yet.
+   * Whether days put on the end, or new dates, are still being saved, a
+   * moment, while which no day is picked up: a swap is sent as the days'
+   * places in the trip, and the server does not have those places yet.
    */
   readonly adding: boolean;
   /**

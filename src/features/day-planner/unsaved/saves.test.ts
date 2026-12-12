@@ -135,6 +135,10 @@ function onScreen(saves: Saves): readonly string[] {
         return `day ${change.dayId}`;
       case "named":
         return `called ${change.title}`;
+      case "city-set":
+        return `${change.dayId} in ${change.city.name}`;
+      case "dates":
+        return `${change.startDate} to ${change.endDate}`;
     }
   });
 }
@@ -637,6 +641,71 @@ describe("a day that is refused", () => {
     await at.reply();
     expect(await other).toBe(DONE);
     expect(at.sent).toEqual(["day two", "30"]);
+  });
+});
+
+describe("new dates that are refused", () => {
+  it("take the days they added with them, and what was done on those days", async () => {
+    const saves = createSaves();
+    const at = server();
+    const dates: ShownChange = {
+      kind: "dates",
+      startDate: "2026-12-01",
+      endDate: "2026-12-04",
+      addedDayIds: ["four"],
+    };
+    const asked = saves.show(dates, () => at.take("dates"));
+    const onFour = saves.show({ ...added("zoo"), dayId: "four" }, () => at.take("zoo"));
+    const elsewhere = saves.show(stay("a", 30), () => at.take("30"));
+
+    await at.reply(REFUSED);
+    expect(await Promise.all([asked, onFour])).toEqual([REFUSED, DONE]);
+    expect(onScreen(saves)).toEqual(["a for 30"]);
+    await at.reply();
+    expect(await elsewhere).toBe(DONE);
+    expect(at.sent).toEqual(["dates", "30"]);
+  });
+
+  it("are each sent, one after another, since each is made on the days the last one added", async () => {
+    const saves = createSaves();
+    const at = server();
+    const longer = (endDate: string, addedDayIds: readonly string[]): ShownChange => ({
+      kind: "dates",
+      startDate: "2026-12-01",
+      endDate,
+      addedDayIds,
+    });
+    void saves.show(longer("2026-12-04", ["four"]), () => at.take("to the 4th"));
+    void saves.show(longer("2026-12-05", ["five"]), () => at.take("to the 5th"));
+    void saves.show(longer("2026-12-06", ["six"]), () => at.take("to the 6th"));
+
+    expect(onScreen(saves)).toHaveLength(3);
+    for (let left = 3; left > 0; left -= 1) {
+      await at.reply();
+      saves.pageArrived();
+    }
+    expect(at.sent).toEqual(["to the 4th", "to the 5th", "to the 6th"]);
+  });
+});
+
+describe("a day's city chosen over and over", () => {
+  it("goes out at once, and then as the last city chosen", async () => {
+    const saves = createSaves();
+    const at = server();
+    const city = (name: string): ShownChange => ({
+      kind: "city-set",
+      dayId: "one",
+      city: { providerPlaceId: `g-${name}`, name, position: { lat: 0, lng: 0 } },
+      placed: false,
+    });
+    const asked = ["Hue", "Hoi An", "Da Nang"].map((name) => saves.show(city(name), () => at.take(name)));
+
+    expect(onScreen(saves)).toEqual(["one in Hue", "one in Da Nang"]);
+    await at.reply();
+    saves.pageArrived();
+    await at.reply();
+    expect(at.sent).toEqual(["Hue", "Da Nang"]);
+    expect(await Promise.all(asked)).toEqual([DONE, DONE, DONE]);
   });
 });
 

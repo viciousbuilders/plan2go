@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { cityKey } from "@/core/model/city-colors";
 import type { DayCity, DayEndpoint, DayPlan } from "@/core/model/day";
+import { sameCity } from "@/core/model/day-city";
 import type { LegResolution, TravelMode } from "@/core/model/leg";
 import { TRAVEL_MODES } from "@/core/model/leg";
 import type { Place, WeeklyOpeningHours } from "@/core/model/place";
@@ -16,16 +18,19 @@ import type { TripRepository } from "@/server/repositories/trip-repository";
 import { addDay } from "@/server/trips/add-day";
 import { addStopFromSearch } from "@/server/trips/add-stop";
 import { arrangeStops, removeStop, setStopNote, setStopStay } from "@/server/trips/edit-stop";
+import { setDayCity } from "@/server/trips/set-day-city";
 import { setDayEndpoint } from "@/server/trips/set-day-endpoint";
 import { setDayStart } from "@/server/trips/set-day-start";
 import { renameTrip } from "@/server/trips/rename-trip";
 import { setLegMode } from "@/server/trips/set-leg-mode";
+import { setTripDates } from "@/server/trips/set-trip-dates";
 import type { PlannedDay } from "../compute-trip";
 import { computeTrip } from "../compute-trip";
 import { directionsUrl } from "../directions-url";
 import type { ShownDay, UnsavedChange } from "./shown-days";
 import {
   addedStop,
+  movedToCity,
   placedEnd,
   placedStops,
   sameOnTheMap,
@@ -534,6 +539,104 @@ describe("the trip's name", () => {
   });
 });
 
+describe("a day moved to another city", () => {
+  const SYDNEY: DayCity = { providerPlaceId: "g-sydney", name: "Sydney", position: { lat: -33.87, lng: 151.21 }, color: 0 };
+  const KATOOMBA: DayCity = { providerPlaceId: "g-katoomba", name: "Katoomba", position: { lat: -33.71, lng: 150.31 }, color: 1 };
+  const in3Days = [
+    drawn(plan("one", [A], { city: SYDNEY })),
+    drawn(plan("two", [], { date: "2026-12-02", city: SYDNEY })),
+    drawn(plan("three", [B], { date: "2026-12-03", city: SYDNEY })),
+    drawn(plan("four", [], { date: "2026-12-04", city: SYDNEY })),
+  ];
+  const BLUE_MOUNTAINS = { providerPlaceId: "g-katoomba", name: "Katoomba" };
+
+  it("takes the empty days after it in the same city with it, up to a planned one, in a colour of their own", () => {
+    const shown = shownDays(in3Days, [movedToCity(in3Days, in3Days[0]?.plan ?? plan("x", []), BLUE_MOUNTAINS)]);
+
+    expect(shown.map((day) => day.plan.city?.name)).toEqual(["Katoomba", "Katoomba", "Sydney", "Sydney"]);
+    expect(shown.map((day) => day.plan.city?.color)).toEqual([1, 1, 0, 0]);
+    expect(shown[2]).toBe(in3Days[2]);
+    expect(shown[3]).toBe(in3Days[3]);
+  });
+
+  it("is in it by name at once, and where the day was until it has been looked up", () => {
+    const [day] = shownDays(in3Days, [movedToCity(in3Days, in3Days[0]?.plan ?? plan("x", []), BLUE_MOUNTAINS)]);
+
+    expect(day?.waiting?.cityUnplaced).toBe(true);
+    expect(day?.plan.city?.position).toEqual(SYDNEY.position);
+    expect(read(day)).toEqual(read(in3Days[0]));
+  });
+
+  it("is where the trip has the city when the trip already goes there", () => {
+    const days = [...in3Days.slice(0, 3), drawn(plan("four", [], { date: "2026-12-04", city: KATOOMBA }))];
+    const change = movedToCity(days, days[0]?.plan ?? plan("x", []), BLUE_MOUNTAINS);
+
+    expect(change).toMatchObject({ placed: true, city: { position: KATOOMBA.position } });
+    expect(shownDays(days, [change])[0]?.waiting?.cityUnplaced).toBe(false);
+  });
+
+  it("comes to nothing once the server's day is in the city", () => {
+    const moved = in3Days.map((day, at) =>
+      at < 2 ? drawn({ ...day.plan, city: KATOOMBA }) : day,
+    );
+    const change = movedToCity(in3Days, in3Days[0]?.plan ?? plan("x", []), BLUE_MOUNTAINS);
+
+    expect(shownDays(moved, [change])).toBe(moved);
+  });
+});
+
+describe("new dates", () => {
+  const walked = [
+    drawn(plan("one", [A, B])),
+    drawn(plan("two", [], { date: "2026-12-02" })),
+  ];
+  const at = (startDate: string, endDate: string, addedDayIds: readonly string[] = []): UnsavedChange => ({
+    kind: "dates",
+    startDate,
+    endDate,
+    addedDayIds,
+  });
+
+  it("put every day on the date of its place in the trip, walked and driven times exact", () => {
+    const shown = shownDays(walked, [at("2026-12-08", "2026-12-09")]);
+
+    expect(shown.map((day) => day.plan.date)).toEqual(["2026-12-08", "2026-12-09"]);
+    expect(read(shown[0])).toEqual(["a 09:00", "b 10:20"]);
+    expect(shown[0]?.computed.date).toBe("2026-12-08");
+  });
+
+  it("wait on public transport, which is caught on another day", () => {
+    const days = [drawn(plan("one", [A, stop("b", { travelMode: "transit" }), C]))];
+    const [day] = shownDays(days, [at("2026-12-08", "2026-12-08")]);
+
+    expect(read(days[0])).toEqual(["a 09:00", "b 10:25", "c 11:45"]);
+    expect(read(day)).toEqual(["a 09:00", "b 10:25?", "c 11:45?"]);
+  });
+
+  it("add empty days at the end, by the names they were given, in the last day's city", () => {
+    const shown = shownDays(walked, [at("2026-12-01", "2026-12-04", ["three", "four"])]);
+
+    expect(shown.map((day) => [day.plan.id, day.plan.date, day.plan.stops.length])).toEqual([
+      ["one", "2026-12-01", 2],
+      ["two", "2026-12-02", 0],
+      ["three", "2026-12-03", 0],
+      ["four", "2026-12-04", 0],
+    ]);
+    expect(shown[0]).toBe(walked[0]);
+  });
+
+  it("take empty days off the end, and come to nothing where a day they take off has stops", () => {
+    expect(shownDays(walked, [at("2026-12-01", "2026-12-01")]).map((day) => day.plan.id)).toEqual(["one"]);
+
+    const planned = [walked[1], walked[0]].flatMap((day) => (day === undefined ? [] : [day]));
+    expect(shownDays(planned, [at("2026-12-01", "2026-12-01")])).toBe(planned);
+  });
+
+  it("come to nothing once the server's days are on them", () => {
+    expect(shownDays(walked, [at("2026-12-01", "2026-12-02")])).toBe(walked);
+  });
+});
+
 describe("how long a stop lasts", () => {
   const longer = { kind: "stay", stopId: "a", stayMinutes: 90 } as const;
 
@@ -823,7 +926,14 @@ function tripWith(stored: readonly DayPlan[], world: ReadonlyMap<string, Place>,
       return Promise.resolve({ status: "updated" });
     },
     delete: notAsked,
-    setDayCity: notAsked,
+    setDayCity: ({ dayIds, city: at, colors }) => {
+      const moving = new Set(dayIds);
+      days = days.map((day) => {
+        const now = moving.has(day.id) ? at : day.city;
+        return now === null ? day : { ...day, city: { ...now, color: colors[cityKey(now)] ?? 0 } };
+      });
+      return Promise.resolve({ status: "set" });
+    },
     swapDays: notAsked,
     clearDay: notAsked,
     deleteDay: notAsked,
@@ -886,6 +996,14 @@ function tripWith(stored: readonly DayPlan[], world: ReadonlyMap<string, Place>,
         return addDay({ ...asked, dayId: change.dayId }, repository);
       case "named":
         return renameTrip({ ...asked, title: change.title }, repository);
+      case "city-set":
+        return setDayCity(
+          { ...asked, dayId: change.dayId, providerPlaceId: change.city.providerPlaceId },
+          repository,
+          provider,
+        );
+      case "dates":
+        return setTripDates({ ...asked, ...change }, repository);
     }
   };
   return {
@@ -933,7 +1051,7 @@ function somethingDone(
     return undefined;
   }
   const dayId = day.plan.id;
-  switch (random(12)) {
+  switch (random(14)) {
     case 0:
       // Opening hours are known once the place has been looked up, and not before.
       return addedStop(id, day.plan, {
@@ -1000,6 +1118,38 @@ function somethingDone(
         ? undefined
         : change;
     }
+    case 11: {
+      // A city the trip goes to already, or one found in the city search.
+      const city = CITIES[random(CITIES.length)];
+      if (city === undefined || sameCity(day.plan.city, city)) {
+        return undefined;
+      }
+      world.set(city.providerPlaceId, {
+        id: city.providerPlaceId,
+        providerPlaceId: city.providerPlaceId,
+        name: city.name,
+        address: null,
+        position: city.position,
+        openingHours: null,
+      });
+      return movedToCity(days, day.plan, city);
+    }
+    case 12: {
+      // The planner sends at once only dates that take no day with stops off.
+      const count = Math.max(1, days.length + random(3) - 1);
+      if (days.slice(count).some((each) => each.plan.stops.length > 0)) {
+        return undefined;
+      }
+      const startDate = addDays(days[0]?.plan.date ?? "2026-12-01", random(5) - 2);
+      return {
+        kind: "dates",
+        startDate,
+        endDate: addDays(startDate, count - 1),
+        addedDayIds: Array.from({ length: Math.max(0, count - days.length) }, (_unused, at) =>
+          `${id}-day${String(at)}`,
+        ),
+      };
+    }
     default:
       return days.length < 4 && random(3) !== 0
         ? { kind: "day-added", dayId: `day-${id}` }
@@ -1007,13 +1157,30 @@ function somethingDone(
   }
 }
 
+/** The cities a day can be moved to: the one the trip opened in, and two more. */
+const CITIES: readonly { readonly providerPlaceId: string; readonly name: string; readonly position: { readonly lat: number; readonly lng: number } }[] = [
+  { providerPlaceId: "g-sydney", name: "Sydney", position: { lat: -33.87, lng: 151.21 } },
+  { providerPlaceId: "g-katoomba", name: "Katoomba", position: { lat: -33.71, lng: 150.31 } },
+  { providerPlaceId: "g-newcastle", name: "Newcastle", position: { lat: -32.93, lng: 151.78 } },
+];
+
 /** Everything a day says without a doubt about it, to be held against the same day once it is saved. */
 function certainties(day: ShownDay, about: ShownDay = day) {
   const { waiting } = about;
   const sure = (stopId: string): boolean => waiting?.stops.has(stopId) !== true;
   const { stops, conflicts, begins, ends } = day.computed;
   const first = day.plan.start === null ? 0 : -1;
+  const { city } = day.plan;
   return {
+    date: day.plan.date,
+    city:
+      city === null
+        ? null
+        : {
+            providerPlaceId: city.providerPlaceId,
+            color: city.color,
+            position: waiting?.cityUnplaced === true ? "in doubt" : city.position,
+          },
     order: stops.map((one) => one.stopId),
     stays: stops.map((one) => one.stayMinutes),
     begins,
@@ -1042,8 +1209,17 @@ describe("what is drawn as certain", () => {
     for (let seed = 1; seed <= 80; seed += 1) {
       const random = chance(seed);
       const world = new Map<string, Place>();
+      const sydney: DayCity = {
+        providerPlaceId: "g-sydney",
+        name: "Sydney",
+        position: { lat: -33.87, lng: 151.21 },
+        color: 0,
+      };
       const server = tripWith(
-        ["m", "n"].map((id, at) => someDay(id, random, addDays("2026-12-01", at))),
+        ["m", "n"].map((id, at) => ({
+          ...someDay(id, random, addDays("2026-12-01", at)),
+          city: sydney,
+        })),
         world,
       );
       let page = await server.page();

@@ -191,6 +191,8 @@ function stopOf(change: ShownChange): StopId | null {
     case "end-set":
     case "day-added":
     case "named":
+    case "city-set":
+    case "dates":
       return null;
   }
 }
@@ -204,11 +206,13 @@ function dayOf(change: ShownChange): DayId | null {
     case "end-removed":
     case "end-set":
     case "day-added":
+    case "city-set":
       return change.dayId;
     case "removed":
     case "stay":
     case "note":
     case "named":
+    case "dates":
       return null;
   }
 }
@@ -228,10 +232,15 @@ function choiceOf(change: ShownChange): string | null {
       return `${change.which} ${change.dayId}`;
     case "named":
       return "name";
+    case "city-set":
+      return `city ${change.dayId}`;
     case "added":
     case "removed":
     case "end-removed":
     case "day-added":
+    // Not one choice made over: each names the days it adds, and the next
+    // is made on top of the days the last one added.
+    case "dates":
       return null;
   }
 }
@@ -381,15 +390,21 @@ export function createSaves(): Saves {
 
   /**
    * Takes out of the line what was still to be done to a stop or a day that
-   * never came to be: to a day, that includes the stops put on it and what
-   * was done to them.
+   * never came to be, a day added on its own or by new dates: to a day, that
+   * includes the stops put on it and what was done to them.
    */
   const orphansOf = (refused: Entry): readonly Seen[] => {
     if (refused.kind !== "seen") {
       return [];
     }
     const { shown } = refused;
-    const days = new Set(shown.kind === "day-added" ? [shown.dayId] : []);
+    const days = new Set(
+      shown.kind === "day-added"
+        ? [shown.dayId]
+        : shown.kind === "dates"
+          ? shown.addedDayIds
+          : [],
+    );
     const stops = new Set(shown.kind === "added" ? [shown.stop.id] : []);
     if (days.size === 0 && stops.size === 0) {
       return [];

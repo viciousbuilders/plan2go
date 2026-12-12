@@ -4,7 +4,7 @@ import type { CityIdentity } from "./day-city";
 import {
   CITY_COLOR_COUNT,
   cityKey,
-  colorAfterMove,
+  colorsAfterMove,
   colorsOf,
   settleCityColors,
 } from "./city-colors";
@@ -88,7 +88,12 @@ describe("settleCityColors", () => {
   });
 });
 
-describe("colorAfterMove", () => {
+/** The colour a city has once a day is moved to it, with the days that move with it. */
+function colorAfterMove(days: readonly DayPlan[], dayId: string, to: CityIdentity): number | undefined {
+  return colorsAfterMove(days, dayId, to)[cityKey(to)];
+}
+
+describe("colorsAfterMove", () => {
   const days = [
     day("d1", city("Ninh Binh", 0)),
     day("d2", city("Hanoi", 1)),
