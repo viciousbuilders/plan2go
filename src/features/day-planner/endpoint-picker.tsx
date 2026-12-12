@@ -7,6 +7,7 @@ import { array, nullable, object, safeParse, string } from "zod/mini";
 import type { LatLng } from "@/core/model/place";
 import { MAX_SEARCH_LENGTH } from "@/core/ports/places-provider";
 import { SearchIcon } from "@/ui/icons";
+import type { ChosenEnd } from "./day-actions";
 
 /** Long enough that typing does not spend money on every letter. */
 const DEBOUNCE_MS = 250;
@@ -32,7 +33,8 @@ interface EndpointPickerProps {
   readonly placeholder: string;
   /** Where to look first, usually somewhere the day already goes. */
   readonly near: LatLng | null;
-  readonly onChoose: (providerPlaceId: string) => void;
+  /** A place chosen from the list, by what it is called and where the provider has it. */
+  readonly onChoose: (place: ChosenEnd) => void;
   /** Put away by the reader's own hand, Cancel or Escape, with the focus to go back where it came from. */
   readonly onCancel: () => void;
   /** Put away because the focus went on to something else with nothing typed, where the focus stays. */
@@ -139,7 +141,7 @@ export function EndpointPicker({
       const chosen = visible[activeIndex];
       if (chosen !== undefined) {
         event.preventDefault();
-        onChoose(chosen.providerPlaceId);
+        onChoose(chosen);
       }
     }
   };
@@ -207,7 +209,7 @@ export function EndpointPicker({
                   setActive(index);
                 }}
                 onClick={() => {
-                  onChoose(suggestion.providerPlaceId);
+                  onChoose(suggestion);
                 }}
                 className={`block w-full rounded-chip px-[11px] py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terracotta ${
                   index === activeIndex ? "bg-terracotta-100" : ""

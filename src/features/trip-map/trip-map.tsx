@@ -201,6 +201,12 @@ interface TripMapProps {
    */
   readonly unplaced: ReadonlySet<string>;
   /**
+   * The ends of the day whose place has not been looked up yet, drawn nowhere
+   * as such a stop is. The legs to and from them are being worked out, and
+   * have no line either.
+   */
+  readonly unplacedEnds: ReadonlySet<"start" | "end">;
+  /**
    * The day the map is framed on, which is the day it draws but for one case.
    * While stops are only being put in another order the places are the ones
    * the map is already looking at, so the numbers change and the view does
@@ -417,6 +423,7 @@ export function TripMap({
   legPaths,
   waitingLegs,
   unplaced,
+  unplacedEnds,
   framed,
   centre,
   candidate,
@@ -688,7 +695,10 @@ export function TripMap({
     };
 
     for (const { endpoint, kind } of endpointMarks(start, end)) {
-      drawEndpoint(endpoint, kind);
+      // A day that starts and ends at one place has one marker, the start's.
+      if (!unplacedEnds.has(kind === "end" ? "end" : "start")) {
+        drawEndpoint(endpoint, kind);
+      }
     }
 
     markers.current.clear();
@@ -723,7 +733,18 @@ export function TripMap({
         placeDomMarker(maps, map, point, candidateMarkerElement(candidate.name)),
       );
     }
-  }, [state, start, end, stops, endTravelMode, legPaths, waitingLegs, unplaced, candidate]);
+  }, [
+    state,
+    start,
+    end,
+    stops,
+    endTravelMode,
+    legPaths,
+    waitingLegs,
+    unplaced,
+    unplacedEnds,
+    candidate,
+  ]);
 
   /**
    * Where the map looks, apart from what it draws. A sheet opening over the

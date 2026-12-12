@@ -14,8 +14,9 @@ import {
   useTransition,
 } from "react";
 import { flushSync } from "react-dom";
-import type { DayId } from "@/core/model/day";
+import type { DayId, DayPlan } from "@/core/model/day";
 import { MAX_STOPS_PER_DAY } from "@/core/model/day";
+import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import type { LatLng, Place } from "@/core/model/place";
 import type { DayOrder, StopMove } from "@/core/model/stop-order";
 import { ordersAfterMove, withStopOrders } from "@/core/model/stop-order";
@@ -41,16 +42,21 @@ import type { ShownChange } from "@/features/day-planner/unsaved/saves";
 import { createSaves } from "@/features/day-planner/unsaved/saves";
 import type {
   ChosenPlace,
+  DayEnd,
   ShownDay,
   UnsavedChange,
 } from "@/features/day-planner/unsaved/shown-days";
 import {
   addedStop,
+  endsAt,
+  placedEnd,
   placedStops,
   roadsOf,
   sameOnTheMap,
   samePlaces,
+  setEnd,
   shownDays,
+  shownTitle,
 } from "@/features/day-planner/unsaved/shown-days";
 import { placesOnTheTrip } from "@/features/place-search/places-on-the-trip";
 import { searchBias } from "@/features/place-search/search-bias";
@@ -74,7 +80,7 @@ import { holdKeyboard } from "@/ui/keyboard-stand-in";
 import { addDayAction } from "./add-day-action";
 import { addStopAction } from "./add-stop-action";
 import { clearDayAction } from "./clear-day-action";
-import { DAY_FULL_FOR_PLACE, DAY_FULL_FOR_STOP } from "./day-full";
+import { DAY_FULL_FOR_PLACE, DAY_FULL_FOR_STOP, TRIP_FULL } from "./day-full";
 import { deleteDayAction } from "./delete-day-action";
 import { deleteTripAction } from "./delete-trip-action";
 import {
@@ -83,6 +89,7 @@ import {
   setStopNoteAction,
   setStopStayAction,
 } from "./edit-stop-actions";
+import { renameTripAction } from "./rename-trip-action";
 import { setDayCityAction } from "./set-day-city-action";
 import { setDayEndpointAction } from "./set-day-endpoint-action";
 import { setDayStartAction } from "./set-day-start-action";
@@ -254,7 +261,27 @@ function placeOpened(days: readonly PlannedDay[], opened: Opened): Place | null 
     );
   }
   const end = days.find((day) => day.plan.id === opened.dayId)?.plan[opened.which] ?? null;
-  return end !== null && end.place.id === opened.placeId ? end.place : null;
+  return end !== null && sameEnd(end.place, opened.placeId) ? end.place : null;
+}
+
+/**
+ * Whether a place standing at an end of a day is the one known by an id taken
+ * from it earlier, as the sheet was opened on it or the pointer came onto it.
+ * A place set as an end before it is saved goes by its provider's id until it
+ * is, and by the trip's own after: the same place either way.
+ */
+function sameEnd(place: Place, placeId: string): boolean {
+  return place.id === placeId || place.providerPlaceId === placeId;
+}
+
+/** The id an end of the day now goes by, for one taken from it earlier (see `sameEnd`). */
+function endIdNow(day: DayPlan | undefined, placeId: string): string {
+  for (const end of [day?.start, day?.end]) {
+    if (end !== null && end !== undefined && sameEnd(end.place, placeId)) {
+      return end.place.id;
+    }
+  }
+  return placeId;
 }
 
 /**
@@ -328,7 +355,7 @@ interface TripEditorProps {
  * so choosing a tab on the right changes where the next place lands.
  */
 export function TripEditor({
-  title,
+  title: savedTitle,
   slug,
   days: storedDays,
   centre,
@@ -385,6 +412,22 @@ export function TripEditor({
   );
   /** The days as they are on the screen, with every change made to them since. */
   const days = useMemo(() => shownDays(drawnDays, unsaved), [drawnDays, unsaved]);
+  /**
+   * What the trip is called on the screen, a name given to it included while
+   * it is saved. The export and the printed sheets go by the name as it is
+   * saved, as they go by the days as they are saved: the file is made from
+   * what is saved.
+   */
+  const title = shownTitle(savedTitle, unsaved);
+  /**
+   * Whether a day put on the end of the trip is still to be saved, which the
+   * strip holds its days still for: a swap is sent as the days' places in
+   * the trip, and the server has no place for it yet.
+   */
+  const addingDay = unsaved.some(
+    (change) =>
+      change.kind === "day-added" && drawnDays.every((day) => day.plan.id !== change.dayId),
+  );
   /**
    * Said as the page is put on the screen rather than after it, so the notice
    * that a change is saved comes with the times it was waiting for, and not a
@@ -840,6 +883,19 @@ export function TripEditor({
         });
       case "note":
         return setStopNoteAction({ slug, editKey: key, stopId: what.stopId, note: what.note });
+      case "end-set":
+        return setDayEndpointAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          which: what.which,
+          providerPlaceId: what.place.providerPlaceId ?? what.place.id,
+          session: null,
+        });
+      case "day-added":
+        return addDayAction({ slug, editKey: key, dayId: what.dayId });
+      case "named":
+        return renameTripAction({ slug, editKey: key, title: what.title });
     }
   };
   /** And what sends stops moved, as the orders their days end up in. */
@@ -891,6 +947,14 @@ export function TripEditor({
         return `When ${dayNamed(what.dayId)} leaves was not changed`;
       case "note":
         return `The note on ${placeNamed(what.stopId)} was not changed`;
+      case "end-set":
+        return `Where ${dayNamed(what.dayId)} ${what.which}s was not changed`;
+      case "day-added": {
+        const at = days.findIndex((day) => day.plan.id === what.dayId);
+        return at === -1 ? "A day was not added" : `Day ${String(at + 1)} was not added`;
+      }
+      case "named":
+        return "The trip's name was not changed";
     }
   };
   /**
@@ -1047,10 +1111,12 @@ export function TripEditor({
   /**
    * Whether the open day is changing places with another while that is
    * written. Its times are still the ones worked out for its old date, and
-   * it says so until the new ones arrive.
+   * it says so until the new ones arrive. Not a day added and still being
+   * saved, which has no other date it was worked out for.
    */
   const rearranging =
-    selected !== undefined && storedDays[selectedIndex]?.plan.id !== selected.plan.id;
+    selected !== undefined &&
+    storedDays.some((day, at) => day.plan.id === selected.plan.id && at !== selectedIndex);
   /**
    * Two days change places, from the strip, by their places in it. The trip
    * is shown in its new order at once and the open day stays open wherever
@@ -1085,12 +1151,67 @@ export function TripEditor({
     });
   };
   /**
-   * One more day on the end of the trip, named here, so the same press sent
-   * twice, its answer lost on the way back, adds one day and not two.
+   * One more day on the end of the trip, in the strip and opened as it is
+   * pressed, since a day added is somewhere to put something. Named here, so
+   * the same press sent twice, its answer lost on the way back, adds one day
+   * and not two. A trip as long as a trip may be is told so at once, and
+   * nothing is sent.
    */
-  const addDay = (key: string): Promise<EditOutcome> => {
+  const addDay = (key: string, answer: Answer): void => {
+    const told = tell(answer, `Day ${String(days.length + 1)} was not added`);
+    if (days.length >= MAX_TRIP_DAYS) {
+      told({ error: TRIP_FULL });
+      return;
+    }
     const dayId = crypto.randomUUID();
-    return change(() => addDayAction({ slug, editKey: key, dayId }));
+    setChosen({ id: dayId, index: days.length });
+    setPicked(null);
+    setSeeking("stop");
+    const what: ShownChange = { kind: "day-added", dayId };
+    void show(what, () => sendOf(key, what)).then(told);
+  };
+  /**
+   * The trip's name on its own, from a phone's Edit trip: on the trip as it is
+   * saved, and said in the corner if it is refused, the sheet having gone.
+   */
+  const rename = (key: string, name: string): void => {
+    const what: ShownChange = { kind: "named", title: name };
+    void show(what, () => sendOf(key, what)).then(
+      tell(NOWHERE_TO_SAY_IT, "The trip's name was not changed"),
+    );
+  };
+  /**
+   * A place made one end of a day, from a desk's row, a phone's search or a
+   * place's sheet: on the day as it is chosen, by the name and the address it
+   * was chosen by, and on the map once it has been looked up. A place the end
+   * is at already changes nothing. `session` is the search it was found in,
+   * which the lookup ends.
+   */
+  const chooseEnd = (
+    day: DayPlan,
+    which: DayEnd,
+    place: ChosenPlace,
+    session: string | null,
+    answer: Answer,
+  ): void => {
+    if (editKey === null) {
+      return;
+    }
+    const what = setEnd(days, day, which, place);
+    if (endsAt(day[which], what.place)) {
+      return;
+    }
+    const at = days.findIndex((one) => one.plan.id === day.id);
+    void show(what, () =>
+      setDayEndpointAction({
+        slug,
+        editKey,
+        dayId: day.id,
+        which,
+        providerPlaceId: place.providerPlaceId,
+        session,
+      }),
+    ).then(tell(answer, `Where Day ${String(at + 1)} ${which}s was not changed`));
   };
   const first = days[0];
   const last = days[days.length - 1];
@@ -1164,6 +1285,18 @@ export function TripEditor({
     }
     openEnd(which);
   };
+  /**
+   * The end the pointer is on, and the end the sheet is open on, by the id
+   * their place goes by now: either can have been taken from a place set as
+   * an end before the page that saves it came, which goes by another id
+   * once it has (see `sameEnd`), and the row and the marker go by that.
+   */
+  const hoveredEnd =
+    hoveredEndpointId === null ? null : endIdNow(selected?.plan, hoveredEndpointId);
+  const openedEnd =
+    opened?.kind === "endpoint" && openedPlace !== null
+      ? { dayId: opened.dayId, which: opened.which, placeId: openedPlace.id }
+      : null;
   /** The place of the end picked out on a phone, which is how the map knows an end. */
   const pickedEndPlaceId =
     picked?.kind === "end" ? (selected?.plan[picked.which]?.place.id ?? null) : null;
@@ -1225,8 +1358,8 @@ export function TripEditor({
   );
   const framed = useMemo(
     () => ({
-      start: onMap.framed?.plan.start ?? null,
-      end: onMap.framed?.plan.end ?? null,
+      start: onMap.framed === undefined ? null : placedEnd(onMap.framed, "start"),
+      end: onMap.framed === undefined ? null : placedEnd(onMap.framed, "end"),
       stops: onMap.framed === undefined ? [] : placedStops(onMap.framed),
       legPaths: onMap.framed === undefined ? [] : roadsOf(onMap.framed),
     }),
@@ -1388,22 +1521,18 @@ export function TripEditor({
                 ? null
                 : {
                     ...endSearchWords(seeking, dayName),
-                    onSet: ({ providerPlaceId, session }) =>
-                      save(() =>
-                        setDayEndpointAction({
-                          slug,
-                          editKey,
-                          dayId: selected.plan.id,
-                          which: seeking,
-                          providerPlaceId,
-                          session,
-                        }),
-                      ).then((outcome) => {
-                        if (outcome.error === null) {
-                          setSeeking("stop");
-                        }
-                        return outcome;
-                      }),
+                    // The search is put away as the end is set, so a refusal
+                    // is said in the corner.
+                    onSet: ({ place, session }) => {
+                      chooseEnd(
+                        selected.plan,
+                        seeking,
+                        { ...place, position: null },
+                        session,
+                        NOWHERE_TO_SAY_IT,
+                      );
+                      setSeeking("stop");
+                    },
                   }
             }
             onPutAway={() => {
@@ -1450,13 +1579,13 @@ export function TripEditor({
                 onOpenEndpoint={pressEnd}
                 hoveredLegIndex={hoveredLegIndex ?? (picked?.kind === "leg" ? picked.index : null)}
                 onHoverLeg={setHoveredLegIndex}
-                hoveredEndpointId={hoveredEndpointId ?? pickedEndPlaceId}
+                hoveredEndpointId={hoveredEnd ?? pickedEndPlaceId}
                 onHoverEndpoint={setHoveredEndpointId}
                 // By its place, which is how the map knows an end; and only on
                 // the day being shown, since the same place can end another.
                 openedEndpointId={
-                  opened?.kind === "endpoint" && opened.dayId === selected.plan.id
-                    ? opened.placeId
+                  openedEnd !== null && openedEnd.dayId === selected.plan.id
+                    ? openedEnd.placeId
                     : null
                 }
                 // A press on the map, anywhere but a marker, also lets go of
@@ -1480,6 +1609,7 @@ export function TripEditor({
                 legPaths={legPaths}
                 waitingLegs={onMap.drawn.waiting?.legs ?? NONE}
                 unplaced={onMap.drawn.waiting?.unplaced ?? NONE}
+                unplacedEnds={onMap.drawn.waiting?.unplacedEnds ?? NONE}
                 framed={framed}
                 centre={onMap.drawn.plan.city?.position ?? centre}
                 searchOnTop={editKey !== null}
@@ -1534,11 +1664,11 @@ export function TripEditor({
           // row it was opened from. Held while the sheet is put aside, since
           // it is still open on the same place.
           openedStopId={opened?.kind === "stop" ? opened.stopId : null}
-          openedEndpoint={opened?.kind === "endpoint" ? opened : null}
+          openedEndpoint={openedEnd}
           movingTo={aimedCard}
           hoveredLegIndex={hoveredLegIndex}
           onHoverLeg={setHoveredLegIndex}
-          hoveredEndpointId={hoveredEndpointId}
+          hoveredEndpointId={hoveredEnd}
           onHoverEndpoint={setHoveredEndpointId}
           selectedIndex={selectedIndex}
           onSelect={chooseDay}
@@ -1553,7 +1683,9 @@ export function TripEditor({
           onAddDay={
             editKey === null
               ? null
-              : () => addDay(editKey)
+              : (answer) => {
+                  addDay(editKey, answer);
+                }
           }
           actions={
             editKey !== null && selected !== undefined
@@ -1579,17 +1711,9 @@ export function TripEditor({
                     );
                   },
                   setStay,
-                  setDayEndpoint: ({ which, providerPlaceId }, answer) =>
-                    change(() =>
-                      setDayEndpointAction({
-                        slug,
-                        editKey,
-                        dayId: selected.plan.id,
-                        which,
-                        providerPlaceId,
-                        session: null,
-                      }),
-                    ).then(tell(answer, `Where ${dayName} ${which}s was not changed`)),
+                  setDayEndpoint: ({ which, place }, answer) => {
+                    chooseEnd(selected.plan, which, { ...place, position: null }, null, answer);
+                  },
                   removeDayEndpoint: ({ which }, answer) => {
                     removeEnd(selected.plan.id, which, answer);
                   },
@@ -1634,11 +1758,10 @@ export function TripEditor({
                     days={days.map((day) => day.plan)}
                     selectedIndex={selectedIndex}
                     onSelect={chooseDay}
-                    onAddDay={
-                      editKey === null
-                        ? null
-                        : () => addDay(editKey)
-                    }
+                    onAddDay={(answer) => {
+                      addDay(editKey, answer);
+                    }}
+                    adding={addingDay}
                     onSwapDays={swapDays}
                     movingTo={aimedDay === -1 ? null : aimedDay}
                   />
@@ -1655,6 +1778,9 @@ export function TripEditor({
                       endDate={last.plan.date}
                       stopsByDay={stopsByDay}
                       onSave={saveSettings}
+                      onRename={(name) => {
+                        rename(editKey, name);
+                      }}
                     />
                     <ShareLinks slug={slug} editKey={editKey} />
                     <MenuExport disabled={nothingToExport} onOpen={openExport} />
@@ -1692,7 +1818,7 @@ export function TripEditor({
           }
         >
           <ExportPage
-            title={title}
+            title={savedTitle}
             slug={slug}
             cityName={cityName}
             days={drawnDays}
@@ -1716,7 +1842,7 @@ export function TripEditor({
           }
         >
           <ExportDialog
-            title={title}
+            title={savedTitle}
             slug={slug}
             cityName={cityName}
             days={drawnDays}
@@ -1728,7 +1854,7 @@ export function TripEditor({
       ) : view === "export" && selected !== undefined ? null : (
         <PrintedTrip
           key={selected?.plan.id}
-          title={title}
+          title={savedTitle}
           days={drawnDays}
           maps={NO_MAPS}
           request={printRequest}
@@ -1767,7 +1893,6 @@ export function TripEditor({
                   ? {
                       kind: "add",
                       words: `Add to ${dayName}`,
-                      busy: null,
                       run: () => {
                         // A place found in a search always has its provider's
                         // id; only a pin dropped by hand has none.
@@ -1798,40 +1923,36 @@ export function TripEditor({
                   : {
                       kind: "add",
                       words: candidateEnd.words.title,
-                      busy: candidateEnd.words.busy,
                       run: () => {
                         // Null would take the end off rather than set it. A
                         // place found in a search always has its provider's
                         // id; only a pin dropped by hand has none.
-                        const providerPlaceId = opened.place.providerPlaceId;
+                        const { providerPlaceId, name, address, position } = opened.place;
                         if (providerPlaceId === null) {
                           return Promise.resolve({
                             error: "That place could not be read. Search again.",
                           });
                         }
-                        return change(() =>
-                          setDayEndpointAction({
-                            slug,
-                            editKey,
-                            dayId: selected.plan.id,
-                            which: candidateEnd.which,
-                            providerPlaceId,
-                            session: null,
-                          }),
-                        ).then((outcome) => {
-                          if (outcome.error === null) {
-                            setSeeking("stop");
-                            setAnnounced(candidateEnd.words.done(opened.place.name));
-                          }
-                          return outcome;
-                        });
+                        // The sheet goes as the end is set, so a refusal is
+                        // said in the corner. The look that opened it left
+                        // the place in our own table, where the end is read
+                        // from, and placed it on the map.
+                        chooseEnd(
+                          selected.plan,
+                          candidateEnd.which,
+                          { providerPlaceId, name, address, position },
+                          null,
+                          NOWHERE_TO_SAY_IT,
+                        );
+                        setSeeking("stop");
+                        setAnnounced(candidateEnd.words.done(name));
+                        return Promise.resolve({ error: null });
                       },
                     }
                 : opened.kind === "stop" && openedStopDay !== -1
                   ? {
                       kind: "remove",
                       words: `Remove from Day ${String(openedStopDay + 1)}`,
-                      busy: null,
                       run: () => {
                         removeStop(opened.stopId);
                         return Promise.resolve({ error: null });
@@ -1841,7 +1962,6 @@ export function TripEditor({
                     ? {
                         kind: "remove",
                         words: ENDS[opened.which].removePoint,
-                        busy: null,
                         // On a desk as well as a phone, though a desk's row
                         // can take it off too: the sheet of a stop offers to
                         // take the stop off, and the sheet of an end did not.

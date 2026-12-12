@@ -48,6 +48,22 @@ const EVERY_KIND: readonly UnsavedChange[] = [
   { kind: "way", dayId: "d1", stopId: null, mode: "transit" },
   { kind: "leaves", dayId: "d1", startAtMinutes: 8 * 60 + 30 },
   { kind: "note", stopId: "a", note: "Bring hats" },
+  {
+    kind: "end-set",
+    dayId: "d1",
+    which: "start",
+    placed: false,
+    place: {
+      id: "g-hotel",
+      providerPlaceId: "g-hotel",
+      name: "Mayfair Hotel",
+      address: "King William Street, Adelaide",
+      position: { lat: -34.92, lng: 138.6 },
+      openingHours: null,
+    },
+  },
+  { kind: "day-added", dayId: "0e7c4d8a-2b6f-4f1e-8d3a-5c9b7a1e2f40" },
+  { kind: "named", title: "Adelaide with the kids" },
 ];
 
 describe("kept changes", () => {
@@ -56,6 +72,30 @@ describe("kept changes", () => {
     expect(keepChanges(SLUG, EVERY_KIND, tab)).toBe(true);
 
     expect(keptChanges(SLUG, tab)).toEqual(EVERY_KIND);
+  });
+
+  it("keep an end without the hours of the place the trip already has, which its page brings", () => {
+    const tab = store();
+    const open = [{ opensAt: 7 * 60, closesAt: 22 * 60 }];
+    const end: UnsavedChange = {
+      kind: "end-set",
+      dayId: "d2",
+      which: "end",
+      placed: true,
+      place: {
+        id: "place-1",
+        providerPlaceId: "g-station",
+        name: "Adelaide Railway Station",
+        address: null,
+        position: { lat: -34.92, lng: 138.6 },
+        openingHours: { 0: open, 1: open, 2: open, 3: open, 4: open, 5: open, 6: open },
+      },
+    };
+    keepChanges(SLUG, [end], tab);
+
+    expect(keptChanges(SLUG, tab)).toEqual([
+      { ...end, place: { ...end.place, openingHours: null } },
+    ]);
   });
 
   it("are kept for one trip and not another", () => {

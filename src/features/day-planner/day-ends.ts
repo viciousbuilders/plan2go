@@ -1,9 +1,9 @@
 import type { RefObject } from "react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import type { DayPlan } from "@/core/model/day";
 import type { LatLng } from "@/core/model/place";
 import { FlagIcon, HomeIcon } from "@/ui/icons";
-import type { DayActions } from "./day-actions";
+import type { ChosenEnd, DayActions } from "./day-actions";
 import { useRefusal } from "./unsaved/use-refusal";
 
 /**
@@ -54,26 +54,24 @@ export function nearestPoint(day: DayPlan): LatLng | null {
   return day.start?.place.position ?? day.end?.place.position ?? day.city?.position ?? null;
 }
 
-/** One end of a day being changed: its search open or not, and the write that settles it. */
+/** One end of a day being changed: its search open or not, and what settles it. */
 export interface EndEdit {
   readonly picking: boolean;
   readonly setPicking: (picking: boolean) => void;
-  /** Whether a place chosen for this end is being looked up and written down. */
-  readonly saving: boolean;
   /** Why the last change to this end was turned away, or null. */
   readonly error: string | null;
-  /** The place chosen for this end. */
-  readonly write: (providerPlaceId: string) => void;
+  /** The place chosen for this end, on the day as it is chosen. */
+  readonly write: (place: ChosenEnd) => void;
   /** Takes this end off the day, as it is pressed. */
   readonly remove: () => void;
 }
 
 /**
  * Changing one end of a day from a desk's row: the search that opens under
- * it, and the write that settles it. A phone's day finds an end in the search
- * on the map instead, and takes it off from the place's sheet. A reader who
- * cannot edit has no actions, and nothing is written for them. `row` is what a
- * refusal is said under.
+ * it, and the place chosen there, on the day at once. A phone's day finds an
+ * end in the search on the map instead, and takes it off from the place's
+ * sheet. A reader who cannot edit has no actions, and nothing is written for
+ * them. `row` is what a refusal is said under.
  */
 export function useEndEdit(
   which: "start" | "end",
@@ -81,25 +79,16 @@ export function useEndEdit(
   row: RefObject<HTMLElement | null>,
 ): EndEdit {
   const [picking, setPicking] = useState(false);
-  const [saving, startSaving] = useTransition();
   const refusal = useRefusal(row);
-
-  const write = (providerPlaceId: string): void => {
-    if (actions === null) {
-      return;
-    }
-    setPicking(false);
-    const change = actions.setDayEndpoint;
-    const answer = refusal.asked();
-    startSaving(() => change({ which, providerPlaceId }, answer));
-  };
 
   return {
     picking,
     setPicking,
-    saving,
     error: refusal.words,
-    write,
+    write: (place) => {
+      setPicking(false);
+      actions?.setDayEndpoint({ which, place }, refusal.asked());
+    },
     remove: () => {
       actions?.removeDayEndpoint({ which }, refusal.asked());
     },
@@ -114,8 +103,6 @@ export interface EndSearchWords {
   readonly add: (name: string) => string;
   /** The plus's tooltip, and the button in a place's sheet: "Start Day 1 here". */
   readonly title: string;
-  /** That button while it is being done: "Starting Day 1 here". */
-  readonly busy: string;
   /** Said to a screen reader once it is done: "Day 1 now starts at The Old Clare Hotel". */
   readonly done: (name: string) => string;
 }
@@ -133,7 +120,6 @@ export function endSearchWords(which: keyof typeof ENDS, dayName: string): EndSe
     heading: `where ${dayName} ${start ? "starts" : "ends"}`,
     add: (name) => `${start ? "Start" : "End"} ${dayName} at ${name}`,
     title: `${start ? "Start" : "End"} ${dayName} here`,
-    busy: `${start ? "Starting" : "Ending"} ${dayName} here`,
     done: (name) => `${dayName} now ${start ? "starts" : "ends"} at ${name}`,
   };
 }

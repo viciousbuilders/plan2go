@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import { formatTripDates } from "@/core/time/date-range";
 import { daysBetween } from "@/core/time/zoned";
+import { tripTitleSchema } from "@/server/trips/trip-settings-input";
 import { PencilIcon } from "@/ui/icons";
 import { MENU_ITEM } from "@/ui/menu";
 import { Notice } from "@/ui/notice";
@@ -45,14 +46,21 @@ interface EditTripProps {
    */
   readonly stopsByDay: readonly number[];
   /**
-   * The same save the name's row uses on a desk. Passed in rather than
-   * imported, because a feature may not reach into the route that owns the
-   * mutation.
+   * The same save the name's row uses on a desk, for dates changed. Passed in
+   * rather than imported, because a feature may not reach into the route that
+   * owns the mutation.
    */
   readonly onSave: (
     previous: TripSettingsOutcome,
     formData: FormData,
   ) => Promise<TripSettingsOutcome>;
+  /**
+   * The name on its own, checked already, for a save that changes nothing
+   * else: on the trip as it is pressed, with nothing to look up or work out,
+   * and said in the corner if the server turns it away, the sheet having
+   * gone by then.
+   */
+  readonly onRename: (title: string) => void;
 }
 
 /**
@@ -67,7 +75,9 @@ interface EditTripProps {
  * ends are drawn. Going back to the cards, or putting the sheet away, leaves
  * the trip as it was. Once it is saved the sheet goes, and what is left is
  * the trip as it now is. Pressed with nothing changed, it writes nothing and
- * the sheet goes all the same.
+ * the sheet goes all the same. A new name and nothing else is on the trip as
+ * Save trip is pressed, and the sheet goes at once; new dates wait for the
+ * server, which works out every time on the days they move.
  *
  * Saved by hand rather than by a form: the menu is drawn inside the form on
  * the name's row, and a form cannot hold another.
@@ -80,6 +90,7 @@ function EditTripPage({
   endDate,
   stopsByDay,
   onSave,
+  onRename,
 }: EditTripProps) {
   const pages = useMenuPages();
   const fieldId = useId();
@@ -97,8 +108,23 @@ function EditTripPage({
     if (last === null || saving) {
       return;
     }
+    const sameDates = range.start === startDate && last === endDate;
     // Trimmed, as the save trims it: spaces round the same name are no change.
-    if (name.trim() === title && range.start === startDate && last === endDate) {
+    if (name.trim() === title && sameDates) {
+      pages.close();
+      return;
+    }
+    if (sameDates) {
+      const named = tripTitleSchema.safeParse(name);
+      if (!named.success) {
+        setRefusal({
+          saved: false,
+          error: named.error.issues[0]?.message ?? "Check the name and save it again.",
+          field: "title",
+        });
+        return;
+      }
+      onRename(named.data);
       pages.close();
       return;
     }
@@ -146,7 +172,10 @@ function EditTripPage({
         }}
         className={`mt-[10px] ${NAME_FIELD}`}
       />
-      <Unfolding value={refusal?.field === "title" ? refusal.error : null}>
+      {/* Brought into sight as it unfolds: on a short window Save trip is at
+          the foot of a sheet scrolled down to it, and the name over the
+          month is out of sight above. */}
+      <Unfolding value={refusal?.field === "title" ? refusal.error : null} inSight>
         {(words) => (
           <Notice role="alert" size="meta" className="mt-2">
             {words}

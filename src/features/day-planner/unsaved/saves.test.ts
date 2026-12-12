@@ -70,6 +70,24 @@ function order(dayId: string, stopIds: string): readonly DayOrder[] {
   return [{ dayId, stopIds: [...stopIds] }];
 }
 
+/** One end of day one made a place, which is called what it is known by. */
+function endAt(which: "start" | "end", placeId: string): ShownChange {
+  return {
+    kind: "end-set",
+    dayId: "one",
+    which,
+    placed: false,
+    place: {
+      id: placeId,
+      providerPlaceId: placeId,
+      name: placeId,
+      address: null,
+      position: { lat: 0, lng: 0 },
+      openingHours: null,
+    },
+  };
+}
+
 function stay(stopId: string, stayMinutes: number): ShownChange {
   return { kind: "stay", stopId, stayMinutes };
 }
@@ -111,6 +129,12 @@ function onScreen(saves: Saves): readonly string[] {
         return `${change.dayId} at ${String(change.startAtMinutes)}`;
       case "note":
         return `${change.stopId} says ${change.note ?? "nothing"}`;
+      case "end-set":
+        return `${change.dayId} ${change.which}s at ${change.place.name}`;
+      case "day-added":
+        return `day ${change.dayId}`;
+      case "named":
+        return `called ${change.title}`;
     }
   });
 }
@@ -589,6 +613,71 @@ describe("a place that is refused", () => {
     expect(await other).toBe(DONE);
     await vi.advanceTimersByTimeAsync(2000);
     expect(at.sent).toEqual(["zoo", "30"]);
+  });
+});
+
+describe("a day that is refused", () => {
+  it("takes what was still to be done on it with it, places on it included", async () => {
+    const saves = createSaves();
+    const at = server();
+    const day: ShownChange = { kind: "day-added", dayId: "two" };
+    const adding = saves.show(day, () => at.take("day two"));
+    const zoo: AddedStop = { ...added("zoo"), dayId: "two" };
+    const onIt = saves.show(zoo, () => at.take("zoo"));
+    const longer = saves.show(stay("zoo", 90), () => at.take("90"));
+    const leaves = saves.show({ kind: "leaves", dayId: "two", startAtMinutes: 600 }, () =>
+      at.take("10:00"),
+    );
+    const other = saves.show(stay("a", 30), () => at.take("30"));
+
+    await at.reply(REFUSED);
+    expect(await Promise.all([adding, onIt, longer, leaves])).toEqual([REFUSED, DONE, DONE, DONE]);
+    expect(onScreen(saves)).toEqual(["a for 30"]);
+
+    await at.reply();
+    expect(await other).toBe(DONE);
+    expect(at.sent).toEqual(["day two", "30"]);
+  });
+});
+
+describe("an end chosen over and over", () => {
+  it("goes out at once, and then as the last place chosen for it", async () => {
+    const saves = createSaves();
+    const at = server();
+    const asked = ["hotel", "station", "pier"].map((placeId) =>
+      saves.show(endAt("end", placeId), () => at.take(placeId)),
+    );
+
+    expect(onScreen(saves)).toEqual(["one ends at hotel", "one ends at pier"]);
+
+    await at.reply();
+    saves.pageArrived();
+    await at.reply();
+    expect(at.sent).toEqual(["hotel", "pier"]);
+    expect(await Promise.all(asked)).toEqual([DONE, DONE, DONE]);
+  });
+
+  it("leaves the other end alone", async () => {
+    const saves = createSaves();
+    const at = server();
+    const asked = [
+      saves.show(endAt("end", "hotel"), () => at.take("end hotel")),
+      saves.show(endAt("end", "station"), () => at.take("end station")),
+      saves.show(endAt("start", "station"), () => at.take("start station")),
+    ];
+
+    expect(onScreen(saves)).toEqual([
+      "one ends at hotel",
+      "one ends at station",
+      "one starts at station",
+    ]);
+    await at.reply();
+    saves.pageArrived();
+    await at.reply();
+    saves.pageArrived();
+    await at.reply();
+    expect(at.sent).toEqual(["end hotel", "end station", "start station"]);
+    expect(await Promise.all(asked)).toEqual([DONE, DONE, DONE]);
   });
 });
 

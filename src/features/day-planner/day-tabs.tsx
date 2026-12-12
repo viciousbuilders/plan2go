@@ -1,20 +1,21 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useScrollBar } from "@/ui/use-scroll-bar";
 import type { DayPlan } from "@/core/model/day";
 import { CityDot } from "@/ui/city-dot";
 import { FINGER_ROOM } from "@/ui/finger-room";
 import { PlusIcon } from "@/ui/icons";
-import type { EditOutcome } from "./day-actions";
+import type { Answer, EditOutcome } from "./day-actions";
 import { useDayDrop } from "./day-drop";
 import { canSlideDays, slideDay } from "./day-slide";
 import { formatDayDate, formatDayTab } from "./format-day-date";
 import { formatStops } from "./format-stops";
 import type { Floating } from "./use-day-carry";
 import { useDayCarry } from "./use-day-carry";
+import { useRefusal } from "./unsaved/use-refusal";
 import { useLocalToday } from "@/ui/use-local-today";
 import "./day-tabs.css";
 import { Notice } from "@/ui/notice";
@@ -25,10 +26,17 @@ interface DayTabsProps {
   readonly selectedIndex: number;
   readonly onSelect: (index: number) => void;
   /**
-   * Puts one more empty day on the end. Null for a reader, who gets the strip
-   * and no way to change what is on it.
+   * Puts one more empty day on the end, in the strip and opened as it is
+   * pressed, and answers whoever pressed it if it is refused. Null for a
+   * reader, who gets the strip and no way to change what is on it.
    */
-  readonly onAddDay: (() => Promise<EditOutcome>) | null;
+  readonly onAddDay: ((answer: Answer) => void) | null;
+  /**
+   * Whether a day put on the end is still being saved, a moment, while which
+   * no day is picked up: a swap is sent as the days' places in the trip, and
+   * the server has no place for that day yet.
+   */
+  readonly adding: boolean;
   /**
    * Two days change places, by their places in the strip, each with
    * everything on it. Null for a reader, who moves nothing.
@@ -296,9 +304,11 @@ export function DayTabs({
   selectedIndex,
   onSelect,
   onAddDay,
+  adding,
   onSwapDays,
   movingTo,
 }: DayTabsProps) {
+  const root = useRef<HTMLDivElement | null>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLDivElement | null>(null);
   const addButton = useRef<HTMLButtonElement | null>(null);
@@ -317,7 +327,8 @@ export function DayTabs({
   const today = useLocalToday();
   const watchStrip = useScrollBar("x");
   const [error, setError] = useState<string | null>(null);
-  const [adding, startAdding] = useTransition();
+  /** Why the last day added went again, said under the strip while it can be seen there. */
+  const addRefusal = useRefusal(root);
   /**
    * A stop carried off the open day. Every other day takes it while it is,
    * by the browser's drag under a pointer, and by a finger, which finds the
@@ -337,6 +348,7 @@ export function DayTabs({
       return;
     }
     setError(null);
+    addRefusal.clear();
     setSwapping(true);
     void onSwapDays(from, to).then((outcome) => {
       setError(outcome.error);
@@ -355,20 +367,16 @@ export function DayTabs({
   const carriedDay = lifted === null ? undefined : days[lifted.index];
 
   /**
-   * The new day is the last one, and it is opened: adding a day is asking for
-   * somewhere to put something, so landing on it is the next thing wanted.
+   * The new day is the last one, and it is opened as it is pressed: adding a
+   * day is asking for somewhere to put something, so landing on it is the
+   * next thing wanted.
    */
   const add = (): void => {
-    if (onAddDay === null || adding) {
+    if (onAddDay === null) {
       return;
     }
-    startAdding(async () => {
-      const outcome = await onAddDay();
-      setError(outcome.error);
-      if (outcome.error === null) {
-        onSelect(days.length);
-      }
-    });
+    setError(null);
+    onAddDay(addRefusal.asked());
   };
 
   /**
@@ -536,7 +544,7 @@ export function DayTabs({
   };
 
   return (
-    <div>
+    <div ref={root}>
       {/* The strip scrolls, and the button rides at the end of it, after the
           last day. It is a sibling of the tab list rather than inside it: a
           tab list holds tabs, and a button among them is announced as one. */}
@@ -718,8 +726,14 @@ export function DayTabs({
           <button
             type="button"
             ref={addButton}
-            onClick={add}
-            disabled={adding}
+            // The day is added as it is pressed and the button slides along
+            // after it, so the second press of a double press is never taken
+            // for a second day.
+            onClick={(event) => {
+              if (event.detail < 2) {
+                add();
+              }
+            }}
             title="Add a day"
             aria-label="Add a day to the end of this trip"
             // Shorter than a tab and centred on the row. As tall as the pills
@@ -733,7 +747,7 @@ export function DayTabs({
             // On a phone it is a finger's 44 across, centred on the cards and
             // as far from the last as they are from each other: the next day,
             // not drawn yet.
-            className={`grid h-8 w-8 shrink-0 place-items-center rounded-pill border-[1.5px] border-dashed border-rule-strong text-ink-muted hover:border-terracotta hover:bg-paper-sunken hover:text-terracotta-700 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:h-11 max-lg:w-11 ${FINGER_ROOM}`}
+            className={`grid h-8 w-8 shrink-0 place-items-center rounded-pill border-[1.5px] border-dashed border-rule-strong text-ink-muted hover:border-terracotta hover:bg-paper-sunken hover:text-terracotta-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:h-11 max-lg:w-11 ${FINGER_ROOM}`}
           >
             <PlusIcon size={15} strokeWidth={2.75} />
           </button>
@@ -742,7 +756,7 @@ export function DayTabs({
 
       {/* A stop this strip was asked to take is refused here too, where it was
           let go: it goes back to a day that may be longer than the window. */}
-      <Unfolding value={error ?? dayDrop.refused}>
+      <Unfolding value={error ?? addRefusal.words ?? dayDrop.refused}>
         {(words) => (
           <Notice role="alert" className="mb-[7px]">
             {words}

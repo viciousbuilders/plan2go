@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { array, int, nullable, number, object, optional, safeParse, string } from "zod/mini";
 import type { Place, PlaceCard, PlacePhoto, PlaceReview } from "@/core/model/place";
 import {
@@ -156,19 +156,14 @@ type Asked =
  * The one thing the sheet can do to the trip, for an editor: put a place
  * found in a search on the day, as a stop or as one of its ends, or take a
  * stop or an end off it. Either is decided here, with the place in front of
- * you, and either way the sheet goes once it is done: the day beside the
- * map, with the place on it or without, is the confirmation.
+ * you, and either way the sheet goes as it is done: the day beside the map,
+ * with the place on it or without, is the confirmation.
  */
 interface TripAction {
   /** Whether the place is to go on the day or come off it, which its glyph says. */
   readonly kind: "add" | "remove";
   /** What the button says, naming the day or the end: "Add to Day 1", "Remove start point". */
   readonly words: string;
-  /**
-   * What it says while it is being done, "Starting Day 1 here", or null for
-   * what is done as it is pressed, the day showing it before it is saved.
-   */
-  readonly busy: string | null;
   /**
    * Passed in rather than imported, because a feature may not reach into the
    * route that owns the mutation. Answers with what went wrong, or nothing.
@@ -332,7 +327,6 @@ export function PlaceSheet({
   const [viewing, setViewing] = useState<number | null>(null);
   /** What went wrong changing the day, under the button that tried. */
   const [actionError, setActionError] = useState<string | null>(null);
-  const [acting, startActing] = useTransition();
   /**
    * The key the card is asked for with: only a place not on the trip needs
    * one to be looked at, and only an editor has one to give. Settled as the
@@ -345,30 +339,21 @@ export function PlaceSheet({
   const back = useRef<HTMLButtonElement | null>(null);
 
   /**
-   * Put the place on the day, or take it off. Once it is done the sheet
-   * goes, the way it would if it had been closed: the day beside the map,
-   * with the stop's marker on it or without, is the confirmation.
-   *
-   * Asked for outside the transition that waits for it, which would hold back
-   * whatever the asking puts on the page at once.
+   * Put the place on the day, or take it off. The day shows it as it is
+   * pressed, and the sheet goes, the way it would if it had been closed: the
+   * day beside the map, with the place on it or without, is the confirmation.
+   * What is refused before anything is asked, a day already full say, is
+   * said under the button, and the sheet stays.
    */
   const act = (): void => {
     if (action === null) {
       return;
     }
-    const asking = action.run();
-    const done = ({ error }: { readonly error: string | null }): void => {
+    void action.run().then(({ error }) => {
       setActionError(error);
       if (error === null) {
         onLeave();
       }
-    };
-    if (action.busy === null) {
-      void asking.then(done);
-      return;
-    }
-    startActing(async () => {
-      done(await asking);
     });
   };
   /** The last picture that was open, so closing it puts focus back where it was pressed. */
@@ -741,8 +726,7 @@ export function PlaceSheet({
                 <button
                   type="button"
                   onClick={act}
-                  disabled={acting}
-                  className="flex h-10 w-full items-center justify-center gap-2 rounded-pill bg-terracotta px-4 text-small/none font-semibold whitespace-nowrap text-paper hover:bg-terracotta-600 active:bg-terracotta-700 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-pill bg-terracotta px-4 text-small/none font-semibold whitespace-nowrap text-paper hover:bg-terracotta-600 active:bg-terracotta-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
                 >
                   {/* The X is drawn six to eighteen in its box of twenty-four
                       where the plus runs five to nineteen, so at the size
@@ -754,7 +738,7 @@ export function PlaceSheet({
                   ) : (
                     <CloseIcon size={16} strokeWidth={2.75} />
                   )}
-                  {acting ? (action.busy ?? action.words) : action.words}
+                  {action.words}
                 </button>
                 <Unfolding value={actionError} gap={8}>
                   {(words) => (

@@ -546,7 +546,11 @@ is pressed, in a notice over it: "Saving takes Days 5 to 7 off the trip, and the
 on them". A day is kept by its place in the trip rather than its date, so a shorter
 trip loses its last days. A desk's calendar says the same over its Save dates.
 Saving puts the sheet away; going back to the cards, or putting the sheet away, leaves
-the trip as it was. The dates keep to the same rules as a desk's calendar: any day may
+the trip as it was. A new name and nothing else is on the trip as Save trip is pressed,
+and the sheet goes at once, a refusal being said in the corner, "The trip's name was not
+changed"; an empty name is refused under the field, "Give the trip a name.", and the
+sheet stays. New dates are saved first, Save trip saying "Saving" until they are, since
+the server works out every time on every day they move. The dates keep to the same rules as a desk's calendar: any day may
 be chosen first, and a trip runs to 365 days at most, so while the last day is being
 chosen the days past that are in `ink-faint` and not offered.
 
@@ -765,9 +769,10 @@ place** slides there (see Motion) with the cursor in the field and the keyboard 
 sent from a card offering one, the search finds that end rather than the next stop. It
 says so after the heading, in place of the day it adds to, "Popular in Sydney · where
 Day 1 starts"; a row's plus is titled "Start Day 1 here" and read out "Start Day 1 at
-The Old Clare Hotel", and makes the place that end, after which the field empties and
-the search is put away, since a day has one of each; and the sheet of a place chosen
-from it offers **Start Day 1 here** rather than **Add to Day 1**. A place already on
+The Old Clare Hotel", and makes the place that end as it is pressed, the field emptying
+and the search put away, since a day has one of each; and the sheet of a place chosen
+from it offers **Start Day 1 here** rather than **Add to Day 1**, and goes as it is
+pressed, as it does for a stop. A place already on
 the trip is offered all the same, with a plus rather than a tick, since the hotel one
 day ends at is the one the next starts from. Put away with nothing chosen, by its cross
 or a press outside it, or left for **Add a place**, another day or another view, the
@@ -1086,13 +1091,31 @@ and why is said under the panel, or under the line once the panel is folded.
 ## Shown before it is saved
 
 Everything done to what is on a day is on the screen as it is asked for, and saved after:
-a place added or taken off, its start or its end taken off, a stop moved, how a leg is
-travelled, how long a stop lasts, the note on it and when the day leaves. Saving takes a quarter of a
-second, but working out the new travel times takes a second or two, and a day that showed
-nothing until then, or stood faded and locked, could not be planned as fast as it can be
-thought about. What waits for the server is what cannot be drawn without it, a start or
-an end being looked up and a day's city, and what cannot be taken back, resetting or
-deleting a day and deleting the trip, which waits because it should.
+a place added or taken off, its start or its end set or taken off, a stop moved, how a leg
+is travelled, how long a stop lasts, the note on it and when the day leaves. So is a day
+added to the end of the trip, and a name given to the trip on its own on a phone's Edit
+trip. Saving takes a quarter of a second, but working out the new travel times takes a
+second or two, and a day that showed nothing until then, or stood faded and locked, could
+not be planned as fast as it can be thought about. What waits for the server is a day's
+city, whose place on the map is looked up, and the trip's dates, which move every time on
+every day, and what cannot be taken back, resetting or deleting a day and deleting the
+trip, which waits because it should.
+
+A start or an end is on the day by the name and the address it was chosen by, as a place
+added from a row of the search is, and the leg to it or from it says "Working out how to
+get there" until the server has answered. A place the trip already goes to is the trip's
+own at once, where it is and with its hours. Where a day ends is offered to the next day
+as its start, which takes it only if it has none of its own, and that is shown at once
+too. A place chosen for an end it is already at changes nothing and is not sent.
+
+A day added is in the strip and opened as the plus is pressed: the day after the last,
+empty, leaving at 09:00 and in the city the last day is in, as the server makes it, and it
+can be planned straight away. The second press of a double press adds no second day, since
+the plus slides along after the day it added. Until the day is saved, a moment, no day is
+picked up to be swapped: a swap is sent as the days' places in the trip, and the server
+has no place for that one yet. A trip as long as a trip may be says so under the strip at
+once, "A trip runs to 365 days at most. Delete a day before adding another.", and nothing
+is sent.
 
 What is certain is drawn as certain, and only what is not looks unfinished. Every time
 up to the first leg that joins two places it did not join before is exact, worked out in
@@ -1109,7 +1132,8 @@ phone the bare one a leg that cannot be made has. Past it a stop keeps the times
 had on this day, and any conflict found with them, at 55 percent, the strength a whole
 day waiting on its times is drawn at. A stop that was not on the day has no times to
 keep, and the room they will take is left empty. When the day ends and when the next
-place could be set out for go the same way. Nothing moves as the answer lands, and
+place could be set out for go the same way, and an end the day did not have, or had at
+another place, has no time there to keep. Nothing moves as the answer lands, and
 nothing is locked meanwhile: no control fades or waits for the last thing done with it,
 and the next change can be made straight after. The whole day is faded, under "Working out the new times.",
 in one case only, when two days change places and every time on it is the other date's.
@@ -1120,7 +1144,8 @@ day around the stop is not in sight to say why its times no longer stand.
 On the map the markers take their new numbers at once. A leg being worked out has no
 line, since its pattern is its way. A place added from a row of the search has no marker
 until it has been looked up, since a search finds names and not positions; one added from
-its sheet has. While only the order has changed the map keeps its view, the places being
+its sheet has. A start or an end is the same, and has its marker at once where the trip
+already goes there. While only the order has changed the map keeps its view, the places being
 the ones it is already looking at, and is framed again once the new roads are known. A
 way chosen is drawn and framed at once, its road being known. A stay or a leaving time
 changes nothing on the map, which is then left exactly as it is, wherever the reader has

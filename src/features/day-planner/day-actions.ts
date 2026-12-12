@@ -11,6 +11,13 @@ export interface EditOutcome {
   readonly revision?: number;
 }
 
+/** A place found for one end of a day: what it is called, and where the provider has it. */
+export interface ChosenEnd {
+  readonly providerPlaceId: string;
+  readonly name: string;
+  readonly address: string | null;
+}
+
 /**
  * Told what became of a change: why it was turned away, or null once it has
  * gone through. Answers whether that can be seen where the change was asked
@@ -51,16 +58,17 @@ export interface DayActions {
 
   /**
    * Where the day begins or where it finishes: the two checkpoints a day has,
-   * passed through rather than spent time at. The place has to be looked up
-   * before it can be drawn, so this one is waited for.
+   * passed through rather than spent time at. On the day by the name and the
+   * address it was chosen by, as a place added from a search is, and on the
+   * map once it has been looked up.
    *
    * Setting where a day ends offers the same place to the next day as its
    * start, which is only written if that day has none of its own.
    */
   readonly setDayEndpoint: (
-    input: { readonly which: "start" | "end"; readonly providerPlaceId: string },
+    input: { readonly which: "start" | "end"; readonly place: ChosenEnd },
     answer: Answer,
-  ) => Promise<void>;
+  ) => void;
 
   /** Takes that end off again, and the day goes back to beginning at its first stop, or finishing at its last. */
   readonly removeDayEndpoint: (input: { readonly which: "start" | "end" }, answer: Answer) => void;

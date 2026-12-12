@@ -4,7 +4,7 @@ import { z } from "zod";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { addDay } from "@/server/trips/add-day";
-import { MAX_TRIP_DAYS } from "@/core/model/trip";
+import { TRIP_FULL } from "./day-full";
 import type { SaveAnswer } from "./save-answer";
 import { NOT_YOURS, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
@@ -47,7 +47,7 @@ export async function addDayAction(input: unknown): Promise<SaveAnswer> {
   );
 
   if (result.status === "too-long") {
-    return { error: `A trip runs to ${String(MAX_TRIP_DAYS)} days at most.` };
+    return { error: TRIP_FULL };
   }
   if (result.status === "refused") {
     return { error: NOT_YOURS };

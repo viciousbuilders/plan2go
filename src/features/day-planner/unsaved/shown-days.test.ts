@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DayEndpoint, DayPlan } from "@/core/model/day";
+import type { DayCity, DayEndpoint, DayPlan } from "@/core/model/day";
 import type { LegResolution, TravelMode } from "@/core/model/leg";
 import { TRAVEL_MODES } from "@/core/model/leg";
 import type { Place, WeeklyOpeningHours } from "@/core/model/place";
@@ -11,17 +11,29 @@ import type { TravelProvider } from "@/core/ports/travel-provider";
 import { computeDay } from "@/core/time/compute-day";
 import { legTargets } from "@/core/time/day-points";
 import { formatClock } from "@/core/time/minutes";
+import { addDays } from "@/core/time/zoned";
 import type { TripRepository } from "@/server/repositories/trip-repository";
+import { addDay } from "@/server/trips/add-day";
 import { addStopFromSearch } from "@/server/trips/add-stop";
 import { arrangeStops, removeStop, setStopNote, setStopStay } from "@/server/trips/edit-stop";
 import { setDayEndpoint } from "@/server/trips/set-day-endpoint";
 import { setDayStart } from "@/server/trips/set-day-start";
+import { renameTrip } from "@/server/trips/rename-trip";
 import { setLegMode } from "@/server/trips/set-leg-mode";
 import type { PlannedDay } from "../compute-trip";
 import { computeTrip } from "../compute-trip";
 import { directionsUrl } from "../directions-url";
 import type { ShownDay, UnsavedChange } from "./shown-days";
-import { addedStop, placedStops, sameOnTheMap, samePlaces, shownDays } from "./shown-days";
+import {
+  addedStop,
+  placedEnd,
+  placedStops,
+  sameOnTheMap,
+  samePlaces,
+  setEnd,
+  shownDays,
+  shownTitle,
+} from "./shown-days";
 
 const TAKES: Readonly<Record<TravelMode, number>> = { drive: 10, transit: 25, walk: 20 };
 
@@ -397,6 +409,131 @@ describe("an end taken off its day", () => {
   });
 });
 
+describe("an end set", () => {
+  const STATION = { providerPlaceId: "g-station", name: "Station", address: "Central", position: null };
+  const PIER = { ...STATION, providerPlaceId: "g-pier", name: "Pier", position: { lat: -33.85, lng: 151.2 } };
+
+  it("waits for the way to it, with no time yet, and is not on the map until it is looked up", () => {
+    const was = drawn(plan("one", [A, B]));
+    const [day] = shownDays([was], [setEnd([was], was.plan, "end", STATION)]);
+
+    expect(read(was)).toEqual(["a 09:00", "b 10:20"]);
+    expect(read(day)).toEqual(["a 09:00", "b 10:20", "...", "end ?"]);
+    expect(day?.plan.end?.place).toMatchObject({ name: "Station", address: "Central" });
+    expect([...(day?.waiting?.unplacedEnds ?? [])]).toEqual(["end"]);
+    expect(day === undefined ? undefined : placedEnd(day, "end")).toBeNull();
+  });
+
+  it("is on the map at once when it was found with where it is", () => {
+    const was = drawn(plan("one", [A]));
+    const [day] = shownDays([was], [setEnd([was], was.plan, "start", PIER)]);
+
+    expect(read(day)).toEqual(["...", "a 09:00?"]);
+    expect(day?.waiting?.unplacedEnds.size).toBe(0);
+    expect(day === undefined ? undefined : placedEnd(day, "start")?.place.position).toEqual(PIER.position);
+  });
+
+  it("is the trip's own place when the trip already goes there", () => {
+    const was = drawn(plan("one", [A, B]));
+    const own = { providerPlaceId: "g-a", name: "a", address: null, position: null };
+    const change = setEnd([was], was.plan, "end", own);
+
+    expect(change).toMatchObject({ placed: true, place: A.place });
+    const [day] = shownDays([was], [change]);
+    expect(day?.waiting?.unplacedEnds.size).toBe(0);
+  });
+
+  it("puts the way to it in doubt when it takes another end's place, whose time was not its own", () => {
+    const was = drawn(plan("one", [A], { end: HOTEL }));
+    const [day] = shownDays([was], [setEnd([was], was.plan, "end", PIER)]);
+
+    expect(read(was)).toEqual(["a 09:00", "end 10:20"]);
+    expect(read(day)).toEqual(["a 09:00", "...", "end ?"]);
+  });
+
+  it("is offered to the next day as its start, which takes it only when it has none", () => {
+    const one = drawn(plan("one", [A]));
+    const two = drawn(plan("two", [B], { date: "2026-12-02" }));
+    const three = drawn(plan("three", [C], { date: "2026-12-03", start: HOTEL }));
+    const days = [one, two, three];
+
+    const [, next] = shownDays(days, [setEnd(days, one.plan, "end", STATION)]);
+    expect(next?.plan.start?.place.name).toBe("Station");
+    expect(read(next)).toEqual(["...", "b 09:00?"]);
+    expect([...(next?.waiting?.unplacedEnds ?? [])]).toEqual(["start"]);
+
+    const [, , last] = shownDays(days, [setEnd(days, two.plan, "end", STATION)]);
+    expect(last).toBe(three);
+  });
+
+  it("comes to nothing once the server's day ends there, and offers nothing again", () => {
+    const one = drawn(plan("one", [A], { end: { place: place("station") } }));
+    const two = drawn(plan("two", [B], { date: "2026-12-02" }));
+    const days = [one, two];
+
+    expect(shownDays(days, [setEnd([], one.plan, "end", STATION)])).toBe(days);
+  });
+});
+
+describe("a day added", () => {
+  const CITY: DayCity = {
+    providerPlaceId: "g-sydney",
+    name: "Sydney",
+    position: { lat: -33.87, lng: 151.21 },
+    color: 2,
+  };
+  const ADDED = "0e7c4d8a-2b6f-4f1e-8d3a-5c9b7a1e2f40";
+
+  it("is the day after the last, empty, leaving at 09:00 in the last day's city", () => {
+    const days = [
+      drawn(plan("one", [A])),
+      drawn(plan("two", [B], { date: "2026-12-02", city: CITY, startAtMinutes: 600 })),
+    ];
+    const shown = shownDays(days, [{ kind: "day-added", dayId: ADDED }]);
+
+    expect(shown).toHaveLength(3);
+    expect(shown[0]).toBe(days[0]);
+    expect(shown[1]).toBe(days[1]);
+    expect(shown[2]?.plan).toEqual(plan(ADDED, [], { date: "2026-12-03", city: CITY }));
+    expect(shown[2]?.computed.begins.minutesFromMidnight).toBe(9 * 60);
+    expect(shown[2]?.waiting).toBeUndefined();
+  });
+
+  it("is the server's own days again once they have it", () => {
+    const days = [drawn(plan("one", [A])), drawn(plan(ADDED, [], { date: "2026-12-02" }))];
+    expect(shownDays(days, [{ kind: "day-added", dayId: ADDED }])).toBe(days);
+  });
+
+  it("takes a place before it is saved, timed at once", () => {
+    const days = [drawn(plan("one", [A]))];
+    const added = shownDays(days, [{ kind: "day-added", dayId: ADDED }]);
+    const onIt = added[1]?.plan;
+    const shown = shownDays(days, [
+      { kind: "day-added", dayId: ADDED },
+      ...(onIt === undefined ? [] : [addedStop("zoo", onIt, ZOO)]),
+    ]);
+
+    expect(read(shown[1])).toEqual(["zoo 09:00"]);
+    expect(shown[1]?.plan.date).toBe("2026-12-02");
+  });
+});
+
+describe("the trip's name", () => {
+  it("is the last one given while it is being saved, and the trip's own otherwise", () => {
+    const named = (title: string): UnsavedChange => ({ kind: "named", title });
+
+    expect(shownTitle("Sydney", [])).toBe("Sydney");
+    expect(shownTitle("Sydney", [named("Sydney in summer"), order("one", "ba"), named("Summer")])).toBe(
+      "Summer",
+    );
+  });
+
+  it("changes no day", () => {
+    const days = [drawn(plan("one", [A, B]))];
+    expect(shownDays(days, [{ kind: "named", title: "Summer" }])).toBe(days);
+  });
+});
+
 describe("how long a stop lasts", () => {
   const longer = { kind: "stay", stopId: "a", stayMinutes: 90 } as const;
 
@@ -592,14 +729,24 @@ const TIMETABLED: TravelProvider = {
  * A trip in memory, changed by the services that change a stored one, and its
  * page as it is drawn from that.
  */
-function tripWith(stored: readonly DayPlan[]) {
+function tripWith(stored: readonly DayPlan[], world: ReadonlyMap<string, Place>, named = "Trip") {
   let days = stored;
+  let title = named;
   const places = new Map<string, Place>();
+  /** Every place the trip holds, as storage keeps one for each place it is given. */
+  const held = (providerPlaceId: string): Place | undefined =>
+    places.get(providerPlaceId) ??
+    days
+      .flatMap((day) => [
+        ...day.stops.map((one) => one.place),
+        ...[day.start, day.end].flatMap((end) => (end === null ? [] : [end.place])),
+      ])
+      .find((one) => one.providerPlaceId === providerPlaceId);
   const asked = { slug: "amber-quay-4k7n2q9mrv", editKeyHash: "b7f1c0d4e5a6" };
   const trip = (): Trip => ({
     id: "trip",
     slug: asked.slug,
-    title: "Trip",
+    title,
     timeZone: "Australia/Sydney",
     userId: null,
     centre: null,
@@ -620,7 +767,7 @@ function tripWith(stored: readonly DayPlan[]) {
     findBySlug: () => Promise.resolve(trip()),
     findEditKeyHash: () => Promise.resolve(asked.editKeyHash),
     findRevision: () => Promise.resolve(0),
-    findPlaceByProviderId: (_slug, id) => Promise.resolve(places.get(id) ?? null),
+    findPlaceByProviderId: (_slug, id) => Promise.resolve(held(id) ?? null),
     addStop: ({ dayId, stopId = "", place: at, stayMinutes, travelMode }) => {
       const one: Stop = { id: stopId, place: at, stayMinutes, travelMode, note: null };
       onDay(dayId, (day) => ({ ...day, stops: [...day.stops, one] }));
@@ -661,7 +808,20 @@ function tripWith(stored: readonly DayPlan[]) {
       return Promise.resolve({ status: "changed" });
     },
     create: notAsked,
-    updateSettings: notAsked,
+    updateSettings: (update) => {
+      title = update.title;
+      const last = days[days.length - 1];
+      const added = Array.from({ length: Math.max(0, update.dayCount - days.length) }, (_unused, at) =>
+        plan(update.addedDayIds?.[at] ?? `stored-${String(days.length + at)}`, [], {
+          startAtMinutes: update.startAtMinutes,
+          city: last?.city ?? null,
+        }),
+      );
+      days = [...days, ...added]
+        .slice(0, update.dayCount)
+        .map((day, position) => ({ ...day, date: addDays(update.startDate, position) }));
+      return Promise.resolve({ status: "updated" });
+    },
     delete: notAsked,
     setDayCity: notAsked,
     swapDays: notAsked,
@@ -669,11 +829,14 @@ function tripWith(stored: readonly DayPlan[]) {
     deleteDay: notAsked,
   };
   const provider: PlacesProvider = {
-    name: "nowhere",
+    name: "the world",
     search: notAsked,
     nearby: notAsked,
     landmarks: notAsked,
-    details: notAsked,
+    details: (providerPlaceId) => {
+      const found = world.get(providerPlaceId);
+      return Promise.resolve(found === undefined ? null : { ...found, timeZone: null });
+    },
     card: notAsked,
     photo: notAsked,
   };
@@ -710,9 +873,27 @@ function tripWith(stored: readonly DayPlan[]) {
         return setDayStart({ ...asked, ...change }, repository);
       case "note":
         return setStopNote({ ...asked, ...change }, repository);
+      case "end-set": {
+        const { dayId, which, place: at } = change;
+        return setDayEndpoint(
+          { ...asked, dayId, which, providerPlaceId: at.providerPlaceId ?? at.id, session: null },
+          repository,
+          provider,
+          travelFor,
+        );
+      }
+      case "day-added":
+        return addDay({ ...asked, dayId: change.dayId }, repository);
+      case "named":
+        return renameTrip({ ...asked, title: change.title }, repository);
     }
   };
-  return { save, page: () => computeTrip(trip(), TIMETABLED), stored: () => days };
+  return {
+    save,
+    page: () => computeTrip(trip(), TIMETABLED),
+    stored: () => days,
+    title: () => title,
+  };
 }
 
 /** Somewhere, open some of the time, or no one knows when. */
@@ -725,7 +906,7 @@ function somewhere(id: string, random: Chance): Place {
   };
 }
 
-function someDay(id: string, random: Chance): DayPlan {
+function someDay(id: string, random: Chance, date: string): DayPlan {
   const way = (): TravelMode => TRAVEL_MODES[random(3)] ?? "walk";
   const end = (): DayEndpoint | null =>
     random(2) === 0 ? null : { place: somewhere(`${id}-hotel`, random) };
@@ -736,7 +917,7 @@ function someDay(id: string, random: Chance): DayPlan {
       travelMode: way(),
     }),
   );
-  return plan(id, stops, { start: end(), end: end(), endTravelMode: way() });
+  return plan(id, stops, { date, start: end(), end: end(), endTravelMode: way() });
 }
 
 /** Something a traveller could do to the days as they are on the screen, or undefined. */
@@ -744,6 +925,7 @@ function somethingDone(
   days: readonly ShownDay[],
   random: Chance,
   id: string,
+  world: Map<string, Place>,
 ): UnsavedChange | undefined {
   const day = days[random(days.length)];
   const one = day?.plan.stops[random(day.plan.stops.length)];
@@ -751,7 +933,7 @@ function somethingDone(
     return undefined;
   }
   const dayId = day.plan.id;
-  switch (random(9)) {
+  switch (random(12)) {
     case 0:
       // Opening hours are known once the place has been looked up, and not before.
       return addedStop(id, day.plan, {
@@ -793,8 +975,35 @@ function somethingDone(
       return one === undefined
         ? undefined
         : { kind: "note", stopId: one.id, note: random(3) === 0 ? null : `Note ${id}` };
-    default:
+    case 8:
       return { kind: "end-removed", dayId, which: random(2) === 0 ? "start" : "end" };
+    case 9:
+    case 10: {
+      // A place the trip goes to already, or one found in a search, from a
+      // row, which says nothing of where it is, or from its sheet, which does.
+      const which = random(2) === 0 ? "start" : "end";
+      const there = random(3) === 0 ? one?.place : undefined;
+      const found = somewhere(id, random);
+      const chosen =
+        there === undefined || there.providerPlaceId === null
+          ? {
+              providerPlaceId: found.providerPlaceId ?? id,
+              name: found.name,
+              address: found.address,
+              position: random(2) === 0 ? null : found.position,
+            }
+          : { providerPlaceId: there.providerPlaceId, name: there.name, address: null, position: null };
+      world.set(found.providerPlaceId ?? id, found);
+      const change = setEnd(days, day.plan, which, chosen);
+      // The planner sends nothing for a place the end is at already.
+      return day.plan[which]?.place.providerPlaceId === change.place.providerPlaceId
+        ? undefined
+        : change;
+    }
+    default:
+      return days.length < 4 && random(3) !== 0
+        ? { kind: "day-added", dayId: `day-${id}` }
+        : { kind: "named", title: `Trip ${id}` };
   }
 }
 
@@ -832,12 +1041,16 @@ describe("what is drawn as certain", () => {
     let drawnSure = 0;
     for (let seed = 1; seed <= 80; seed += 1) {
       const random = chance(seed);
-      const server = tripWith(["m", "n"].map((id) => someDay(id, random)));
+      const world = new Map<string, Place>();
+      const server = tripWith(
+        ["m", "n"].map((id, at) => someDay(id, random, addDays("2026-12-01", at))),
+        world,
+      );
       let page = await server.page();
       let unsaved: readonly UnsavedChange[] = [];
 
       for (let turn = 0; turn < 8; turn += 1) {
-        const done = somethingDone(shownDays(page, unsaved), random, `new${String(turn)}`);
+        const done = somethingDone(shownDays(page, unsaved), random, `new${String(turn)}`, world);
         unsaved = done === undefined ? unsaved : [...unsaved, done];
         const [oldest, ...rest] = unsaved;
         if (oldest !== undefined && random(3) === 0) {
@@ -847,11 +1060,13 @@ describe("what is drawn as certain", () => {
         }
 
         const shown = shownDays(page, unsaved);
-        const later = tripWith(server.stored());
+        const later = tripWith(server.stored(), world, server.title());
         for (const change of unsaved) {
           await later.save(change);
         }
         const settled = await later.page();
+        expect(settled, `seed ${String(seed)}, turn ${String(turn)}`).toHaveLength(shown.length);
+        expect(shownTitle(server.title(), unsaved)).toBe(later.title());
         shown.forEach((day, at) => {
           const once = settled[at];
           if (once === undefined) {

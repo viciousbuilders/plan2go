@@ -1,3 +1,4 @@
+import type { DayId } from "@/core/model/day";
 import type { StopId } from "@/core/model/stop";
 import type { DayOrder } from "@/core/model/stop-order";
 import type { EditOutcome } from "../day-actions";
@@ -175,7 +176,7 @@ function answering<Outcome extends EditOutcome>(
   );
 }
 
-/** The stop a change is about, or null for one about a day. */
+/** The stop a change is about, or null for one about a day or the trip. */
 function stopOf(change: ShownChange): StopId | null {
   switch (change.kind) {
     case "added":
@@ -187,6 +188,27 @@ function stopOf(change: ShownChange): StopId | null {
       return change.stopId;
     case "leaves":
     case "end-removed":
+    case "end-set":
+    case "day-added":
+    case "named":
+      return null;
+  }
+}
+
+/** The day a change is made on, or null for one about a stop wherever it is, or about the trip. */
+function dayOf(change: ShownChange): DayId | null {
+  switch (change.kind) {
+    case "added":
+    case "way":
+    case "leaves":
+    case "end-removed":
+    case "end-set":
+    case "day-added":
+      return change.dayId;
+    case "removed":
+    case "stay":
+    case "note":
+    case "named":
       return null;
   }
 }
@@ -202,9 +224,14 @@ function choiceOf(change: ShownChange): string | null {
       return `leaves ${change.dayId}`;
     case "note":
       return `note ${change.stopId}`;
+    case "end-set":
+      return `${change.which} ${change.dayId}`;
+    case "named":
+      return "name";
     case "added":
     case "removed":
     case "end-removed":
+    case "day-added":
       return null;
   }
 }
@@ -352,14 +379,33 @@ export function createSaves(): Saves {
     stopId !== null &&
     line.some((entry) => entry.shown?.kind === "removed" && entry.shown.stopId === stopId);
 
-  /** Takes out of the line what was still to be done to a stop that never came to be. */
+  /**
+   * Takes out of the line what was still to be done to a stop or a day that
+   * never came to be: to a day, that includes the stops put on it and what
+   * was done to them.
+   */
   const orphansOf = (refused: Entry): readonly Seen[] => {
-    if (refused.kind !== "seen" || refused.shown.kind !== "added") {
+    if (refused.kind !== "seen") {
       return [];
     }
-    const stopId = refused.shown.stop.id;
+    const { shown } = refused;
+    const days = new Set(shown.kind === "day-added" ? [shown.dayId] : []);
+    const stops = new Set(shown.kind === "added" ? [shown.stop.id] : []);
+    if (days.size === 0 && stops.size === 0) {
+      return [];
+    }
+    for (const entry of line) {
+      if (entry.kind === "seen" && entry.shown.kind === "added" && days.has(entry.shown.dayId)) {
+        stops.add(entry.shown.stop.id);
+      }
+    }
+    const orphaned = (change: ShownChange): boolean => {
+      const day = dayOf(change);
+      const stop = stopOf(change);
+      return (day !== null && days.has(day)) || (stop !== null && stops.has(stop));
+    };
     const orphans = line.filter(
-      (entry): entry is Seen => entry.kind === "seen" && stopOf(entry.shown) === stopId,
+      (entry): entry is Seen => entry.kind === "seen" && orphaned(entry.shown),
     );
     line = line.filter((entry) => entry.kind !== "seen" || !orphans.includes(entry));
     return orphans;

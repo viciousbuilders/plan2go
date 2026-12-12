@@ -129,7 +129,6 @@ function Anchor({
   hours,
   onChange,
   onRemove,
-  saving,
   hovered,
   opened,
   onHover,
@@ -157,8 +156,6 @@ function Anchor({
   /** Null for a reader who cannot change this end, or while its picker is open. */
   readonly onChange: (() => void) | null;
   readonly onRemove: (() => void) | null;
-  /** Whether another place for this end is being looked up and written down. */
-  readonly saving: boolean;
   /** Whether the pointer is on this place, here or on the map beside it. */
   readonly hovered: boolean;
   /** Whether the place sheet beside the map is open on this end, from this row. */
@@ -279,13 +276,17 @@ function Anchor({
           (setTime ?? null) === null ? "gap-[2px]" : "gap-[5px]"
         }`}
       >
+        {/* An end the day did not have, or had at another place, has no
+            time to keep while the way there is worked out, as a stop new to
+            the day has none, and the room it will take is kept for it. */}
         {setTime ?? (
           <p
             className={`font-display text-time whitespace-nowrap text-terracotta-700 tabular-nums ${
-              waiting ? LAST_KNOWN : ""
+              waiting ? `min-h-4 ${LAST_KNOWN}` : ""
             }`}
           >
-            {time ?? "Time not known"}
+            {time ??
+              (waiting ? <span className="sr-only">Working out the time</span> : "Time not known")}
           </p>
         )}
         <span
@@ -294,11 +295,17 @@ function Anchor({
           }`}
         >
           <AboutPlaceButton name={endpoint.place.name} onOpen={onOpen} />
+          {/* The row stands at once as a place is chosen in the search under
+              it, which goes, so the second press of a double press on a row
+              of that list is never taken for one on these. */}
           {onChange === null ? null : (
             <button
               type="button"
-              disabled={saving}
-              onClick={onChange}
+              onClick={(event) => {
+                if (event.detail < 2) {
+                  onChange();
+                }
+              }}
               title="Change"
               aria-label={ENDS[which].change}
               className={TOOL}
@@ -309,8 +316,11 @@ function Anchor({
           {onRemove === null ? null : (
             <button
               type="button"
-              disabled={saving}
-              onClick={onRemove}
+              onClick={(event) => {
+                if (event.detail < 2) {
+                  onRemove();
+                }
+              }}
               title="Remove"
               aria-label={ENDS[which].remove}
               className={TOOL}
@@ -335,7 +345,7 @@ function Anchor({
  * offer rather than a place. The dash takes the accent under the pointer and
  * the paper lifts.
  */
-const ADD_ENDPOINT = `${ENDPOINT_ROW} group border-[1.5px] border-dashed border-rule-strong bg-paper px-[15.5px] py-[8.5px] hover:border-terracotta hover:bg-paper-raised disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta`;
+const ADD_ENDPOINT = `${ENDPOINT_ROW} group border-[1.5px] border-dashed border-rule-strong bg-paper px-[15.5px] py-[8.5px] hover:border-terracotta hover:bg-paper-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta`;
 
 /**
  * The day's thread across the room between a row offering an end of the day
@@ -396,7 +406,7 @@ function EndpointSlot({
   readonly onOpen: (endpoint: EndpointRef) => void;
 }) {
   const section = useRef<HTMLDivElement | null>(null);
-  const { picking, setPicking, saving, error, write, remove } = useEndEdit(which, actions, section);
+  const { picking, setPicking, error, write, remove } = useEndEdit(which, actions, section);
   const words = ENDS[which];
   /**
    * The search for this end, put away by Cancel or Escape, hands the focus
@@ -431,7 +441,6 @@ function EndpointSlot({
           hours={hoursOn(endpoint.place, day)}
           onChange={actions === null || picking ? null : () => setPicking(true)}
           onRemove={actions === null || picking ? null : remove}
-          saving={saving}
           hovered={hoveredEndpointId === endpoint.place.id}
           /* This row and no other: a day that starts and ends at one place
              has two rows for it, and the sheet was opened from one of them,
@@ -485,7 +494,6 @@ function EndpointSlot({
           {joined && which === "end" ? <ThreadToEnd /> : null}
           <button
             type="button"
-            disabled={saving}
             // Not for the second press of a double press on the cross that
             // took the end off, which put this row under the pointer.
             onClick={(event) => {

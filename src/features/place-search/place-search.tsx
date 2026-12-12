@@ -74,13 +74,11 @@ export interface EndSearch {
   /** Said to a screen reader once it is done: "Day 1 now starts at The Old Clare Hotel". */
   readonly done: (name: string) => string;
   /**
-   * The place made that end of the day. Passed in rather than imported,
-   * because a feature may not reach into the route that owns the mutation.
+   * The place made that end of the day, on the day as it is pressed by the
+   * name and address its row has. Passed in rather than imported, because a
+   * feature may not reach into the route that owns the mutation.
    */
-  readonly onSet: (input: {
-    providerPlaceId: string;
-    session: string | null;
-  }) => Promise<{ readonly error: string | null }>;
+  readonly onSet: (input: { readonly place: Suggestion; readonly session: string | null }) => void;
 }
 
 /** Which panel hangs from the bar: its places, the city pill's cities, or neither. Never both. */
@@ -587,6 +585,24 @@ export function PlaceSearch({
     const chosenIn = session.current;
     session.current = null;
     setAddError(null);
+
+    /**
+     * One end of the day, which there is one of: the day says where it now
+     * starts or ends as it is pressed, the field is emptied and the search put
+     * away. Refused, it is said by whoever holds the trip, the list being put
+     * away by then.
+     */
+    if (end !== null) {
+      end.onSet({ place: suggestion, session: chosenIn });
+      onAnnounce(end.done(name));
+      typed.reset();
+      setQuery("");
+      closeAll();
+      // At once, as for a place chosen: the field it was answering is empty.
+      setPlacesDrawn(false);
+      return;
+    }
+
     setAdding((now) => new Set(now).add(providerPlaceId));
 
     /**
@@ -608,36 +624,6 @@ export function PlaceSearch({
         return left;
       });
     };
-
-    /**
-     * One end of the day, which there is one of: once it is set the field is
-     * emptied and the search put away, and the day says where it now starts
-     * or ends.
-     *
-     * A change that never comes back, the connection gone or our own server
-     * failing, is answered here as a refusal is. Nothing else is waiting on
-     * it, so left alone the row would go on saying it was being set for good.
-     */
-    const setEnd = async (finding: EndSearch): Promise<void> => {
-      const outcome = await finding.onSet({ providerPlaceId, session: chosenIn }).catch(() => ({
-        error: `Could not set ${finding.heading}. Check your connection and try it again.`,
-      }));
-      answered();
-      if (outcome.error !== null) {
-        refuse(outcome.error);
-        return;
-      }
-      onAnnounce(finding.done(name));
-      typed.reset();
-      setQuery("");
-      closeAll();
-      // At once, as for a place chosen: the field it was answering is empty.
-      setPlacesDrawn(false);
-    };
-    if (end !== null) {
-      void setEnd(end);
-      return;
-    }
 
     void onAdd({ place: suggestion, session: chosenIn }).then(({ error }) => {
       answered();

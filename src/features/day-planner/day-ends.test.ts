@@ -75,7 +75,6 @@ describe("endSearchWords", () => {
     expect(words.heading).toBe("where Day 2 starts");
     expect(words.add("The Old Clare Hotel")).toBe("Start Day 2 at The Old Clare Hotel");
     expect(words.title).toBe("Start Day 2 here");
-    expect(words.busy).toBe("Starting Day 2 here");
     expect(words.done("The Old Clare Hotel")).toBe("Day 2 now starts at The Old Clare Hotel");
   });
 
@@ -84,7 +83,6 @@ describe("endSearchWords", () => {
     expect(words.heading).toBe("where Day 1 ends");
     expect(words.add("Central Station")).toBe("End Day 1 at Central Station");
     expect(words.title).toBe("End Day 1 here");
-    expect(words.busy).toBe("Ending Day 1 here");
     expect(words.done("Central Station")).toBe("Day 1 now ends at Central Station");
   });
 });

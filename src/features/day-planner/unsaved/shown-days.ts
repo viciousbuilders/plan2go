@@ -1,6 +1,7 @@
-import type { DayId, DayPlan } from "@/core/model/day";
+import type { DayEndpoint, DayId, DayPlan } from "@/core/model/day";
+import { DEFAULT_START_AT_MINUTES } from "@/core/model/day";
 import type { LegResolution, TravelMode } from "@/core/model/leg";
-import type { LatLng } from "@/core/model/place";
+import type { LatLng, Place } from "@/core/model/place";
 import type { Stop, StopId } from "@/core/model/stop";
 import { DEFAULT_STAY_MINUTES } from "@/core/model/stop";
 import type { DayOrder } from "@/core/model/stop-order";
@@ -9,8 +10,12 @@ import { computeDay } from "@/core/time/compute-day";
 import type { LegTarget } from "@/core/time/day-points";
 import { legPoints, modeArrivingAt, pointPlace } from "@/core/time/day-points";
 import { legsWithNewEnds } from "@/core/time/relaid-legs";
+import { addDays } from "@/core/time/zoned";
 import type { PlannedDay, PlannedLeg } from "../compute-trip";
 import { directionsUrl } from "../directions-url";
+
+/** Either end of a day. */
+export type DayEnd = "start" | "end";
 
 /** A place put on the end of a day, drawn as its stop before the server has looked it up. */
 export interface AddedStop {
@@ -41,7 +46,37 @@ export interface RemovedStop {
 export interface RemovedEnd {
   readonly kind: "end-removed";
   readonly dayId: DayId;
-  readonly which: "start" | "end";
+  readonly which: DayEnd;
+}
+
+/**
+ * A place made one end of a day, drawn before the server has looked it up.
+ * Where a day ends is offered to the next day as its start, which takes it if
+ * it has no start of its own, as the server does.
+ */
+export interface SetEnd {
+  readonly kind: "end-set";
+  readonly dayId: DayId;
+  readonly which: DayEnd;
+  readonly place: Place;
+  /**
+   * Whether it is known where the place is. It is for one chosen from its
+   * sheet, which was looked up to be opened, and for one the trip already
+   * goes to, and not for one chosen from a row of a search.
+   */
+  readonly placed: boolean;
+}
+
+/** One more day on the end of the trip, known by the name the planner gave it. */
+export interface AddedDay {
+  readonly kind: "day-added";
+  readonly dayId: DayId;
+}
+
+/** What the trip is called. */
+export interface NamedTrip {
+  readonly kind: "named";
+  readonly title: string;
 }
 
 /** How long a stop is to last, in whole minutes. */
@@ -80,10 +115,13 @@ export type UnsavedChange =
   | ArrangedStops
   | RemovedStop
   | RemovedEnd
+  | SetEnd
   | ChosenStay
   | ChosenWay
   | ChosenStart
-  | WrittenNote;
+  | WrittenNote
+  | AddedDay
+  | NamedTrip;
 
 /** What on a day nobody has worked out yet, because a change to it is still being saved. */
 export interface Waiting {
@@ -105,6 +143,8 @@ export interface Waiting {
   readonly end: boolean;
   /** The stops whose place has not been looked up, which have nowhere to be on the map. */
   readonly unplaced: ReadonlySet<StopId>;
+  /** The same for the day's ends. */
+  readonly unplacedEnds: ReadonlySet<DayEnd>;
 }
 
 /**
@@ -131,38 +171,132 @@ const NOT_ANSWERED: LegResolution = { status: "unresolved", reason: "not-request
 const NOWHERE: LatLng = { lat: 0, lng: 0 };
 
 /**
- * A place just chosen, as the stop it will be: last on its day, for as long as
- * the server gives a new stop, known by the name it will be stored under.
- *
- * A place with no position yet is lent one the day already goes to, since a
- * stop has to be somewhere, and is marked as not placed, so nothing is drawn
- * or measured from it. It has its own the moment it has been looked up.
+ * A place just chosen, as the trip will hold it: known by its provider's id
+ * until it is stored, and somewhere the day already goes until it has been
+ * looked up, since a place has to be somewhere. Whoever holds it marks it as
+ * not placed, so nothing is drawn or measured from it.
  */
-export function addedStop(stopId: StopId, day: DayPlan, place: ChosenPlace): AddedStop {
+function chosen(place: ChosenPlace, day: DayPlan): Place {
   const nearby =
     day.stops[day.stops.length - 1]?.place.position ??
     day.start?.place.position ??
     day.city?.position ??
     NOWHERE;
   return {
+    id: place.providerPlaceId,
+    providerPlaceId: place.providerPlaceId,
+    name: place.name,
+    address: place.address,
+    position: place.position ?? nearby,
+    openingHours: null,
+  };
+}
+
+/**
+ * A place just chosen, as the stop it will be: last on its day, for as long as
+ * the server gives a new stop, known by the name it will be stored under.
+ *
+ * A place with no position yet is lent one the day already goes to, and is
+ * marked as not placed. It has its own the moment it has been looked up.
+ */
+export function addedStop(stopId: StopId, day: DayPlan, place: ChosenPlace): AddedStop {
+  return {
     kind: "added",
     dayId: day.id,
     placed: place.position !== null,
     stop: {
       id: stopId,
-      place: {
-        id: place.providerPlaceId,
-        providerPlaceId: place.providerPlaceId,
-        name: place.name,
-        address: place.address,
-        position: place.position ?? nearby,
-        openingHours: null,
-      },
+      place: chosen(place, day),
       stayMinutes: DEFAULT_STAY_MINUTES,
       travelMode: "walk",
       note: null,
     },
   };
+}
+
+/**
+ * The trip's own copy of a place, where the days on the screen go to it and
+ * know where it is: the copy the server makes an end of, without asking the
+ * provider again.
+ */
+function placeOnTheTrip(days: readonly ShownDay[], providerPlaceId: string): Place | null {
+  for (const day of days) {
+    const stop = placedStops(day).find((one) => one.place.providerPlaceId === providerPlaceId);
+    if (stop !== undefined) {
+      return stop.place;
+    }
+    for (const which of ENDS) {
+      const end = placedEnd(day, which);
+      if (end?.place.providerPlaceId === providerPlaceId) {
+        return end.place;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * A place just chosen for one end of a day, as the end it will be. A place the
+ * trip already goes to is the trip's own, as it is to the server, and is where
+ * it is; another is lent a position until it has been looked up, as a stop
+ * added from a search is.
+ */
+export function setEnd(
+  days: readonly ShownDay[],
+  day: DayPlan,
+  which: DayEnd,
+  place: ChosenPlace,
+): SetEnd {
+  const own = placeOnTheTrip(days, place.providerPlaceId);
+  return own === null
+    ? { kind: "end-set", dayId: day.id, which, place: chosen(place, day), placed: place.position !== null }
+    : { kind: "end-set", dayId: day.id, which, place: own, placed: true };
+}
+
+/**
+ * Whether an end of a day stands at a place already: the same place, as the
+ * provider knows it, so a place chosen again, or a change the server has made
+ * by the time its page comes, comes to nothing.
+ */
+export function endsAt(end: DayEndpoint | null, place: Place): boolean {
+  return (
+    end !== null &&
+    place.providerPlaceId !== null &&
+    end.place.providerPlaceId === place.providerPlaceId
+  );
+}
+
+/** What the trip is called on the screen: the last name given to it that is still being saved, or its own. */
+export function shownTitle(title: string, changes: readonly UnsavedChange[]): string {
+  return changes.reduce((named, change) => (change.kind === "named" ? change.title : named), title);
+}
+
+/** Both ends of a day, the start first. */
+const ENDS: readonly DayEnd[] = ["start", "end"];
+
+/**
+ * A day put on the end of the trip, as the server puts one: empty, the day
+ * after the last, leaving at 09:00 and in the city the last day is in, which
+ * is where a trip made longer most often stays.
+ */
+function dayAfter(last: DayPlan, dayId: DayId): DayPlan {
+  return {
+    id: dayId,
+    date: addDays(last.date, 1),
+    timeZone: last.timeZone,
+    label: null,
+    start: null,
+    end: null,
+    startAtMinutes: DEFAULT_START_AT_MINUTES,
+    stops: [],
+    endTravelMode: "walk",
+    city: last.city,
+  };
+}
+
+/** A day with nothing on it to travel, which is timed without anyone being asked. */
+function untravelled(plan: DayPlan): PlannedDay {
+  return { plan, computed: computeDay({ day: plan, legs: [] }), legs: [] };
 }
 
 /** Something with one thing about it set, and the very same thing if that is how it is already. */
@@ -220,10 +354,35 @@ function withChange(days: readonly DayPlan[], change: UnsavedChange): readonly D
       );
     case "end-removed":
       return days.map((day) => (day.id === change.dayId ? having(day, change.which, null) : day));
+    case "end-set": {
+      const at = days.findIndex((day) => day.id === change.dayId);
+      const day = days[at];
+      if (day === undefined || endsAt(day[change.which], change.place)) {
+        return days;
+      }
+      const end: DayEndpoint = { place: change.place };
+      const next = change.which === "end" ? days[at + 1] : undefined;
+      return days.map((one) =>
+        one === day
+          ? having(day, change.which, end)
+          : // Offered to the next day as its start, if it has none of its own.
+            one === next && one.start === null
+            ? having(one, "start", end)
+            : one,
+      );
+    }
     case "note":
       return days.map((day) =>
         withStop(day, change.stopId, (stop) => having(stop, "note", change.note)),
       );
+    case "day-added": {
+      const last = days[days.length - 1];
+      return last === undefined || days.some((day) => day.id === change.dayId)
+        ? days
+        : [...days, dayAfter(last, change.dayId)];
+    }
+    case "named":
+      return days;
   }
 }
 
@@ -240,9 +399,22 @@ function targetOf(arrival: Arrival): LegTarget {
 
 /** A day with the changes made to it so far, and the legs those have put in doubt. */
 interface Changed {
+  /** The day as the server drew it, or for a day added since, as it was added. */
+  readonly was: PlannedDay;
   readonly plan: DayPlan;
   /** By what each arrives at: the legs some change gave different ends to. */
   readonly relaid: ReadonlySet<Arrival>;
+}
+
+/**
+ * The legs a change has given different ends to. A leg is found by where it
+ * comes from, so the leg out to where the day ends is added when that place is
+ * another: it comes from the same last stop, and goes somewhere else.
+ */
+function relaidBy(before: DayPlan, after: DayPlan): readonly Arrival[] {
+  const fromElsewhere = legsWithNewEnds(before, after).map((leg) => leg.target);
+  const endMoved = after.end !== null && after.end.place.id !== before.end?.place.id;
+  return endMoved ? [...fromElsewhere, null] : fromElsewhere;
 }
 
 /**
@@ -259,22 +431,23 @@ interface Changed {
 function afterChange(days: readonly Changed[], change: UnsavedChange): readonly Changed[] {
   const plans = days.map((day) => day.plan);
   const changed = withChange(plans, change);
-  return days.map((day, at) => {
-    const plan = changed[at];
-    return plan === undefined || plan === day.plan
+  if (changed === plans) {
+    return days;
+  }
+  // Days are only ever added at the end, so a day keeps its place in the list.
+  return changed.map((plan, at): Changed => {
+    const day = days[at];
+    if (day === undefined) {
+      return { was: untravelled(plan), plan, relaid: new Set() };
+    }
+    return plan === day.plan
       ? day
-      : {
-          plan,
-          relaid: new Set([
-            ...day.relaid,
-            ...legsWithNewEnds(day.plan, plan).map((leg) => leg.target),
-          ]),
-        };
+      : { ...day, plan, relaid: new Set([...day.relaid, ...relaidBy(day.plan, plan)]) };
   });
 }
 
 /** Whether the changes have come to nothing on a day: everything on it as it was drawn, and no leg in doubt. */
-function asDrawn({ plan: drawn }: PlannedDay, { plan, relaid }: Changed): boolean {
+function asDrawn({ was: { plan: drawn }, plan, relaid }: Changed): boolean {
   return (
     relaid.size === 0 &&
     plan.start === drawn.start &&
@@ -326,9 +499,9 @@ function answerOf({ options }: PlannedLeg, mode: TravelMode): LegResolution {
  * times the stops after it for now, and they wait with the rest.
  */
 function workedOutSoFar(
-  was: PlannedDay,
-  { plan, relaid }: Changed,
+  { was, plan, relaid }: Changed,
   unplaced: ReadonlySet<StopId>,
+  lent: ReadonlySet<Place>,
 ): ShownDay {
   const answered = new Map(
     was.legs.map((leg, index) => [
@@ -395,6 +568,13 @@ function workedOutSoFar(
   }
 
   const before = new Map(was.computed.stops.map((stop) => [stop.stopId, stop]));
+  /**
+   * When the day ends keeps the time it last had while the way there is
+   * worked out, as a stop does, but only where it ends at the place it did:
+   * a day that ends somewhere it did not has no time there to keep, as a
+   * stop that was not on the day has none.
+   */
+  const endsAsItWas = plan.end?.place.id === was.plan.end?.place.id ? was.computed.ends : null;
   const asItWas = new Set<StopId>();
   const shownStops = computed.stops.map((stop) => {
     const last = before.get(stop.stopId);
@@ -410,7 +590,7 @@ function workedOutSoFar(
     computed: {
       ...computed,
       stops: shownStops,
-      ends: computed.ends ?? (certain ? null : was.computed.ends),
+      ends: computed.ends ?? (certain ? null : endsAsItWas),
       conflicts: [
         // A leg being worked out is not one nobody could work out.
         ...computed.conflicts.filter(
@@ -428,6 +608,12 @@ function workedOutSoFar(
       stops,
       end: !certain,
       unplaced: new Set(plan.stops.flatMap((stop) => (unplaced.has(stop.id) ? [stop.id] : []))),
+      unplacedEnds: new Set(
+        ENDS.filter((which) => {
+          const end = plan[which];
+          return end !== null && lent.has(end.place);
+        }),
+      ),
     },
   };
 }
@@ -450,7 +636,7 @@ export function shownDays(
 ): readonly ShownDay[] {
   const changed = changes.reduce<readonly Changed[]>(
     afterChange,
-    days.map((day) => ({ plan: day.plan, relaid: new Set() })),
+    days.map((day) => ({ was: day, plan: day.plan, relaid: new Set() })),
   );
   const held = new Set(days.flatMap((day) => day.plan.stops.map((stop) => stop.id)));
   const unplaced = new Set(
@@ -460,11 +646,17 @@ export function shownDays(
         : [],
     ),
   );
-  const shown = days.map((day, at) => {
-    const now = changed[at];
-    return now === undefined || asDrawn(day, now) ? day : workedOutSoFar(day, now, unplaced);
-  });
-  return shown.every((day, at) => day === days[at]) ? days : shown;
+  // An end the server holds is its own place, so only one still lent a
+  // position is one of these.
+  const lent = new Set(
+    changes.flatMap((change) => (change.kind === "end-set" && !change.placed ? [change.place] : [])),
+  );
+  const shown = changed.map((now) =>
+    asDrawn(now) ? now.was : workedOutSoFar(now, unplaced, lent),
+  );
+  return shown.length === days.length && shown.every((day, at) => day === days[at])
+    ? days
+    : shown;
 }
 
 /** The stops on a day that have somewhere to be on the map. */
@@ -472,6 +664,11 @@ export function placedStops({ plan, waiting }: ShownDay): readonly Stop[] {
   return waiting === undefined || waiting.unplaced.size === 0
     ? plan.stops
     : plan.stops.filter((stop) => !waiting.unplaced.has(stop.id));
+}
+
+/** One end of a day, where it has somewhere to be on the map, or null. */
+export function placedEnd({ plan, waiting }: ShownDay, which: DayEnd): DayEndpoint | null {
+  return waiting?.unplacedEnds.has(which) === true ? null : plan[which];
 }
 
 /** The road each leg of a day takes, in travel order, or null for one whose shape nobody knows. */
@@ -504,6 +701,7 @@ export function sameOnTheMap(one: ShownDay, other: ShownDay): boolean {
       plan.endTravelMode,
       [...(waiting?.legs ?? [])],
       [...(waiting?.unplaced ?? [])],
+      [...(waiting?.unplacedEnds ?? [])],
     ]);
   const roads = roadsOf(other);
   return (
@@ -519,7 +717,7 @@ export function sameOnTheMap(one: ShownDay, other: ShownDay): boolean {
 export function samePlaces(one: ShownDay, other: ShownDay): boolean {
   const placesOf = (day: ShownDay): string =>
     [
-      `${day.plan.start?.place.id ?? ""} ${day.plan.end?.place.id ?? ""}`,
+      ENDS.map((which) => placedEnd(day, which)?.place.id ?? "").join(" "),
       ...placedStops(day)
         .map((stop) => stop.id)
         .sort(),

@@ -17,12 +17,26 @@ const MOST_KEPT = 500;
 const latLng = z.object({ lat: z.number(), lng: z.number() });
 const id = z.string().min(1).max(300);
 const mode = z.enum(TRAVEL_MODES);
+const end = z.enum(["start", "end"]);
+
+/**
+ * A place being put on the trip, kept without its opening hours, which a place
+ * chosen from a search does not have yet, and which the page that comes once
+ * it is saved brings.
+ */
+const keptPlace = z.object({
+  id,
+  providerPlaceId: id.nullable(),
+  name: z.string().max(500),
+  address: z.string().max(1000).nullable(),
+  position: latLng,
+  openingHours: z.null(),
+});
 
 /**
  * A change as it is kept. Every kind there is, said as what it comes to, so a
  * change sent twice, once before the tab was reloaded and once after, comes to
- * the same thing. The place of a stop being added is kept without its opening
- * hours, which a place chosen from a search does not have yet.
+ * the same thing.
  */
 const keptChange = z.discriminatedUnion("kind", [
   z.object({
@@ -31,14 +45,7 @@ const keptChange = z.discriminatedUnion("kind", [
     placed: z.boolean(),
     stop: z.object({
       id,
-      place: z.object({
-        id,
-        providerPlaceId: id.nullable(),
-        name: z.string().max(500),
-        address: z.string().max(1000).nullable(),
-        position: latLng,
-        openingHours: z.null(),
-      }),
+      place: keptPlace,
       stayMinutes: z.number().int().min(0),
       travelMode: mode,
       note: z.string().nullable(),
@@ -49,11 +56,20 @@ const keptChange = z.discriminatedUnion("kind", [
     orders: z.array(z.object({ dayId: id, stopIds: z.array(id).readonly() })).readonly(),
   }),
   z.object({ kind: z.literal("removed"), stopId: id }),
-  z.object({ kind: z.literal("end-removed"), dayId: id, which: z.enum(["start", "end"]) }),
+  z.object({ kind: z.literal("end-removed"), dayId: id, which: end }),
+  z.object({
+    kind: z.literal("end-set"),
+    dayId: id,
+    which: end,
+    place: keptPlace,
+    placed: z.boolean(),
+  }),
   z.object({ kind: z.literal("stay"), stopId: id, stayMinutes: z.number().int().min(0) }),
   z.object({ kind: z.literal("way"), dayId: id, stopId: id.nullable(), mode }),
   z.object({ kind: z.literal("leaves"), dayId: id, startAtMinutes: z.number().int().min(0) }),
   z.object({ kind: z.literal("note"), stopId: id, note: z.string().nullable() }),
+  z.object({ kind: z.literal("day-added"), dayId: id }),
+  z.object({ kind: z.literal("named"), title: z.string().max(500) }),
 ]);
 
 const kept = z.object({ changes: z.array(keptChange).max(MOST_KEPT) });
@@ -71,13 +87,17 @@ function keyFor(slug: string): string {
  * rather than being lost from the tab without a word.
  */
 function asKept(change: UnsavedChange): KeptChange {
-  if (change.kind !== "added") {
-    return change;
+  switch (change.kind) {
+    case "added":
+      return {
+        ...change,
+        stop: { ...change.stop, place: { ...change.stop.place, openingHours: null } },
+      };
+    case "end-set":
+      return { ...change, place: { ...change.place, openingHours: null } };
+    default:
+      return change;
   }
-  return {
-    ...change,
-    stop: { ...change.stop, place: { ...change.stop.place, openingHours: null } },
-  };
 }
 
 /**

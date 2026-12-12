@@ -12,7 +12,7 @@ import { DayTabs } from "./day-tabs";
 import type { ShownDay } from "./unsaved/shown-days";
 import { useRefusal } from "./unsaved/use-refusal";
 import { GUTTER, HEADING_BAND, HEADING_BODY, HEADING_DATES } from "@/ui/panel-heading";
-import type { DayActions, EditOutcome } from "./day-actions";
+import type { Answer, DayActions } from "./day-actions";
 import { formatDateRange, formatTripDates } from "@/core/time/date-range";
 import { DayTimeline } from "./phone/day-timeline";
 
@@ -62,11 +62,11 @@ interface DayPlannerProps {
    */
   readonly exporting: ReactNode;
   /**
-   * Puts one more empty day on the end of the trip. Kept apart from the day's
-   * own actions, which are about what is on a day rather than how many there
-   * are. Null for a reader who holds no edit link.
+   * Puts one more empty day on the end of the trip, as it is pressed. Kept
+   * apart from the day's own actions, which are about what is on a day rather
+   * than how many there are. Null for a reader who holds no edit link.
    */
-  readonly onAddDay: (() => Promise<EditOutcome>) | null;
+  readonly onAddDay: ((answer: Answer) => void) | null;
   /** Takes the reader to the search field, from a day with nothing on it. Null for a reader who cannot edit. */
   readonly onFindPlace: (() => void) | null;
   /**
@@ -248,6 +248,7 @@ export function DayPlanner({
                 selectedIndex={selectedIndex}
                 onSelect={onSelect}
                 onAddDay={onAddDay}
+                adding={false}
                 onSwapDays={null}
                 movingTo={null}
               />
