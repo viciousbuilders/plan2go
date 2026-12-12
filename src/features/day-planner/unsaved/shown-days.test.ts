@@ -31,6 +31,7 @@ import type { ShownDay, UnsavedChange } from "./shown-days";
 import {
   addedStop,
   movedToCity,
+  newDates,
   placedEnd,
   placedStops,
   sameOnTheMap,
@@ -590,11 +591,17 @@ describe("new dates", () => {
     drawn(plan("one", [A, B])),
     drawn(plan("two", [], { date: "2026-12-02" })),
   ];
-  const at = (startDate: string, endDate: string, addedDayIds: readonly string[] = []): UnsavedChange => ({
+  const at = (
+    startDate: string,
+    endDate: string,
+    addedDayIds: readonly string[] = [],
+    stopsTakenOff: readonly string[] = [],
+  ): UnsavedChange => ({
     kind: "dates",
     startDate,
     endDate,
     addedDayIds,
+    stopsTakenOff,
   });
 
   it("put every day on the date of its place in the trip, walked and driven times exact", () => {
@@ -625,11 +632,36 @@ describe("new dates", () => {
     expect(shown[0]).toBe(walked[0]);
   });
 
-  it("take empty days off the end, and come to nothing where a day they take off has stops", () => {
+  it("take empty days off the end", () => {
     expect(shownDays(walked, [at("2026-12-01", "2026-12-01")]).map((day) => day.plan.id)).toEqual(["one"]);
+  });
 
+  it("take planned days off the end at once, with the stops they were said to take", () => {
+    const three = [...walked, drawn(plan("three", [C, D], { date: "2026-12-03" }))];
+    const shown = shownDays(three, [at("2026-12-01", "2026-12-01", [], ["c", "d"])]);
+
+    expect(shown.map((day) => day.plan.id)).toEqual(["one"]);
+    expect(shown[0]).toBe(walked[0]);
+  });
+
+  it("come to nothing where a day they take off has a stop they were not said to take", () => {
     const planned = [walked[1], walked[0]].flatMap((day) => (day === undefined ? [] : [day]));
     expect(shownDays(planned, [at("2026-12-01", "2026-12-01")])).toBe(planned);
+    expect(shownDays(planned, [at("2026-12-01", "2026-12-01", [], ["a"])])).toBe(planned);
+  });
+
+  it("are said as the days on the screen come to them, a stop still being added included", () => {
+    const adding = addedStop("zoo", plan("two", [], { date: "2026-12-02" }), ZOO);
+    const days = shownDays(walked, [adding]);
+    let named = 0;
+    const longer = newDates(days, "2026-12-01", "2026-12-04", () => `new-${String((named += 1))}`);
+    const shorter = newDates(days, "2026-12-08", "2026-12-08", () => "never");
+
+    expect(longer).toEqual(at("2026-12-01", "2026-12-04", ["new-1", "new-2"]));
+    expect(shorter).toEqual(at("2026-12-08", "2026-12-08", [], ["zoo"]));
+    expect(shownDays(walked, [adding, shorter]).map((day) => [day.plan.id, day.plan.date])).toEqual([
+      ["one", "2026-12-08"],
+    ]);
   });
 
   it("come to nothing once the server's days are on them", () => {
@@ -1135,20 +1167,12 @@ function somethingDone(
       return movedToCity(days, day.plan, city);
     }
     case 12: {
-      // The planner sends at once only dates that take no day with stops off.
+      // Longer, shorter or as long, from another day or the same one, taking
+      // whatever is on the days that go.
       const count = Math.max(1, days.length + random(3) - 1);
-      if (days.slice(count).some((each) => each.plan.stops.length > 0)) {
-        return undefined;
-      }
       const startDate = addDays(days[0]?.plan.date ?? "2026-12-01", random(5) - 2);
-      return {
-        kind: "dates",
-        startDate,
-        endDate: addDays(startDate, count - 1),
-        addedDayIds: Array.from({ length: Math.max(0, count - days.length) }, (_unused, at) =>
-          `${id}-day${String(at)}`,
-        ),
-      };
+      let named = 0;
+      return newDates(days, startDate, addDays(startDate, count - 1), () => `${id}-day${String((named += 1))}`);
     }
     default:
       return days.length < 4 && random(3) !== 0

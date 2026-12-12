@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import { daysBetween } from "@/core/time/zoned";
 import { formatTripDates } from "@/core/time/date-range";
@@ -74,16 +74,17 @@ interface TripSettingsProps {
    */
   readonly tabs: ReactNode;
   /**
-   * Passed in rather than imported, because a feature may not reach into the
-   * route that owns the mutation.
+   * The name's save, which the form makes, and which sends the name and
+   * nothing else. Passed in rather than imported, because a feature may not
+   * reach into the route that owns the mutation.
    */
   readonly onSave: (
     previous: TripSettingsOutcome,
     formData: FormData,
   ) => Promise<TripSettingsOutcome>;
   /**
-   * The dates on their own, for dates that take no day with stops on it off
-   * the trip: on the trip as Save dates is pressed, and said in the corner if
+   * The dates on their own: on the trip as Save dates is pressed, the days
+   * they take off gone with whatever is on them, and said in the corner if
    * the server turns them away, the calendar having been put away by then.
    */
   readonly onDates: (startDate: string, endDate: string) => void;
@@ -125,10 +126,22 @@ export function TripSettings({
   /** For the calendar's ring: today on the reader's clock, the day the tabs mark too. */
   const today = useLocalToday();
   const [name, setName] = useState(title);
-  const [first, setFirst] = useState(startDate);
-  const [last, setLast] = useState(endDate);
-  /** What the trip last said, so a change arriving from it can be recognised. */
-  const [stored, setStored] = useState({ title, startDate, endDate });
+  /**
+   * The dates drawn in the calendar and not yet saved or let go of, or null
+   * while it shows the trip's own. Held apart from the trip's dates rather than
+   * as a copy of them kept in step, so the field shows the trip's whenever
+   * nothing is being drawn. A copy put back during the render that brought
+   * refused dates back was undone by an older write still waiting in React's
+   * queue, from the calendar going, and the field went on showing the dates
+   * that were refused.
+   */
+  const [drawn, setDrawn] = useState<{ readonly start: string; readonly end: string } | null>(
+    null,
+  );
+  const first = drawn?.start ?? startDate;
+  const last = drawn?.end ?? endDate;
+  /** What the trip was last called, so a new name arriving from it can be recognised. */
+  const [stored, setStored] = useState(title);
   const fieldId = useId();
   const form = useRef<HTMLFormElement | null>(null);
 
@@ -149,24 +162,17 @@ export function TripSettings({
   const nameRefused = refused !== null && refused === name;
 
   /**
-   * The trip can change underneath this form: saving from it, or clearing the
-   * trip, which puts the name and both dates back to what a new trip has. These
-   * three fields hold what is being typed, so they have to follow it, or the
-   * form goes on showing a trip that no longer exists while the days beside it
-   * show the real one.
+   * The trip's name can change underneath this form: saving from it, from a
+   * phone's Edit trip, or somewhere else. The field holds what is being typed,
+   * so it has to follow, or the form goes on showing a name the trip no longer
+   * has.
    *
    * Adjusted during the render that carries the new value rather than in an
    * effect, because an effect would paint the stale one first.
    */
-  if (
-    stored.title !== title ||
-    stored.startDate !== startDate ||
-    stored.endDate !== endDate
-  ) {
-    setStored({ title, startDate, endDate });
+  if (stored !== title) {
+    setStored(title);
     setName(title);
-    setFirst(startDate);
-    setLast(endDate);
   }
 
   const span = spanOf(first, last);
@@ -186,46 +192,21 @@ export function TripSettings({
    * the panel that has just closed.
    */
   const abandonDates = (): void => {
-    setFirst(startDate);
-    setLast(endDate);
+    setDrawn(null);
   };
 
   /** The calendar's own way to put itself away, handed over by it. */
   const putCalendarAway = useRef<(() => void) | null>(null);
-  /**
-   * Whether what is on its way to the server was sent from the calendar, by
-   * Save dates or by Enter, rather than by the name's field.
-   */
-  const sendingDates = useRef(false);
-
-  /**
-   * Dates saved put the calendar away, as saving puts a phone's sheet away:
-   * there is nothing left in it to do. Turned away, it stays, with the dates
-   * drawn and what went wrong said.
-   */
-  useEffect(() => {
-    if (pending || !sendingDates.current) {
-      return;
-    }
-    sendingDates.current = false;
-    if (state.error === null) {
-      putCalendarAway.current?.();
-    }
-  }, [pending, state]);
 
   /**
    * The dates drawn, saved, from Save dates or from Enter on the day that
    * ended them, or with nothing changed the calendar put away, as there is
-   * nothing to save. Dates that take nothing planned off the trip are on it at
-   * once, and the calendar goes. Dates that take a day with stops on it off
-   * are said for what they cost before they are pressed, and written first,
-   * through the form, as deleting a day is: the calendar goes once they are,
-   * and stays, with what went wrong, if they are turned away.
+   * nothing to save. Saved, they are on the trip at once, and the calendar
+   * goes, as saving puts a phone's sheet away: there is nothing left in it to
+   * do. Dates that take a day with stops on it off have said so over the
+   * button before it is pressed, and take them off at once too.
    */
   const saveDates = (): void => {
-    if (pending) {
-      return;
-    }
     if (!datesChanged) {
       putCalendarAway.current?.();
       return;
@@ -233,37 +214,30 @@ export function TripSettings({
     if (span === null) {
       return;
     }
-    if (stopsByDay.slice(span).some((stops) => stops > 0)) {
-      sendingDates.current = true;
-      form.current?.requestSubmit();
-      return;
-    }
     putCalendarAway.current?.();
     onDates(first, last);
   };
 
-  const datesFooter =
-    datesChanged || pending ? (
-      <>
-        {/* Said before the save rather than found out after it: the days
-            past the new end go, and what is planned on them with them. */}
-        <Unfolding value={lost}>
-          {(words) => (
-            <Notice role="alert" size="meta" className="mb-3">
-              {words}
-            </Notice>
-          )}
-        </Unfolding>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={saveDates}
-          className="w-full rounded-pill bg-terracotta px-5 py-[10px] text-body font-semibold text-paper hover:bg-terracotta-600 active:bg-terracotta-700 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
-        >
-          {pending ? "Saving" : "Save dates"}
-        </button>
-      </>
-    ) : null;
+  const datesFooter = datesChanged ? (
+    <>
+      {/* Said before the save rather than found out after it: the days
+          past the new end go, and what is planned on them with them. */}
+      <Unfolding value={lost}>
+        {(words) => (
+          <Notice role="alert" size="meta" className="mb-3">
+            {words}
+          </Notice>
+        )}
+      </Unfolding>
+      <button
+        type="button"
+        onClick={saveDates}
+        className="w-full rounded-pill bg-terracotta px-5 py-[10px] text-body font-semibold text-paper hover:bg-terracotta-600 active:bg-terracotta-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+      >
+        Save dates
+      </button>
+    </>
+  ) : null;
 
   return (
     <form action={submit} ref={form}>
@@ -312,10 +286,10 @@ export function TripSettings({
         {/* Under the name on a phone, where nothing on the row sets them: the
             trip's dates as they are saved, set under Edit trip as well. */}
         <p className={HEADING_DATES}>{formatTripDates(startDate, endDate)}</p>
+        {/* Not submitted with the form, which saves the name alone: the
+            dates go on their own, from Save dates. */}
         <DateRangeField
           id={`${fieldId}-dates`}
-          startName="startDate"
-          endName="endDate"
           label="Dates"
           hint="Change the trip's dates"
           start={first}
@@ -323,8 +297,7 @@ export function TripSettings({
           today={today}
           maxSpanDays={MAX_TRIP_DAYS}
           onChange={(range) => {
-            setFirst(range.start);
-            setLast(range.end);
+            setDrawn({ start: range.start, end: range.end });
           }}
           footer={datesFooter}
           onClose={abandonDates}

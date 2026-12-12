@@ -101,7 +101,14 @@ describe("setTripDates", () => {
     const { repository, writes } = repositoryFor(THREE_DAYS);
 
     const result = await setTripDates(
-      { slug: SLUG, editKeyHash: HASH, startDate: "2026-12-10", endDate: "2026-12-14", addedDayIds: ADDED },
+      {
+        slug: SLUG,
+        editKeyHash: HASH,
+        startDate: "2026-12-10",
+        endDate: "2026-12-14",
+        addedDayIds: ADDED,
+        stopsTakenOff: [],
+      },
       repository,
     );
 
@@ -119,34 +126,55 @@ describe("setTripDates", () => {
     ]);
   });
 
+  const oneDay = {
+    slug: SLUG,
+    editKeyHash: HASH,
+    startDate: "2026-12-03",
+    endDate: "2026-12-03",
+    addedDayIds: [],
+  };
+
   it("takes empty days off the end", async () => {
     const { repository, writes } = repositoryFor(THREE_DAYS);
 
-    const result = await setTripDates(
-      { slug: SLUG, editKeyHash: HASH, startDate: "2026-12-03", endDate: "2026-12-03", addedDayIds: [] },
-      repository,
-    );
+    const result = await setTripDates({ ...oneDay, stopsTakenOff: [] }, repository);
 
     expect(result).toEqual({ status: "set" });
     expect(writes.map((write) => write.dayCount)).toEqual([1]);
   });
 
-  it("turns away dates that would take a day with stops off, and writes nothing", async () => {
-    const { repository, writes } = repositoryFor([day("d1", "2026-12-03"), day("d2", "2026-12-04", [ZOO])]);
+  it("takes planned days off the end with the stops it was said to take", async () => {
+    const { repository, writes } = repositoryFor([
+      day("d1", "2026-12-03"),
+      day("d2", "2026-12-04", [ZOO]),
+      day("d3", "2026-12-05", [{ ...ZOO, id: "zoo-again" }]),
+    ]);
 
-    const result = await setTripDates(
-      { slug: SLUG, editKeyHash: HASH, startDate: "2026-12-03", endDate: "2026-12-03", addedDayIds: [] },
-      repository,
-    );
+    const result = await setTripDates({ ...oneDay, stopsTakenOff: ["zoo", "zoo-again"] }, repository);
 
-    expect(result).toEqual({ status: "planned" });
+    expect(result).toEqual({ status: "set" });
+    expect(writes.map((write) => write.dayCount)).toEqual([1]);
+  });
+
+  it("turns away dates that would take off a stop it was not said to take, and writes nothing", async () => {
+    const { repository, writes } = repositoryFor([
+      day("d1", "2026-12-03"),
+      day("d2", "2026-12-04", [ZOO, { ...ZOO, id: "put-there-since" }]),
+    ]);
+
+    expect(await setTripDates({ ...oneDay, stopsTakenOff: [] }, repository)).toEqual({
+      status: "planned",
+    });
+    expect(await setTripDates({ ...oneDay, stopsTakenOff: ["zoo"] }, repository)).toEqual({
+      status: "planned",
+    });
     expect(writes).toEqual([]);
   });
 
   it("turns away a key that is not the trip's, and a trip that is not there", async () => {
     const { repository, writes } = repositoryFor(THREE_DAYS);
     const other = hashEditKey("somebody-elses-key-0123456789abcdefgh");
-    const dates = { startDate: "2026-12-10", endDate: "2026-12-12", addedDayIds: [] };
+    const dates = { startDate: "2026-12-10", endDate: "2026-12-12", addedDayIds: [], stopsTakenOff: [] };
 
     expect(await setTripDates({ slug: SLUG, editKeyHash: other, ...dates }, repository)).toEqual({
       status: "refused",

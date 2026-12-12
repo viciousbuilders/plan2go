@@ -653,6 +653,7 @@ describe("new dates that are refused", () => {
       startDate: "2026-12-01",
       endDate: "2026-12-04",
       addedDayIds: ["four"],
+      stopsTakenOff: [],
     };
     const asked = saves.show(dates, () => at.take("dates"));
     const onFour = saves.show({ ...added("zoo"), dayId: "four" }, () => at.take("zoo"));
@@ -674,6 +675,7 @@ describe("new dates that are refused", () => {
       startDate: "2026-12-01",
       endDate,
       addedDayIds,
+      stopsTakenOff: [],
     });
     void saves.show(longer("2026-12-04", ["four"]), () => at.take("to the 4th"));
     void saves.show(longer("2026-12-05", ["five"]), () => at.take("to the 5th"));

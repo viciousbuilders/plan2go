@@ -51,6 +51,7 @@ import {
   addedStop,
   endsAt,
   movedToCity,
+  newDates,
   placedEnd,
   placedStops,
   roadsOf,
@@ -72,7 +73,9 @@ import type { RefusedChange } from "@/features/trip-settings/refused-note";
 import { RefusedNote } from "@/features/trip-settings/refused-note";
 import { SavedNote } from "@/features/trip-settings/saved-note";
 import { TripActions } from "@/features/trip-settings/trip-actions";
+import type { TripSettingsOutcome } from "@/features/trip-settings/trip-settings";
 import { TripSettings } from "@/features/trip-settings/trip-settings";
+import { tripTitleSchema } from "@/server/trips/trip-settings-input";
 import { MAP_NOT_LOADED, MapNotice } from "@/features/trip-map/map-notice";
 import { Contained } from "@/ui/contained";
 import { useBrowserOffline } from "@/ui/use-browser-offline";
@@ -98,8 +101,6 @@ import { setLegModeAction } from "./set-leg-mode-action";
 import { setTripDatesAction } from "./set-trip-dates-action";
 import { swapDaysAction } from "./swap-days-action";
 import { useTripWatch } from "./use-trip-watch";
-import type { TripSettingsState } from "./update-trip-action";
-import { updateTripAction } from "./update-trip-action";
 import type { View } from "./view-tabs";
 import { VIEWS, ViewTabs } from "./view-tabs";
 
@@ -809,18 +810,35 @@ export function TripEditor({
    */
   const change = (send: () => Promise<EditOutcome>): Promise<EditOutcome> =>
     save(() => send().catch(() => ({ error: CHANGE_LOST })));
-  /** And for the trip's name and dates, whose forms say it under themselves too. */
-  const saveSettings = (
-    previous: TripSettingsState,
+  /**
+   * And for the trip's name on a desk, whose field says a refusal under itself
+   * too. The name goes on its own, as a phone's Edit trip sends it: sent with
+   * the dates the page has, it would put back dates changed somewhere else
+   * since, and would make dates still waiting to be saved, which the server
+   * can yet turn away. A name that cannot be saved is said under the field
+   * without being sent.
+   */
+  const saveName = async (
+    _previous: TripSettingsOutcome,
     formData: FormData,
-  ): Promise<TripSettingsState> =>
-    save(() =>
-      updateTripAction(previous, formData).catch(() => ({
+  ): Promise<TripSettingsOutcome> => {
+    const named = tripTitleSchema.safeParse(formData.get("title"));
+    if (!named.success) {
+      return {
         saved: false,
-        error: CHANGE_LOST,
-        field: null,
-      })),
+        error: named.error.issues[0]?.message ?? "Check the name and save it again.",
+        field: "title",
+      };
+    }
+    const { error } = await save(() =>
+      renameTripAction({
+        slug: formData.get("slug"),
+        editKey: formData.get("editKey"),
+        title: named.data,
+      }).catch(() => ({ error: CHANGE_LOST })),
     );
+    return { saved: error === null, error, field: null };
+  };
   /**
    * A change on the screen as it is asked for, with every time it moves that
    * can be known, and back if the server will not have it. Everything else that
@@ -913,6 +931,7 @@ export function TripEditor({
           editKey: key,
           dates: { startDate: what.startDate, endDate: what.endDate },
           addedDayIds: what.addedDayIds,
+          stopsTakenOff: what.stopsTakenOff,
         });
     }
   };
@@ -1222,19 +1241,23 @@ export function TripEditor({
   /**
    * The trip's first and last day, on the trip as they are saved, from a desk's
    * calendar or a phone's Edit trip, both of which are put away as they are.
-   * Only dates that take no day with stops on it off the trip: those are
-   * written first, through the settings form, as deleting a day is.
+   * Days they take off go with everything on them, as the calendar said before
+   * they were saved: the sheet goes with a place on one of them, and the open
+   * day, if it was one, gives way to the trip's new last day.
    */
   const changeDates = (key: string, startDate: string, endDate: string): void => {
     const count = daysBetween(startDate, endDate) + 1;
-    const what: ShownChange = {
-      kind: "dates",
-      startDate,
-      endDate,
-      addedDayIds: Array.from({ length: Math.max(0, count - days.length) }, () =>
-        crypto.randomUUID(),
-      ),
-    };
+    const what = newDates(days, startDate, endDate, () => crypto.randomUUID());
+    const takenOff = new Set(days.slice(count).map((day) => day.plan.id));
+    if (
+      (opened?.kind === "stop" && what.stopsTakenOff.includes(opened.stopId)) ||
+      (opened?.kind === "endpoint" && takenOff.has(opened.dayId))
+    ) {
+      dismissWithIt();
+    }
+    if (selected !== undefined && takenOff.has(selected.plan.id)) {
+      chooseDay(count - 1);
+    }
     void show(what, () => sendOf(key, what)).then(
       tell(NOWHERE_TO_SAY_IT, "The trip's dates were not changed"),
     );
@@ -1825,13 +1848,10 @@ export function TripEditor({
                     {/* A phone's way to the name and the dates, which a desk
                         changes on the name's row instead. */}
                     <EditTrip
-                      slug={slug}
-                      editKey={editKey}
                       title={title}
                       startDate={first.plan.date}
                       endDate={last.plan.date}
                       stopsByDay={stopsByDay}
-                      onSave={saveSettings}
                       onRename={(name) => {
                         rename(editKey, name);
                       }}
@@ -1849,7 +1869,7 @@ export function TripEditor({
                     />
                   </TripMenu>
                 }
-                onSave={saveSettings}
+                onSave={saveName}
                 onDates={(startDate, endDate) => {
                   changeDates(editKey, startDate, endDate);
                 }}

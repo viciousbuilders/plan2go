@@ -75,6 +75,14 @@ const EVERY_KIND: readonly UnsavedChange[] = [
     startDate: "2026-12-03",
     endDate: "2026-12-06",
     addedDayIds: ["7a1e2f40-0e7c-4d8a-8d3a-2b6f4f1e5c9b"],
+    stopsTakenOff: [],
+  },
+  {
+    kind: "dates",
+    startDate: "2026-12-03",
+    endDate: "2026-12-04",
+    addedDayIds: [],
+    stopsTakenOff: ["zoo", "cl9x2k4mz0001qwe8rty5uiop"],
   },
 ];
 
@@ -108,6 +116,14 @@ describe("kept changes", () => {
     expect(keptChanges(SLUG, tab)).toEqual([
       { ...end, place: { ...end.place, openingHours: null } },
     ]);
+  });
+
+  it("bring back dates kept before they could take a stop off as taking none", () => {
+    const tab = store();
+    const dates = { kind: "dates", startDate: "2026-12-03", endDate: "2026-12-04", addedDayIds: [] };
+    tab.setItem(`plan2go:unsaved:${SLUG}`, JSON.stringify({ changes: [dates] }));
+
+    expect(keptChanges(SLUG, tab)).toEqual([{ ...dates, stopsTakenOff: [] }]);
   });
 
   it("are kept for one trip and not another", () => {

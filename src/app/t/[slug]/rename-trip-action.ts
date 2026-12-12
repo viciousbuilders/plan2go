@@ -16,8 +16,8 @@ const renameSchema = z.object({
 });
 
 /**
- * The trip's name on its own, as a phone's Edit trip saves it when only the
- * name has changed. Its dates go with them, through the settings form.
+ * The trip's name on its own, as the planner saves it, from the name's field on
+ * a desk and from a phone's Edit trip. The dates are never sent with it.
  *
  * The key out of the edit link is hashed here and checked inside the query that
  * finds the trip, so nothing is written without one. A trip that is not there

@@ -144,9 +144,13 @@ function watchWidth(onChange: () => void): () => void {
 
 interface DateRangeFieldProps {
   readonly id: string;
-  /** Submitted with the form. The visible control is a button, not these. */
-  readonly startName: string;
-  readonly endName: string;
+  /**
+   * Submitted with the form, where the form is what saves the dates. The
+   * visible control is a button, not these. Left out where the dates are
+   * saved some other way, and the form has no use for them.
+   */
+  readonly startName?: string;
+  readonly endName?: string;
   readonly label: string;
   readonly start: IsoDate;
   readonly end: IsoDate;
@@ -728,8 +732,8 @@ export function DateRangeField({
       <label className="sr-only" htmlFor={id}>
         {label}
       </label>
-      <input type="hidden" name={startName} value={start} />
-      <input type="hidden" name={endName} value={end} />
+      {startName === undefined ? null : <input type="hidden" name={startName} value={start} />}
+      {endName === undefined ? null : <input type="hidden" name={endName} value={end} />}
 
       <button
         id={id}

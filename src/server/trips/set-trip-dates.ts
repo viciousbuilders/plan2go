@@ -1,5 +1,6 @@
 import type { DayId } from "@/core/model/day";
 import { DEFAULT_START_AT_MINUTES } from "@/core/model/day";
+import type { StopId } from "@/core/model/stop";
 import { daysBetween } from "@/core/time/zoned";
 import type { TripRepository } from "../repositories/trip-repository";
 
@@ -16,12 +17,18 @@ export interface SetTripDatesRequest {
    * storage.
    */
   readonly addedDayIds: readonly DayId[];
+  /**
+   * The stops on the days the new dates take off, as the planner had them
+   * when the dates were chosen: the ones whoever chose them was told go with
+   * the days.
+   */
+  readonly stopsTakenOff: readonly StopId[];
 }
 
 export type TripDatesSet =
   | { readonly status: "set" }
   | { readonly status: "refused" }
-  /** Days with stops on them would come off the trip, which these dates may not do. */
+  /** A stop nobody was told about is on a day these dates would take off. */
   | { readonly status: "planned" };
 
 /**
@@ -30,12 +37,15 @@ export type TripDatesSet =
  * The planner shows new dates before they are saved, so they are sent on
  * their own, without the name the page had then, which could have been
  * changed somewhere else since. The name is read here instead, as it is now,
- * and written back as it is, through the same write as the settings form.
+ * and written back as it is, in the one write that changes a trip's name, its
+ * dates and its days.
  *
- * Dates sent this way never take a day with stops on it off the trip: the
- * planner asks first for that, and saves it through the form. Stops put on
- * such a day since the dates were chosen keep it, and the dates are turned
- * away.
+ * Dates that come to fewer days take the last days off with whatever is on
+ * them, and the planner says which stops go before they are saved. They are
+ * sent with those stops, since they can wait to be sent, while the connection
+ * is down say, and a stop put on one of those days in the meantime, in
+ * another window or by an assistant, was never said to go. Then the day keeps
+ * it, and the dates are turned away.
  *
  * The trip is read first only for what the write needs said back to it. It is
  * not the authorisation: that is the key, checked inside the query that does
@@ -51,7 +61,8 @@ export async function setTripDates(
   }
 
   const dayCount = daysBetween(request.startDate, request.endDate) + 1;
-  if (trip.days.slice(dayCount).some((day) => day.stops.length > 0)) {
+  const told = new Set(request.stopsTakenOff);
+  if (trip.days.slice(dayCount).some((day) => day.stops.some((stop) => !told.has(stop.id)))) {
     return { status: "planned" };
   }
 

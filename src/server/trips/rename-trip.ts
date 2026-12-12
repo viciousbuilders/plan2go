@@ -19,7 +19,7 @@ export type TripRenamed = { readonly status: "renamed" } | { readonly status: "r
  * on its own: sent with the dates the page had then, it would put back dates
  * changed somewhere else in the meantime. The trip's dates and its number of
  * days are read here instead, as they are now, and written back as they are,
- * through the same write as the settings form, as adding a day is.
+ * through the same write as new dates, as adding a day is.
  *
  * The trip is read first only for what the write needs said back to it. It is
  * not the authorisation: that is the key, checked inside the query that does

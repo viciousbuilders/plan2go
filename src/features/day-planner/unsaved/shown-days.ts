@@ -107,8 +107,8 @@ export interface CitySet {
 /**
  * The trip's first day and its last. Every day keeps its place in the trip
  * and takes the date of that place; days are added at the end, known by the
- * names the planner gave them, or taken off it when they have no stops on
- * them, which is the only way dates are changed at once.
+ * names the planner gave them, or taken off it with the stops on them that
+ * whoever chose the dates was told go with them.
  */
 export interface TripDates {
   readonly kind: "dates";
@@ -116,6 +116,35 @@ export interface TripDates {
   readonly endDate: IsoDate;
   /** What the days added at the end are to be known by, in order. */
   readonly addedDayIds: readonly DayId[];
+  /**
+   * The stops on the days these dates take off, as they were when the dates
+   * were chosen and the calendar said what goes. A stop put on one of those
+   * days since, somewhere else, is not one of them, and the dates are not
+   * made with it there.
+   */
+  readonly stopsTakenOff: readonly StopId[];
+}
+
+/**
+ * New dates for the trip, the last on or after the first, made on the days as
+ * they are on the screen when they are chosen: a name for each day they add at
+ * the end, from `named`, and every stop on the days they take off, which the
+ * calendar has said go with them.
+ */
+export function newDates(
+  days: readonly ShownDay[],
+  startDate: IsoDate,
+  endDate: IsoDate,
+  named: () => DayId,
+): TripDates {
+  const count = daysBetween(startDate, endDate) + 1;
+  return {
+    kind: "dates",
+    startDate,
+    endDate,
+    addedDayIds: Array.from({ length: Math.max(0, count - days.length) }, () => named()),
+    stopsTakenOff: days.slice(count).flatMap((day) => day.plan.stops.map((stop) => stop.id)),
+  };
 }
 
 /** How long a stop is to last, in whole minutes. */
@@ -473,10 +502,15 @@ function withChange(days: readonly DayPlan[], change: UnsavedChange): readonly D
     case "dates": {
       const count = daysBetween(change.startDate, change.endDate) + 1;
       const last = days[days.length - 1];
-      // Dates that would take a day with stops on it off the trip are not
-      // shown before they are saved, and the server turns them away: the
-      // day was planned on since they were chosen.
-      if (last === undefined || count < 1 || days.slice(count).some((day) => day.stops.length > 0)) {
+      // A stop put on a day these dates take off since they were chosen, and
+      // so not said to go with it, keeps the day: the server turns the dates
+      // away, and they are not shown meanwhile.
+      const told = new Set(change.stopsTakenOff);
+      if (
+        last === undefined ||
+        count < 1 ||
+        days.slice(count).some((day) => day.stops.some((stop) => !told.has(stop.id)))
+      ) {
         return days;
       }
       const kept = days

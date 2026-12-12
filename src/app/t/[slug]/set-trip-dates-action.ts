@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
@@ -20,16 +21,22 @@ const datesSchema = z.object({
    * days once. Random and of a shape storage never gives one.
    */
   addedDayIds: z.array(z.uuid()).max(MAX_TRIP_DAYS),
+  /**
+   * The stops on the days the dates take off, which whoever chose them was
+   * told go with them. As many as the days a trip runs to can hold.
+   */
+  stopsTakenOff: z
+    .array(z.string().min(1).max(40))
+    .max(MAX_TRIP_DAYS * MAX_STOPS_PER_DAY),
 });
 
-/** Said of dates that would now take a day with stops on it off the trip. */
+/** Said of dates that would now take a stop off the trip that nobody said goes with them. */
 const PLANNED =
   "Stops were put on the days these dates take off, so the dates were not changed. Choose them again to see what they take off.";
 
 /**
- * The trip's first and last day on their own, as the planner sends them when
- * they take nothing planned off the trip. The name goes with them only
- * through the settings form.
+ * The trip's first and last day on their own, as the planner sends them, with
+ * the stops they take off the trip. The name is never sent with them.
  *
  * The key out of the edit link is hashed here and checked inside the query that
  * finds the trip, so nothing is written without one. A trip that is not there
@@ -51,10 +58,17 @@ export async function setTripDatesAction(input: unknown): Promise<SaveAnswer> {
     };
   }
 
-  const { slug, editKey, dates, addedDayIds } = parsed.data;
+  const { slug, editKey, dates, addedDayIds, stopsTakenOff } = parsed.data;
   const editKeyHash = hashEditKey(editKey);
   const result = await setTripDates(
-    { slug, editKeyHash, startDate: dates.startDate, endDate: dates.endDate, addedDayIds },
+    {
+      slug,
+      editKeyHash,
+      startDate: dates.startDate,
+      endDate: dates.endDate,
+      addedDayIds,
+      stopsTakenOff,
+    },
     prismaTripRepository,
   );
 

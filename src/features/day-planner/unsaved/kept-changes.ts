@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_STOPS_PER_DAY } from "@/core/model/day";
 import { TRAVEL_MODES } from "@/core/model/leg";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import type { UnsavedChange } from "./shown-days";
@@ -83,6 +84,13 @@ const keptChange = z.discriminatedUnion("kind", [
     startDate: isoDate,
     endDate: isoDate,
     addedDayIds: z.array(id).max(MAX_TRIP_DAYS).readonly(),
+    // None for dates kept before they could take a planned day off, which
+    // were only ever sent when they took no stop off.
+    stopsTakenOff: z
+      .array(id)
+      .max(MAX_TRIP_DAYS * MAX_STOPS_PER_DAY)
+      .readonly()
+      .default([]),
   }),
 ]);
 

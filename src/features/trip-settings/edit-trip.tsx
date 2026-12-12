@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import { formatTripDates } from "@/core/time/date-range";
 import { daysBetween } from "@/core/time/zoned";
@@ -14,8 +14,6 @@ import type { DrawnRange } from "./month-calendar";
 import { MonthCalendar } from "./month-calendar";
 import { SheetRow } from "./sheet-row";
 import { MenuPageRow, useMenuPages } from "./trip-menu";
-import type { TripSettingsOutcome } from "./trip-settings";
-import { UNSAVED } from "./trip-settings";
 
 /** Which field, over it: the interface's own tier in bold, as a label over a value. */
 const LABEL = "text-small/none font-bold text-ink";
@@ -34,9 +32,6 @@ const SAVE =
   "w-full rounded-pill bg-terracotta px-5 py-4 text-place/none font-semibold text-paper hover:bg-terracotta-600 active:bg-terracotta-700 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
 
 interface EditTripProps {
-  readonly slug: string;
-  /** Saving is a change, and changes need the key. */
-  readonly editKey: string;
   readonly title: string;
   readonly startDate: string;
   readonly endDate: string;
@@ -46,25 +41,16 @@ interface EditTripProps {
    */
   readonly stopsByDay: readonly number[];
   /**
-   * The same save the name's row uses on a desk, for dates that take a day
-   * with stops on it off the trip, which are written before the sheet goes.
-   * Passed in rather than imported, because a feature may not reach into the
-   * route that owns the mutation.
-   */
-  readonly onSave: (
-    previous: TripSettingsOutcome,
-    formData: FormData,
-  ) => Promise<TripSettingsOutcome>;
-  /**
-   * The name on its own, checked already, for a save that changes nothing
-   * else: on the trip as it is pressed, with nothing to look up or work out,
-   * and said in the corner if the server turns it away, the sheet having
-   * gone by then.
+   * The name on its own, checked already: on the trip as Save trip is
+   * pressed, with nothing to look up or work out, and said in the corner if
+   * the server turns it away, the sheet having gone by then. Passed in rather
+   * than imported, because a feature may not reach into the route that owns
+   * the mutation.
    */
   readonly onRename: (title: string) => void;
   /**
-   * The dates on their own, for dates that take nothing planned off the trip:
-   * on the trip as Save trip is pressed, as a new name is, and said in the
+   * The dates on their own: on the trip as Save trip is pressed, as a new name
+   * is, the days they take off gone with whatever is on them, and said in the
    * corner if the server turns them away.
    */
   readonly onDates: (startDate: string, endDate: string) => void;
@@ -85,32 +71,20 @@ interface EditTripProps {
  * being nothing to write. Going back to the cards, or putting the sheet away,
  * leaves the trip as it was. Once it is saved the sheet goes, and what is left
  * is the trip as it now is. A new name and new dates are on the trip as Save
- * trip is pressed, and the sheet goes at once, but for dates that take a day
- * with stops on it off the trip: those are said for what they cost before
- * Save trip is pressed, and written before the sheet goes, as deleting a day
- * is.
+ * trip is pressed, and the sheet goes at once. Dates that take a day with
+ * stops on it off the trip are said for what they cost before Save trip is
+ * pressed, and go the same way.
  *
  * Saved by hand rather than by a form: the menu is drawn inside the form on
  * the name's row, and a form cannot hold another.
  */
-function EditTripPage({
-  slug,
-  editKey,
-  title,
-  startDate,
-  endDate,
-  stopsByDay,
-  onSave,
-  onRename,
-  onDates,
-}: EditTripProps) {
+function EditTripPage({ title, startDate, endDate, stopsByDay, onRename, onDates }: EditTripProps) {
   const pages = useMenuPages();
   const fieldId = useId();
   const [name, setName] = useState(title);
   const [range, setRange] = useState<DrawnRange>({ start: startDate, end: endDate });
-  /** What the save said when it refused, until anything on the page changes. */
-  const [refusal, setRefusal] = useState<TripSettingsOutcome | null>(null);
-  const [saving, startSaving] = useTransition();
+  /** Why the name cannot be saved, until anything on the page changes. */
+  const [refusal, setRefusal] = useState<string | null>(null);
   /** What saving dates that come to fewer days would take with it, or null. */
   const lost =
     range.end === null ? null : daysLost(stopsByDay, daysBetween(range.start, range.end) + 1);
@@ -119,7 +93,7 @@ function EditTripPage({
 
   const save = (): void => {
     const last = range.end;
-    if (last === null || saving) {
+    if (last === null) {
       return;
     }
     const sameDates = range.start === startDate && last === endDate;
@@ -131,38 +105,16 @@ function EditTripPage({
     }
     const named = tripTitleSchema.safeParse(name);
     if (!named.success) {
-      setRefusal({
-        saved: false,
-        error: named.error.issues[0]?.message ?? "Check the name and save it again.",
-        field: "title",
-      });
+      setRefusal(named.error.issues[0]?.message ?? "Check the name and save it again.");
       return;
     }
-    const dayCount = daysBetween(range.start, last) + 1;
-    if (!stopsByDay.slice(dayCount).some((stops) => stops > 0)) {
-      if (!sameName) {
-        onRename(named.data);
-      }
-      if (!sameDates) {
-        onDates(range.start, last);
-      }
-      pages.close();
-      return;
+    if (!sameName) {
+      onRename(named.data);
     }
-    const form = new FormData();
-    form.set("slug", slug);
-    form.set("editKey", editKey);
-    form.set("title", name);
-    form.set("startDate", range.start);
-    form.set("endDate", last);
-    startSaving(async () => {
-      const outcome = await onSave(UNSAVED, form);
-      if (outcome.error === null) {
-        pages.close();
-        return;
-      }
-      setRefusal(outcome);
-    });
+    if (!sameDates) {
+      onDates(range.start, last);
+    }
+    pages.close();
   };
 
   return (
@@ -178,7 +130,7 @@ function EditTripPage({
         maxLength={80}
         value={name}
         placeholder="Trip name"
-        aria-invalid={refusal?.field === "title"}
+        aria-invalid={refusal !== null}
         // Enter saves the page and puts the sheet away, so a phone's
         // keyboard names the key for finishing rather than for a new line.
         enterKeyHint="done"
@@ -199,7 +151,7 @@ function EditTripPage({
       {/* Brought into sight as it unfolds: on a short window Save trip is at
           the foot of a sheet scrolled down to it, and the name over the
           month is out of sight above. */}
-      <Unfolding value={refusal?.field === "title" ? refusal.error : null} inSight>
+      <Unfolding value={refusal} inSight>
         {(words) => (
           <Notice role="alert" size="meta" className="mt-2">
             {words}
@@ -235,20 +187,13 @@ function EditTripPage({
           </Notice>
         )}
       </Unfolding>
-      <Unfolding value={refusal !== null && refusal.field === null ? refusal.error : null}>
-        {(words) => (
-          <Notice role="alert" size="meta" className="mt-3">
-            {words}
-          </Notice>
-        )}
-      </Unfolding>
       <button
         type="button"
         onClick={save}
-        disabled={range.end === null || saving || !changed}
+        disabled={range.end === null || !changed}
         className={`mt-3 ${SAVE}`}
       >
-        {saving ? "Saving" : "Save trip"}
+        Save trip
       </button>
     </div>
   );

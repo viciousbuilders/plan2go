@@ -561,8 +561,8 @@ new name and new dates are on the trip as Save trip is pressed, and the sheet go
 once, a refusal being said in the corner, "The trip's name was not changed" or "The
 trip's dates were not changed"; an empty name is refused under the field, "Give the trip
 a name.", and the sheet stays. Dates that take a day with stops on it off the trip, which
-the notice over Save trip has said, are written first, Save trip saying "Saving" until
-they are, as deleting a day waits; so are a desk's, Save dates saying it. The dates keep to the same rules as a desk's calendar: any day may
+the notice over Save trip has said, go at once the same way, and so do a desk's from Save
+dates. The dates keep to the same rules as a desk's calendar: any day may
 be chosen first, and a trip runs to 365 days at most, so while the last day is being
 chosen the days past that are in `ink-faint` and not offered.
 
@@ -1123,13 +1123,12 @@ and why is said under the panel, or under the line once the panel is folded.
 Everything done to what is on a day is on the screen as it is asked for, and saved after:
 a place added or taken off, its start or its end set or taken off, a stop moved, how a leg
 is travelled, how long a stop lasts, the note on it and when the day leaves. So is a day
-added to the end of the trip, a day moved to another city, the trip's dates, and a name
-given to the trip on a phone's Edit trip. Saving takes a quarter of a second, but working
-out the new travel times takes a second or two, and a day that showed nothing until then,
-or stood faded and locked, could not be planned as fast as it can be thought about. What
-waits for the server is what cannot be taken back, resetting or deleting a day, deleting
-the trip, and dates that take a day with stops on it off the trip, which wait because
-they should.
+added to the end of the trip, a day moved to another city, the trip's dates, the days they
+take off included, and a name given to the trip on a phone's Edit trip. Saving takes a
+quarter of a second, but working out the new travel times takes a second or two, and a day
+that showed nothing until then, or stood faded and locked, could not be planned as fast as
+it can be thought about. What waits for the server is resetting or deleting a day, and
+deleting the trip.
 
 A start or an end is on the day by the name and the address it was chosen by, as a place
 added from a row of the search is, and the leg to it or from it says "Working out how to
@@ -1158,14 +1157,19 @@ does not change the clock a trip keeps. The panel it was chosen in is put away a
 so a refusal is said in the corner, "Day 2 was not moved to Hue".
 
 New dates are on the trip as they are saved: each day takes the date of its place in the
-trip, days are added at the end in the city the last day is in, and empty days are taken
-off it. Every walk and drive is as long on another day, so the times they lead to are
-exact at once; public transport is caught at another moment and asked about again, and is
-drawn at 55 percent, with the times after it, until it is answered. The calendar on a
-desk and Edit trip on a phone are put away as the dates are saved, so a refusal is said
-in the corner, "The trip's dates were not changed". Dates that take a day with stops on
-it off the trip are said for what they cost before they are saved, and wait to be
-written, Save dates or Save trip saying "Saving" until they are, as deleting a day does.
+trip, days are added at the end in the city the last day is in, and days are taken off
+the end with whatever is on them, which the notice over Save dates or Save trip has said
+before it is pressed. Every walk and drive is as long on another day, so the times they
+lead to are exact at once; public transport is caught at another moment and asked about
+again, and is drawn at 55 percent, with the times after it, until it is answered. The
+calendar on a desk and Edit trip on a phone are put away as the dates are saved, so a
+refusal is said in the corner, "The trip's dates were not changed", and the days they took
+off come back. They take off only the stops that notice counted: a stop put on one of
+those days somewhere else meanwhile, in another window or by an assistant, keeps the day,
+and the dates are refused, "Stops were put on the days these dates take off, so the dates
+were not changed. Choose them again to see what they take off." A place open in the sheet
+on a day taken off goes with it, and the open day, if it was one, gives way to the trip's
+new last day.
 
 What is certain is drawn as certain, and only what is not looks unfinished. Every time
 up to the first leg that joins two places it did not join before is exact, worked out in

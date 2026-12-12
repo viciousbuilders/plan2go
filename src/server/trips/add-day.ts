@@ -26,8 +26,8 @@ export type DayAdded =
  *
  * A trip is stored as a first day and a count, so this is the count plus one:
  * nothing already on the trip moves, and the new day inherits the hour the
- * others begin at. It goes through the same write as the settings form, so
- * there is one way days come and go rather than two that could disagree.
+ * others begin at. It goes through the same write as new dates, so there is
+ * one way days come and go rather than two that could disagree.
  *
  * The trip is read first only for what the write needs said back to it, the
  * name and the first day. It is not the authorisation: that is the key, and it

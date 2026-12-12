@@ -320,8 +320,13 @@ unsaved changes made to them.
   the first day" or "Now choose the last day". The first click sets the start and the
   field's Last day follows the pointer; the second click commits.
 - In the trip header the Save dates footer only appears once the range differs from
-  the saved one, and saving puts the panel away once the server answers (about 0.6s
-  with no stops). Enter on the day just clicked to end the range saves the same way,
+  the saved one, and saving puts the panel away at once, the days the dates take off
+  going with it, stops and all, before the server answers. Hold the `next-action` POST
+  to see that; answer it 500, or add a stop to a day being taken off through the MCP
+  route meanwhile, to see the days come back and the corner say "The trip's dates
+  were not changed". A phone's Save trip does the same. The field on the name's row
+  shows the dates drawn while the calendar is up, and the trip's own the rest of the
+  time. Enter on the day just clicked to end the range saves the same way,
   or with nothing changed puts the panel away; on the starter page it puts the
   calendar away with the dates kept. Enter anywhere else on a day presses it.
 - A phone's Edit trip: Save trip is `disabled` until the name (trimmed) or the dates
