@@ -540,17 +540,24 @@ on a day begins the trip there and the second ends it; a press before the first 
 or once both are set, begins again. Under the month, what has been drawn at the body
 step in 600 `ink-muted`, the dates and how many days they come to, or "Now pick your
 last day", over **Save trip** on the accent's solid pill across the sheet. Nothing is
-written until Save trip is pressed, and it is not offered until both ends are drawn.
-Dates that come to fewer days than the trip has are said for what they cost before it
+written until Save trip is pressed, and it is not offered until both ends are drawn
+and the name or the dates differ from the trip's, standing at 45 percent until then, so
+a sheet opened and left as it was says there is nothing to save. Dates that come to fewer days than the trip has are said for what they cost before it
 is pressed, in a notice over it: "Saving takes Days 5 to 7 off the trip, and the 9 stops
 on them". A day is kept by its place in the trip rather than its date, so a shorter
-trip loses its last days. A desk's calendar says the same over its Save dates.
+trip loses its last days. A desk's calendar says the same over its Save dates, which
+it offers only once the dates differ from the trip's, and dates saved there put the
+calendar away, as saving puts this sheet away.
 Saving puts the sheet away; going back to the cards, or putting the sheet away, leaves
 the trip as it was. Enter saves as Save trip does, in the name's field, whose key a
 phone's keyboard calls done, and on the day just pressed to end the dates, where a
 second press would begin the trip over from it; on any other day Enter presses the day,
 as Space does, and a pressed day keeps the focus in every browser so the keys go on
-from it. A new name and nothing else is on the trip as Save trip is pressed,
+from it. With nothing changed Enter puts the sheet away, there being nothing to write.
+A desk's calendar takes Enter the same way on the day just pressed to end the dates:
+it saves them as Save dates does, or with nothing changed puts the calendar away. The
+starter page's calendar, which saves nothing, is put away by it with the dates kept. A
+new name and nothing else is on the trip as Save trip is pressed,
 and the sheet goes at once, a refusal being said in the corner, "The trip's name was not
 changed"; an empty name is refused under the field, "Give the trip a name.", and the
 sheet stays. New dates are saved first, Save trip saying "Saving" until they are, since

@@ -72,11 +72,12 @@ interface EditTripProps {
  * come to, over Save trip.
  *
  * Nothing is written until Save trip is pressed, and it cannot be until both
- * ends are drawn. Enter saves as Save trip does, in the name's field and on
- * the day that has just ended the dates (see MonthCalendar). Going back to
- * the cards, or putting the sheet away, leaves the trip as it was. Once it is saved the sheet goes, and what is left is
- * the trip as it now is. Pressed with nothing changed, it writes nothing and
- * the sheet goes all the same. A new name and nothing else is on the trip as
+ * ends are drawn and something differs from the trip. Enter saves as Save
+ * trip does, in the name's field and on the day that has just ended the dates
+ * (see MonthCalendar), and with nothing changed puts the sheet away, there
+ * being nothing to write. Going back to the cards, or putting the sheet away,
+ * leaves the trip as it was. Once it is saved the sheet goes, and what is left
+ * is the trip as it now is. A new name and nothing else is on the trip as
  * Save trip is pressed, and the sheet goes at once; new dates wait for the
  * server, which works out every time on the days they move.
  *
@@ -103,6 +104,8 @@ function EditTripPage({
   /** What saving dates that come to fewer days would take with it, or null. */
   const lost =
     range.end === null ? null : daysLost(stopsByDay, daysBetween(range.start, range.end) + 1);
+  /** Whether anything on the page differs from the trip, the name trimmed as the save trims it. */
+  const changed = name.trim() !== title || range.start !== startDate || range.end !== endDate;
 
   const save = (): void => {
     const last = range.end;
@@ -225,7 +228,7 @@ function EditTripPage({
       <button
         type="button"
         onClick={save}
-        disabled={range.end === null || saving}
+        disabled={range.end === null || saving || !changed}
         className={`mt-3 ${SAVE}`}
       >
         {saving ? "Saving" : "Save trip"}

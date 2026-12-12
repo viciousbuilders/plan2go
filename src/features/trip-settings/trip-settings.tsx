@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useActionState, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import { daysBetween } from "@/core/time/zoned";
 import { formatTripDates } from "@/core/time/date-range";
@@ -183,6 +183,45 @@ export function TripSettings({
     setLast(endDate);
   };
 
+  /** The calendar's own way to put itself away, handed over by it. */
+  const putCalendarAway = useRef<(() => void) | null>(null);
+  /**
+   * Whether what is on its way to the server was sent from the calendar, by
+   * Save dates or by Enter, rather than by the name's field.
+   */
+  const sendingDates = useRef(false);
+
+  /**
+   * Dates saved put the calendar away, as saving puts a phone's sheet away:
+   * there is nothing left in it to do. Turned away, it stays, with the dates
+   * drawn and what went wrong said.
+   */
+  useEffect(() => {
+    if (pending || !sendingDates.current) {
+      return;
+    }
+    sendingDates.current = false;
+    if (state.error === null) {
+      putCalendarAway.current?.();
+    }
+  }, [pending, state]);
+
+  /**
+   * Enter on the day that ended the dates: sent as Save dates sends them, or
+   * with nothing changed the calendar put away, as there is nothing to save.
+   */
+  const confirmDates = (): void => {
+    if (pending) {
+      return;
+    }
+    if (!datesChanged) {
+      putCalendarAway.current?.();
+      return;
+    }
+    sendingDates.current = true;
+    form.current?.requestSubmit();
+  };
+
   const saveDates =
     datesChanged || pending ? (
       <>
@@ -198,6 +237,9 @@ export function TripSettings({
         <button
           type="submit"
           disabled={pending}
+          onClick={() => {
+            sendingDates.current = true;
+          }}
           className="w-full rounded-pill bg-terracotta px-5 py-[10px] text-body font-semibold text-paper hover:bg-terracotta-600 active:bg-terracotta-700 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
         >
           {pending ? "Saving" : "Save dates"}
@@ -269,6 +311,8 @@ export function TripSettings({
           }}
           footer={saveDates}
           onClose={abandonDates}
+          onConfirm={confirmDates}
+          closeRef={putCalendarAway}
           size="inline"
         />
 

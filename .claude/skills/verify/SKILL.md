@@ -320,7 +320,13 @@ unsaved changes made to them.
   the first day" or "Now choose the last day". The first click sets the start and the
   field's Last day follows the pointer; the second click commits.
 - In the trip header the Save dates footer only appears once the range differs from
-  the saved one, and saving leaves the panel open.
+  the saved one, and saving puts the panel away once the server answers (about 0.6s
+  with no stops). Enter on the day just clicked to end the range saves the same way,
+  or with nothing changed puts the panel away; on the starter page it puts the
+  calendar away with the dates kept. Enter anywhere else on a day presses it.
+- A phone's Edit trip: Save trip is `disabled` until the name (trimmed) or the dates
+  differ from the trip's. Enter in its name field with nothing changed puts the sheet
+  away.
 - Under 640px wide, or under 480px tall as a phone held sideways is, the front door's
   calendar is a sheet fixed to the foot of the window, at most 480px wide, one month
   at a time, put at the root of the document rather than in the form, over the page

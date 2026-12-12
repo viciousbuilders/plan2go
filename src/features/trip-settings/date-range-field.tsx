@@ -170,6 +170,18 @@ interface DateRangeFieldProps {
    * so this is the caller's chance to put back what was there.
    */
   readonly onClose?: () => void;
+  /**
+   * Enter on the day that has just ended the dates, where pressing that day
+   * again would begin them over from it: the caller's save, as the button in
+   * its footer. Without one, Enter there puts the calendar away, the dates
+   * kept.
+   */
+  readonly onConfirm?: () => void;
+  /**
+   * Filled with the way to put the calendar away, for a caller that does so
+   * once the dates it drew are saved.
+   */
+  readonly closeRef?: RefObject<(() => void) | null>;
   /** Which of its two homes this one is in. See SIZES above. */
   readonly size?: keyof typeof SIZES;
   /**
@@ -410,6 +422,8 @@ export function DateRangeField({
   onChange,
   footer,
   onClose,
+  onConfirm,
+  closeRef,
   size = "inline",
   hint,
 }: DateRangeFieldProps) {
@@ -461,6 +475,11 @@ export function DateRangeField({
   const frame = useRef<HTMLDivElement | null>(null);
   /** The latest slide of the months, which alone clears the root once it is done. */
   const monthSlide = useRef<ViewTransition | null>(null);
+  /**
+   * The day the last press ended the dates on, which Enter confirms them
+   * from. Let go of as a press begins them again or the keys move off it.
+   */
+  const justEnded = useRef<IsoDate | null>(null);
 
   // The roving focus follows the arrow keys, so the focused cell has to be the
   // one the browser is actually on.
@@ -579,6 +598,13 @@ export function DateRangeField({
     trigger.current?.focus();
   };
 
+  // Handed to a caller that puts the calendar away once its dates are saved.
+  useEffect(() => {
+    if (closeRef !== undefined) {
+      closeRef.current = close;
+    }
+  });
+
   // The calendar under the field goes at a press anywhere outside it, the
   // focus staying wherever the press put it. A phone's sheet stands at the
   // root of the document, outside the field, where a press inside it would
@@ -586,13 +612,18 @@ export function DateRangeField({
   useOutsidePress(container, up && wide, dismiss);
 
   const choose = (date: IsoDate): void => {
+    // The keys go on from the day pressed in every browser, Enter included:
+    // Safari, and Firefox on a Mac, leave a pressed button without the focus.
+    setFocused(date);
     if (drawingFrom === null || date < drawingFrom) {
       // Nothing drawn yet, or a click before where this one began, which is
       // somebody starting again rather than choosing an end before a start.
+      justEnded.current = null;
       setDrawingFrom(date);
       setPreviewing(null);
       return;
     }
+    justEnded.current = date;
     onChange({ start: drawingFrom, end: date });
     setDrawingFrom(null);
     setPreviewing(null);
@@ -641,6 +672,21 @@ export function DateRangeField({
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === "Enter") {
+      const day = event.target instanceof HTMLElement ? event.target.dataset.date : undefined;
+      if (day !== undefined && day === justEnded.current && drawingFrom === null && day === end) {
+        // Kept from pressing the day, and confirmed once however long it is held.
+        event.preventDefault();
+        if (!event.repeat) {
+          if (onConfirm === undefined) {
+            close();
+          } else {
+            onConfirm();
+          }
+        }
+      }
+      return;
+    }
     const steps: Readonly<Record<string, number>> = {
       ArrowLeft: -1,
       ArrowRight: 1,
@@ -651,6 +697,7 @@ export function DateRangeField({
 
     if (step !== undefined) {
       event.preventDefault();
+      justEnded.current = null;
       moveFocus(addDays(stop ?? focused, step));
       return;
     }
@@ -661,6 +708,7 @@ export function DateRangeField({
       // day that has gone from the grid.
       const delta = event.key === "PageUp" ? -1 : 1;
       const day = sameDayIn(stop ?? focused, delta);
+      justEnded.current = null;
       stepMonths(delta, () => {
         setFocused(day);
       });
