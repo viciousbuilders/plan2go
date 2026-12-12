@@ -16,6 +16,7 @@ import {
   MODE_WORDS,
   WORKING_OUT_THE_WAY,
 } from "./leg-marks";
+import { pointerOnTheDay } from "./stop-card";
 import { useRefusal } from "./unsaved/use-refusal";
 import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
@@ -208,12 +209,12 @@ export function LegRow({
 
   /**
    * Brought into the panel when the pointer finds this leg on the map, the
-   * same way a card is. "nearest" leaves a row already on screen exactly where
-   * it is, so hovering one here never scrolls the list out from under the
-   * pointer.
+   * same way a card is, and only then: not for the pointer on the leg itself,
+   * where a leg cut off at the list's foot slid up under the pointer and took
+   * its way's pill and its link out from under it (see pointerOnTheDay).
    */
   useEffect(() => {
-    if (hovered) {
+    if (hovered && !pointerOnTheDay(row.current)) {
       row.current?.scrollIntoView({ block: "nearest" });
     }
   }, [hovered]);

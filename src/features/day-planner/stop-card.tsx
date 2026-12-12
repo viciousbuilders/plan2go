@@ -64,6 +64,18 @@ export function useOnControl(card: RefObject<HTMLElement | null>): {
 }
 
 /**
+ * Whether the pointer is over the day's own list. A row of the day, a stop's
+ * card, a leg or an end, is lit both by the pointer on it and by the pointer
+ * on its marker or its line on the map, and is brought into view only for
+ * the map, or a pill in the place sheet aimed at it. Brought in for the
+ * pointer on it, a row cut off at the list's edge slid in under the pointer
+ * and took its buttons out from under it before a press could land.
+ */
+export function pointerOnTheDay(row: Element | null): boolean {
+  return row?.closest("[role='tabpanel']")?.matches(":hover") === true;
+}
+
+/**
  * A card being carried by a finger on its grip. Kept in a ref rather than in
  * state, since it changes with every movement of the finger and nothing is
  * drawn from it but how far the card has been carried, which is state.
@@ -315,19 +327,20 @@ export function StopCard({
   /**
    * Brought into the panel when the pointer finds it on the map, or a moving
    * pill in the place sheet is aimed at it, because a card lit up below the
-   * fold is a card nobody sees light up.
+   * fold is a card nobody sees light up. "nearest" moves the list by the
+   * least it can, and not at all for a card already whole on screen.
    *
-   * "nearest" is doing the work: a card already on screen is left exactly
-   * where it is, so hovering one here does not scroll the list out from under
-   * the pointer, and only a card the map or the sheet is pointing at off the
-   * fold moves, by the least it can.
+   * Not for the pointer on the card itself (see pointerOnTheDay): a card cut
+   * off at the list's foot, brought in as the pointer came onto it, slid up
+   * under the pointer, and the button it was going for was no longer there.
    *
    * A card sent back by a move that was refused is brought in the same way,
    * since a long move left it out of sight, with room under it for the reason
    * that is about to unfold there.
    */
   useEffect(() => {
-    if (hovered || aimed || refused !== null) {
+    const fromTheMap = hovered && !pointerOnTheDay(card.current);
+    if (fromTheMap || aimed || refused !== null) {
       card.current?.scrollIntoView({ block: "nearest" });
     }
   }, [hovered, aimed, refused]);

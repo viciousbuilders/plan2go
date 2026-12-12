@@ -20,7 +20,14 @@ import { hoursOn } from "./format-opening-hours";
 import { LeaveAt } from "./leave-at";
 import { LAST_KNOWN } from "./leg-marks";
 import { LegRow, LegRowWaiting } from "./leg-row";
-import { AboutPlaceButton, StopCard, TOOL, TOOL_GLYPH, useOnControl } from "./stop-card";
+import {
+  AboutPlaceButton,
+  StopCard,
+  TOOL,
+  TOOL_GLYPH,
+  pointerOnTheDay,
+  useOnControl,
+} from "./stop-card";
 import type { Waiting } from "./unsaved/shown-days";
 import { useMoveRefusal } from "./unsaved/use-refusal";
 import { Notice } from "@/ui/notice";
@@ -180,8 +187,7 @@ function Anchor({
    * with the time about to be set on it, out from under the pointer.
    */
   useEffect(() => {
-    const onTheDay = row.current?.closest("[role='tabpanel']")?.matches(":hover") === true;
-    if (hovered && !onTheDay) {
+    if (hovered && !pointerOnTheDay(row.current)) {
       row.current?.scrollIntoView({ block: "nearest" });
     }
   }, [hovered]);

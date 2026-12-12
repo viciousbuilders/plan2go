@@ -932,7 +932,11 @@ down away from the times. Under the pointer, here or on the map, the card sinks 
 one of its controls, a tool, a pill, the note, the next place's slot or the picker a
 pill opens, which answers the pointer on its own while the card stays as it was. The
 stop's marker on the map stays lit under all of them but the slot, which is about the
-stop after this one. While the place sheet is open on the stop the card is
+stop after this one. Pointed at on the map, or by a pill in the place sheet, a card past
+the edge of the list is brought into sight, by the least the list can move; pointed at
+in the list it never moves, nor does a leg or an end of the day, however much of it is
+cut off at the list's edge, since a row brought in under the pointer slid its buttons
+out from under it before a press could land. While the place sheet is open on the stop the card is
 `terracotta-100` inside a 2px edge of `terracotta`, the way a leg's panel marks the way
 in use, so the card the sheet is about is found at a glance from the sheet. It holds
 those colours under the pointer, here or on the map, since being open says more than
