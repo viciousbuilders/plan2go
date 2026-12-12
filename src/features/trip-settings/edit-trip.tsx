@@ -72,8 +72,9 @@ interface EditTripProps {
  * come to, over Save trip.
  *
  * Nothing is written until Save trip is pressed, and it cannot be until both
- * ends are drawn. Going back to the cards, or putting the sheet away, leaves
- * the trip as it was. Once it is saved the sheet goes, and what is left is
+ * ends are drawn. Enter saves as Save trip does, in the name's field and on
+ * the day that has just ended the dates (see MonthCalendar). Going back to
+ * the cards, or putting the sheet away, leaves the trip as it was. Once it is saved the sheet goes, and what is left is
  * the trip as it now is. Pressed with nothing changed, it writes nothing and
  * the sheet goes all the same. A new name and nothing else is on the trip as
  * Save trip is pressed, and the sheet goes at once; new dates wait for the
@@ -158,6 +159,9 @@ function EditTripPage({
         value={name}
         placeholder="Trip name"
         aria-invalid={refusal?.field === "title"}
+        // Enter saves the page and puts the sheet away, so a phone's
+        // keyboard names the key for finishing rather than for a new line.
+        enterKeyHint="done"
         onChange={(event) => {
           setName(event.target.value);
           setRefusal(null);
@@ -192,6 +196,7 @@ function EditTripPage({
             setRange(drawn);
             setRefusal(null);
           }}
+          onConfirm={save}
         />
       </div>
 

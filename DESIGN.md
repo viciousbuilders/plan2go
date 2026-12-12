@@ -546,7 +546,11 @@ is pressed, in a notice over it: "Saving takes Days 5 to 7 off the trip, and the
 on them". A day is kept by its place in the trip rather than its date, so a shorter
 trip loses its last days. A desk's calendar says the same over its Save dates.
 Saving puts the sheet away; going back to the cards, or putting the sheet away, leaves
-the trip as it was. A new name and nothing else is on the trip as Save trip is pressed,
+the trip as it was. Enter saves as Save trip does, in the name's field, whose key a
+phone's keyboard calls done, and on the day just pressed to end the dates, where a
+second press would begin the trip over from it; on any other day Enter presses the day,
+as Space does, and a pressed day keeps the focus in every browser so the keys go on
+from it. A new name and nothing else is on the trip as Save trip is pressed,
 and the sheet goes at once, a refusal being said in the corner, "The trip's name was not
 changed"; an empty name is refused under the field, "Give the trip a name.", and the
 sheet stays. New dates are saved first, Save trip saying "Saving" until they are, since

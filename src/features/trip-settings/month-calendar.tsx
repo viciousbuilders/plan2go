@@ -31,6 +31,12 @@ interface MonthCalendarProps {
   /** The longest a trip may run, counting both ends. */
   readonly maxSpanDays: number;
   readonly onChange: (range: DrawnRange) => void;
+  /**
+   * Enter on the day that has just ended the dates: the page's own save, as
+   * Enter in its name's field is, so dates drawn are saved from where they
+   * were drawn.
+   */
+  readonly onConfirm: () => void;
 }
 
 /** A step to the month before or after, either side of its name: forty across, a finger's size. */
@@ -58,12 +64,22 @@ const STEP =
  *
  * The arrow keys walk the days, stepping the month when they walk off it, and
  * Page Up and Page Down step the month, taking the day to the same date in it.
- * The focus follows the keys and nothing else: stepping the month by its
- * arrows leaves it on the arrow. However it is stepped, the weeks slide
- * across under the days of the week, a later month in from the right and an
- * earlier from the left (see month-slide.css).
+ * The focus follows the keys and a press on a day, and nothing else: stepping
+ * the month by its arrows leaves it on the arrow. However it is stepped, the
+ * weeks slide across under the days of the week, a later month in from the
+ * right and an earlier from the left (see month-slide.css).
+ *
+ * Enter on a day presses it, as Space does, but for the day that has just
+ * ended the dates, where it saves them instead: pressed again, that day would
+ * begin the trip over from itself and undo the end just drawn.
  */
-export function MonthCalendar({ label, range, maxSpanDays, onChange }: MonthCalendarProps) {
+export function MonthCalendar({
+  label,
+  range,
+  maxSpanDays,
+  onChange,
+  onConfirm,
+}: MonthCalendarProps) {
   const labelId = useId();
   /** The first of the month on show. */
   const [month, setMonth] = useState<IsoDate>(firstOfMonth(range.start));
@@ -75,6 +91,11 @@ export function MonthCalendar({ label, range, maxSpanDays, onChange }: MonthCale
    * arrows either side of the month's name coming back to the day.
    */
   const steered = useRef(false);
+  /**
+   * The day the last press ended the dates on, which Enter saves from. Let go
+   * of as the keys move off it or a press begins the trip again.
+   */
+  const justEnded = useRef<IsoDate | null>(null);
   const grid = useRef<HTMLDivElement | null>(null);
   /** The weeks, the part of the month that slides as it is stepped. */
   const slidingWeeks = useRef<HTMLDivElement | null>(null);
@@ -117,13 +138,26 @@ export function MonthCalendar({ label, range, maxSpanDays, onChange }: MonthCale
   const pick = (date: IsoDate): void => {
     setFocused(date);
     if (range.end !== null || date < range.start) {
+      justEnded.current = null;
       onChange({ start: date, end: null });
       return;
     }
+    justEnded.current = date;
     onChange({ start: range.start, end: date });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === "Enter") {
+      const day = event.target instanceof HTMLElement ? event.target.dataset.date : undefined;
+      if (day !== undefined && day === justEnded.current && day === range.end) {
+        // Kept from pressing the day, and saved once however long it is held.
+        event.preventDefault();
+        if (!event.repeat) {
+          onConfirm();
+        }
+      }
+      return;
+    }
     const steps: Readonly<Record<string, number>> = {
       ArrowLeft: -1,
       ArrowRight: 1,
@@ -135,6 +169,7 @@ export function MonthCalendar({ label, range, maxSpanDays, onChange }: MonthCale
       event.preventDefault();
       const next = addDays(stop, step);
       steered.current = true;
+      justEnded.current = null;
       // A week at most, so a day walked off the month is in the one beside it.
       if (firstOfMonth(next) === month) {
         setFocused(next);
@@ -152,6 +187,7 @@ export function MonthCalendar({ label, range, maxSpanDays, onChange }: MonthCale
       const by = event.key === "PageUp" ? -1 : 1;
       const next = sameDayIn(stop, by);
       steered.current = true;
+      justEnded.current = null;
       stepMonth(by, () => {
         setFocused(next);
       });
@@ -263,7 +299,11 @@ export function MonthCalendar({ label, range, maxSpanDays, onChange }: MonthCale
                       // to a press, but still reached by the keys, so walking
                       // them past it never drops the focus.
                       aria-disabled={tooFar ? true : undefined}
-                      onClick={() => {
+                      onClick={(event) => {
+                        // The keys go on from the day pressed in every
+                        // browser, Enter included: Safari, and Firefox on a
+                        // Mac, leave a pressed button without the focus.
+                        event.currentTarget.focus({ preventScroll: true });
                         if (!tooFar) {
                           pick(date);
                         }
