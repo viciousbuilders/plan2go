@@ -214,9 +214,10 @@ const CHIP =
  * of the two places it joins, its way on a bead at its middle, which is how a
  * phone's map is given the key a desk draws under its own. A day with no stop
  * says so between its ends, and draws no leg across the words. Each row
- * scrolls sideways over the map. The search stands over the map's top, laid
- * there by whoever holds it, and its list opens over these rows, which stay
- * where they are under it.
+ * scrolls sideways over the map, and the places start again from their
+ * beginning whenever another day is shown. The search stands over the map's
+ * top, laid there by whoever holds it, and its list opens over these rows,
+ * which stay where they are under it.
  * While it is open they still scroll under a finger, and a press on them
  * closes the search and does nothing else, as a press on the map does: it is
  * the search's, which has heard it and gone by the time the press lands, so
@@ -275,6 +276,31 @@ export function MapDay({
       sliding,
     );
   };
+
+  /**
+   * The places are a row of their own for each day (see its key), which
+   * Chrome and Safari draw from its beginning. Firefox gives a row the scroll
+   * its place in the page had when it was last put out of the page, so a day
+   * chosen on Plan came back to the map scrolled as the day before was left:
+   * the row is taken to its beginning the first time it is laid out.
+   */
+  const shownDayId = selected?.plan.id;
+  useEffect(() => {
+    const row = cards.current;
+    if (row === null) {
+      return;
+    }
+    const watch = new ResizeObserver(() => {
+      if (row.getClientRects().length > 0) {
+        watch.disconnect();
+        row.scrollTo({ left: 0, behavior: "instant" });
+      }
+    });
+    watch.observe(row);
+    return () => {
+      watch.disconnect();
+    };
+  }, [shownDayId]);
 
   /** A place picked on the map has its card brought into sight, by the least the row can move. */
   useEffect(() => {
@@ -384,8 +410,14 @@ export function MapDay({
         </span>
       </div>
 
-      {/* What slides when the day changes (see day-slide.css). */}
+      {/* What slides when the day changes (see day-slide.css). A row of its
+          own for each day, so another day's places start from their
+          beginning, its start or its first stop, wherever the row was left
+          on the day before, however the day was chosen: on Plan as well,
+          while these rows are out of the page and a row kept for every day
+          would come back scrolled as it was left. */}
       <div
+        key={selected.plan.id}
         ref={cards}
         role="group"
         aria-label={`Places on Day ${String(selectedIndex + 1)}`}

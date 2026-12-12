@@ -818,7 +818,9 @@ number on the disc the map marks it with, its name in the display face, and when
 reached and left. An end's has the end's mark where the number is, the sage square with
 one corner cut and its glyph, as large as the disc; the place's name; and what the day
 does there with the time, the words the day's own view says, "Leave at 09:00", "Finish
-at 17:40", or "Back at 17:40" where it ends where it started.
+at 17:40", or "Back at 17:40" where it ends where it started. Another day chosen, here
+or on Plan, its cards start from their beginning, its start or its first stop, wherever
+the row was left on the day before, and a day slid to comes in already there.
 Two cards stand 60px apart, and the leg that joins them is drawn between them, card
 edge to card edge, as the map draws it: its pattern in its own ink over a casing of
 `paper`, as thin as a desk's key draws its samples, and at its middle the glyph its row
