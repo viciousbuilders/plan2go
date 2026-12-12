@@ -147,7 +147,13 @@ export function PaneHandle({ shell }: PaneHandleProps) {
       // Astride the edge, half over the map, the way the sheet's close sits
       // on its edge, and drawn the way the sheet draws it: a tall pill on
       // raised paper behind a hairline.
-      className="absolute top-1/2 left-0 z-30 hidden h-[40px] w-[18px] -translate-x-1/2 -translate-y-1/2 cursor-col-resize touch-none place-items-center rounded-pill border border-rule bg-paper-raised text-ink-muted shadow-sm hover:border-rule-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta lg:grid"
+      //
+      // On layer 10: over the map and what is drawn on it, on 2 at most, and
+      // over a card carried down the list, on 5. Under the trip's pill and
+      // the days at the head of the pane, on 20, so the calendar and the
+      // trip's menu that drop from them open over the grip. On 30 it stood
+      // over them, a pill in the middle of the months.
+      className="absolute top-1/2 left-0 z-10 hidden h-[40px] w-[18px] -translate-x-1/2 -translate-y-1/2 cursor-col-resize touch-none place-items-center rounded-pill border border-rule bg-paper-raised text-ink-muted shadow-sm hover:border-rule-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta lg:grid"
     >
       <GripIcon size={14} />
     </button>
