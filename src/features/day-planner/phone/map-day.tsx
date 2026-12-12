@@ -501,11 +501,17 @@ export function MapDay({
           );
         })}
 
-        {/* Between the ends when there are any, and never narrower than its
-            words on one line, or a row of ends would squeeze it to a column. */}
+        {/* Between the ends when there are any, on a card of a card's size,
+            edge and room: as wide, so its words stand on one line, and at
+            least as tall as a card's two lines, so the row is one height on
+            every day and the days over it do not move as the day changes.
+            Squeezed between a day's ends, it wrapped its words and stood the
+            ends taller with it; alone, it ran across the whole row. */}
         {stops.length === 0 ? (
-          <p className="min-w-[200px] flex-1 rounded-card bg-paper-raised px-[18px] py-4 text-body font-semibold text-ink shadow-md">
-            No stops on this day yet
+          <p className={`${CARD} border-transparent bg-paper-raised`}>
+            <span className="flex min-h-[calc(var(--text-place)*var(--text-place--line-height)+var(--spacing)+var(--text-meta))] items-center text-body font-semibold text-ink">
+              No stops on this day yet
+            </span>
           </p>
         ) : null}
 
