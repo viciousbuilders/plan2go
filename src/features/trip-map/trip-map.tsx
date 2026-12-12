@@ -158,6 +158,12 @@ interface TripMapProps {
   /** The end of this day the sheet is open on, by its place, the same way. */
   readonly openedEndpointId: string | null;
   /**
+   * What a phone has picked out along the map's foot or on the map, which
+   * the map goes to. Null with nothing picked out, and on a desk, where the
+   * pointer only points and the map stays where it is.
+   */
+  readonly picked: MapPick | null;
+  /**
    * The map itself pressed, once, anywhere but a marker: the ground, or a
    * route drawn on it. Not a drag, not the first half of a double press, and
    * not a press spent putting away a panel that was open. Answers whether
@@ -283,6 +289,33 @@ function centredBeside(
 }
 
 /**
+ * The centre that puts a point `up` px over the middle of the map at a zoom,
+ * for a phone's map, whose rows along its foot cover more of it than the
+ * search over its top does. Up and down Mercator is not linear, so the point
+ * is taken to the world's px, moved there, and brought back.
+ */
+function centredAbove(
+  point: google.maps.LatLngLiteral,
+  up: number,
+  zoom: number,
+): google.maps.LatLngLiteral {
+  const sin = Math.sin((point.lat * Math.PI) / 180);
+  const y = WORLD_PX / 2 - (WORLD_PX / (4 * Math.PI)) * Math.log((1 + sin) / (1 - sin));
+  const moved = y + up / 2 ** zoom;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * moved) / WORLD_PX))) * 180) / Math.PI;
+  return { lat, lng: point.lng };
+}
+
+/**
+ * What a phone's map has picked out, as the map knows it: a stop, by its id;
+ * an end of the day, by its place; or a leg, by its place in travel order.
+ */
+export type MapPick =
+  | { readonly kind: "stop"; readonly stopId: string }
+  | { readonly kind: "end"; readonly placeId: string }
+  | { readonly kind: "leg"; readonly index: number };
+
+/**
  * The day in travel order. A stop carries the mode used to reach it, and the
  * day carries the mode out to where it ends, so every line knows how it is
  * drawn. With no start point the first stop has no line arriving at it.
@@ -399,8 +432,9 @@ function polylineOptions(
  * Google's own controls are off and ours are drawn over the map instead, so the
  * one floating control token in DESIGN.md is the only thing on it. The top left
  * corner is left empty for the place search the editor floats there. Camera moves
- * use fitBounds and setCenter rather than panTo, which keeps them instant: the
- * motion policy allows one animation, reordering a stop, and this is not it.
+ * use fitBounds and setCenter rather than panTo, which keeps them instant, but
+ * for a place gone to, a sheet's or a phone's pick, which the map slides over
+ * to so where it is against the day is seen in the movement.
  */
 export function TripMap({
   expanded,
@@ -415,6 +449,7 @@ export function TripMap({
   hoveredEndpointId,
   onHoverEndpoint,
   openedEndpointId,
+  picked,
   onPressMap,
   start,
   end,
@@ -470,6 +505,44 @@ export function TripMap({
    */
   const openedStop = useRef(openedStopId);
   const openedEndpoint = useRef(openedEndpointId);
+  /** Whether the map has gone to something a phone picked out, which a press on the map lets go of. */
+  const goneToPick = useRef(false);
+
+  /**
+   * The box round what a phone has picked out: a place's one point, or a
+   * leg's two ends and the road between them. Nothing for a place still
+   * being looked up or a leg still being worked out, which are drawn
+   * nowhere. Kept as four numbers, so the map moves when the pick does and
+   * not each time the day is handed over again.
+   */
+  const pickedPoints = ((): readonly google.maps.LatLngLiteral[] => {
+    if (picked === null) {
+      return [];
+    }
+    if (picked.kind === "stop") {
+      const stop = stops.find((one) => one.id === picked.stopId);
+      return stop === undefined || unplaced.has(stop.id) ? [] : [pointOf(stop)];
+    }
+    if (picked.kind === "end") {
+      if (start !== null && start.place.id === picked.placeId) {
+        return unplacedEnds.has("start") ? [] : [pointOf(start)];
+      }
+      if (end !== null && end.place.id === picked.placeId) {
+        return unplacedEnds.has("end") ? [] : [pointOf(end)];
+      }
+      return [];
+    }
+    const leg = routeLegs(start, end, stops, endTravelMode)[picked.index];
+    if (leg === undefined || waitingLegs.has(picked.index)) {
+      return [];
+    }
+    return [leg.from, leg.to, ...(legPaths[picked.index] ?? [])];
+  })();
+  const pickedSouth = pickedPoints.length === 0 ? null : Math.min(...pickedPoints.map((p) => p.lat));
+  const pickedNorth = pickedPoints.length === 0 ? null : Math.max(...pickedPoints.map((p) => p.lat));
+  const pickedWest = pickedPoints.length === 0 ? null : Math.min(...pickedPoints.map((p) => p.lng));
+  const pickedEast = pickedPoints.length === 0 ? null : Math.max(...pickedPoints.map((p) => p.lng));
+
   useEffect(() => {
     hovering.current = onHoverStop;
     opening.current = onOpenStop;
@@ -479,6 +552,7 @@ export function TripMap({
     pressing.current = onPressMap;
     openedStop.current = openedStopId;
     openedEndpoint.current = openedEndpointId;
+    goneToPick.current = pickedSouth !== null;
   });
   const overlays = useRef<google.maps.OverlayView[]>([]);
   const lines = useRef<google.maps.Polyline[]>([]);
@@ -592,7 +666,11 @@ export function TripMap({
       return;
     }
     return listenForPresses(state.map, element, () => {
-      heldView.current = pressing.current();
+      // A pick the map had gone to, let go of by this press, leaves the map
+      // where the reader had it too: framing the day again under the finger
+      // would throw away what they were looking at.
+      const letGoOfPick = goneToPick.current;
+      heldView.current = pressing.current() || letGoOfPick;
     });
   }, [state]);
 
@@ -796,7 +874,8 @@ export function TripMap({
     // map would have its left under the sheet, or all of it once the pane
     // beside the map had been dragged wide. Below that width the sheet is the
     // whole window, and the map is out of sight for as long as it is open.
-    const seen = window.matchMedia(WIDE_WINDOW).matches ? covered : 0;
+    const wide = window.matchMedia(WIDE_WINDOW).matches;
+    const seen = wide ? covered : 0;
 
     // The place the sheet is open on: one a search is looking at, and on a
     // wide window, where the map is seen beside the sheet, one on the day as
@@ -820,6 +899,44 @@ export function TripMap({
       if (zoom > current) {
         map.setZoom(zoom);
       }
+      return;
+    }
+
+    // What a phone has picked out, by its card or bead along the map's foot
+    // or by its marker, in what the search over the map and the rows along
+    // its foot leave of it. A place is slid over to as a desk's map slides
+    // to the place its sheet is open on, at zoom 14 at least, or closer if
+    // the reader had come closer; a leg has its whole road framed. Let go of,
+    // the day is framed again, but for a press on the map (see heldView).
+    if (
+      !wide &&
+      pickedSouth !== null &&
+      pickedWest !== null &&
+      pickedNorth !== null &&
+      pickedEast !== null
+    ) {
+      if (pickedSouth === pickedNorth && pickedWest === pickedEast) {
+        // In the middle of what the search and the rows leave of the map,
+        // however short that is: a point needs no least frame round it.
+        const top = searchOnTop ? PHONE_TOP_UNDER_SEARCH : PHONE_FIT_PADDING.top;
+        const current = map.getZoom() ?? 0;
+        const zoom = Math.max(current, SINGLE_POINT_ZOOM);
+        map.panTo(
+          centredAbove(
+            { lat: pickedSouth, lng: pickedWest },
+            (PHONE_FIT_PADDING.bottom - top) / 2,
+            zoom,
+          ),
+        );
+        if (zoom > current) {
+          map.setZoom(zoom);
+        }
+        return;
+      }
+      map.fitBounds(
+        { south: pickedSouth, west: pickedWest, north: pickedNorth, east: pickedEast },
+        phonePadding(map.getDiv().clientHeight, searchOnTop),
+      );
       return;
     }
 
@@ -858,7 +975,20 @@ export function TripMap({
         ? { top: FIT_PADDING, right: FIT_PADDING, bottom: FIT_PADDING, left: FIT_PADDING + seen }
         : phonePadding(map.getDiv().clientHeight, searchOnTop),
     );
-  }, [state, framed, centre, candidate, covered, searchOnTop, openedLat, openedLng]);
+  }, [
+    state,
+    framed,
+    centre,
+    candidate,
+    covered,
+    searchOnTop,
+    openedLat,
+    openedLng,
+    pickedSouth,
+    pickedWest,
+    pickedNorth,
+    pickedEast,
+  ]);
 
   const drawnLegs = routeLegs(start, end, stops, endTravelMode).length;
 

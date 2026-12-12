@@ -1581,6 +1581,15 @@ export function TripEditor({
                 onHoverLeg={setHoveredLegIndex}
                 hoveredEndpointId={hoveredEnd ?? pickedEndPlaceId}
                 onHoverEndpoint={setHoveredEndpointId}
+                // What a phone has picked out, for the map to go to; an end
+                // by its place, which is how the map knows one.
+                picked={
+                  picked === null || picked.kind !== "end"
+                    ? picked
+                    : pickedEndPlaceId === null
+                      ? null
+                      : { kind: "end", placeId: pickedEndPlaceId }
+                }
                 // By its place, which is how the map knows an end; and only on
                 // the day being shown, since the same place can end another.
                 openedEndpointId={

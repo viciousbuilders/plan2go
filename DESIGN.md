@@ -839,7 +839,15 @@ the two cards, 60px by 44px, answers a finger. A press on the map, anywhere but 
 marker, lets go of whatever is picked out, the card's edge and the marker or the line
 going back to how they stand; held for the moment a second press could follow it, so
 a double press zooms and lets nothing go, and a drag moves the map and lets nothing
-go either. The day is framed in what
+go either. Whatever is picked out, by its card, its bead or its marker, the map goes to:
+a place it slides over to until it stands in the middle of what the search and the rows
+leave of the map, at zoom 14 at least, or closer if the reader had come closer, as a
+desk's map does for the place its sheet is open on; a leg it frames, its whole road, in
+the same part of the map. Left where it was, a marker drawn large or a line drawn heavier
+on a day framed whole was too small to see the streets round it. A leg let go by its
+bead frames the day again; let go by a press on the map, the map stays as the reader
+had it. A press on a marker is the marker's, told by where the press began, and never
+the map's as well. The day is framed in what
 the rows leave of the window. One finger moves the map and two zoom it, and there is no
 zoom pair and no route key under the map: the row of places is its key.
 
