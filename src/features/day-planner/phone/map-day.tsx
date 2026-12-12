@@ -139,8 +139,9 @@ function StripLegWaiting() {
  * The surface is each one's own, raised paper for a stop and sage 100 for an
  * end, the colour an end stands on wherever the day is drawn.
  */
-const CARD =
-  "flex w-[250px] shrink-0 items-center gap-3 rounded-card border-2 px-[14px] py-[13px] text-left shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
+const CARD_FACE =
+  "flex items-center gap-3 rounded-card border-2 px-[14px] py-[13px] text-left shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
+const CARD = `${CARD_FACE} w-[250px] shrink-0`;
 
 /**
  * One end of the day in the row, laid out as a stop's card is: the end's own
@@ -341,9 +342,11 @@ export function MapDay({
     onPick(legPicked(leg) ? null : { kind: "leg", index: leg.index });
   };
   return (
-    /* One column twelve clear of the bar of views: the days, and under them
-       the day's places, 8px apart. Each row keeps room inside it for its
-       shadows, which a row that scrolls would otherwise cut off. */
+    /* One column on the bar of views: the days, and under them the day's
+       places, 8px apart. Each row keeps room inside it for its shadows,
+       which a row that scrolls would otherwise cut off, and the 12px the
+       places keep under them is what stands them twelve clear of the bar.
+       Stood that much over the bar's 54px as well, they were twice that. */
     <div
       onPointerDownCapture={() => {
         spent.current = outsidePressIsTaken();
@@ -360,7 +363,7 @@ export function MapDay({
           event.stopPropagation();
         }
       }}
-      className="fixed inset-x-0 bottom-[calc(max(20px,env(safe-area-inset-bottom))+66px)] z-[2] flex flex-col lg:hidden"
+      className="fixed inset-x-0 bottom-[calc(max(20px,env(safe-area-inset-bottom))+54px)] z-[2] flex flex-col lg:hidden"
     >
       {/* The chosen day's fill is one pill for the row, slid to the day
           chosen as the strip's card is, over the chips rather than under
@@ -501,14 +504,15 @@ export function MapDay({
           );
         })}
 
-        {/* Between the ends when there are any, on a card of a card's size,
-            edge and room: as wide, so its words stand on one line, and at
-            least as tall as a card's two lines, so the row is one height on
-            every day and the days over it do not move as the day changes.
-            Squeezed between a day's ends, it wrapped its words and stood the
-            ends taller with it; alone, it ran across the whole row. */}
+        {/* Between the ends when there are any, on a card with a card's
+            edge and room: across the whole row when nothing stands beside
+            it, and between a day's ends a card's width at least, so its
+            words stand on one line, where squeezed they wrapped and stood
+            the ends taller with them. At least as tall as a card's two
+            lines, so the row is one height on every day and the days over
+            it do not move as the day changes. */}
         {stops.length === 0 ? (
-          <p className={`${CARD} border-transparent bg-paper-raised`}>
+          <p className={`${CARD_FACE} min-w-[250px] flex-1 border-transparent bg-paper-raised`}>
             <span className="flex min-h-[calc(var(--text-place)*var(--text-place--line-height)+var(--spacing)+var(--text-meta))] items-center text-body font-semibold text-ink">
               No stops on this day yet
             </span>

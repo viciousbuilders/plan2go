@@ -49,7 +49,7 @@ const FIT_PADDING = 56;
  * day's stops and the bar of views over its foot: the day is framed in what
  * those leave of the window, so no marker is under them.
  */
-const PHONE_FIT_PADDING = { top: 40, right: 40, bottom: 240, left: 40 } as const;
+const PHONE_FIT_PADDING = { top: 40, right: 40, bottom: 228, left: 40 } as const;
 
 /**
  * The top of a phone's map for someone who may edit, which has the search

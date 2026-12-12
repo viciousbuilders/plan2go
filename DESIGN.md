@@ -836,10 +836,11 @@ on Plan carries, 15px in the same ink, on a 28px bead of `paper-raised` ringed 2
 under `shadow-sm`. So the row is the key to the lines over it, a dotted line on the map
 being the walk drawn with the same dots in the same colour down here, and the lines
 themselves carry nothing. A day with no stop says "No stops on this day yet" between
-its ends, on a card of a card's size, edge and room, on `paper-raised`, its words at the
-body step in 600 on one line, centred down the height of a card's two lines, so the row
-stands at one height on every day and the days over it never move as the day changes,
-and draws no leg across them.
+its ends, on a card with a card's edge and room, on `paper-raised`: across the whole
+row when nothing stands beside it, and between a day's ends over what they leave of it,
+a card's width at least. Its words are at the body step in 600 on one line, centred
+down the height of a card's two lines, so the row stands at one height on every day and
+the days over it never move as the day changes, and it draws no leg across them.
 A card pressed picks its place out, its edge taking the accent for a stop and sage for
 an end, the colour of the ring its marker takes, and its marker drawn large; pressed
 again it opens the place. A marker pressed picks its card out the same way, an end's as
