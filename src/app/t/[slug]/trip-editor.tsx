@@ -84,7 +84,6 @@ import { useHydrated } from "@/ui/use-hydrated";
 import { holdKeyboard } from "@/ui/keyboard-stand-in";
 import { addDayAction } from "./add-day-action";
 import { addStopAction } from "./add-stop-action";
-import { carriedRefusal, carryRefusal, dropCarriedRefusal } from "./carried-refusal";
 import { clearDayAction } from "./clear-day-action";
 import { DAY_FULL_FOR_PLACE, DAY_FULL_FOR_STOP, TRIP_FULL } from "./day-full";
 import { deleteDayAction } from "./delete-day-action";
@@ -235,8 +234,13 @@ const CHANGE_LOST = "Could not save the change. Check your connection and try it
 /** The same, for stops moved. */
 const MOVE_LOST = "Could not save the move. Check your connection and try it again.";
 
-/** The same, for the trip deleted. */
-const DELETE_LOST = "Could not delete the trip. Check your connection and try it again.";
+/**
+ * How long the trip waits to be asked again to be deleted, once it was
+ * turned away, longer each time and then every minute: past the minute the
+ * budget for changes is counted over, and time for a server that did not
+ * answer to come back.
+ */
+const DELETE_AGAIN_MS: readonly number[] = [2_000, 5_000, 15_000, 30_000, 60_000];
 
 /** What a change is answered with when whatever asked for it went as it was asked. */
 const NOWHERE_TO_SAY_IT: Answer = () => false;
@@ -527,15 +531,7 @@ export function TripEditor({
   };
   const shell = useRef<HTMLElement | null>(null);
   /** The last change taken back with nowhere else left to say so, until it is closed or another is made. */
-  /**
-   * The corner opens on a deletion turned away after the page had gone on to
-   * the front page, which brought the trip back. Never on a page loaded
-   * whole, since only the page's own memory carries one.
-   */
-  const [refused, setRefused] = useState<RefusedChange | null>(() => carriedRefusal(slug));
-  useEffect(() => {
-    dropCarriedRefusal(slug);
-  }, [slug]);
+  const [refused, setRefused] = useState<RefusedChange | null>(null);
   /**
    * The stop under the pointer, wherever the pointer is. Held here because
    * both panes answer to it and neither may reach into the other: a card and
@@ -949,9 +945,19 @@ export function TripEditor({
           stopsTakenOff: what.stopsTakenOff,
         });
       case "day-reset":
-        return clearDayAction({ slug, editKey: key, dayId: what.dayId });
+        return clearDayAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          stopsTakenOff: what.stopsTakenOff,
+        });
       case "day-deleted":
-        return deleteDayAction({ slug, editKey: key, dayId: what.dayId });
+        return deleteDayAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          stopsTakenOff: what.stopsTakenOff,
+        });
     }
   };
   /** And what sends stops moved, as the orders their days end up in. */
@@ -1300,16 +1306,17 @@ export function TripEditor({
       ));
   /**
    * A day started over from its foot, as the question is answered: empty and
-   * leaving at 09:00 at once. The question has gone by then, so a refusal,
-   * which brings the day back as it was, is said in the corner.
+   * leaving at 09:00 at once, with the stops the question said come off. The
+   * question has gone by then, so a refusal, which brings the day back as it
+   * was, is said in the corner.
    */
-  const startOver = (key: string, dayId: DayId): void => {
+  const startOver = (key: string, dayId: DayId, stopsTakenOff: readonly string[]): void => {
     const at = days.findIndex((day) => day.plan.id === dayId);
     if (sheetOnDay(dayId)) {
       dismissWithIt();
     }
     setPicked(null);
-    const what: ShownChange = { kind: "day-reset", dayId };
+    const what: ShownChange = { kind: "day-reset", dayId, stopsTakenOff };
     void show(what, () => sendOf(key, what)).then(
       tell(NOWHERE_TO_SAY_IT, `Day ${String(at + 1)} was not reset`),
     );
@@ -1318,72 +1325,61 @@ export function TripEditor({
    * A day taken off the trip from its foot, as the question is answered: gone
    * at once, every day after it a day earlier. The open day goes by its place
    * from here, so the day that takes its place opens, or the one before it
-   * when the last day went, and the day itself again if it comes back. A
-   * refusal is said in the corner.
+   * when the last day went, and the day itself again if it comes back. Only
+   * with the stops the question said go with it. A refusal is said in the
+   * corner.
    */
-  const takeDayOff = (key: string, dayId: DayId): void => {
+  const takeDayOff = (key: string, dayId: DayId, stopsTakenOff: readonly string[]): void => {
     const at = days.findIndex((day) => day.plan.id === dayId);
     if (sheetOnDay(dayId)) {
       dismissWithIt();
     }
     setChosen({ id: null, index: at });
     setPicked(null);
-    const what: ShownChange = { kind: "day-deleted", dayId };
+    const what: ShownChange = { kind: "day-deleted", dayId, stopsTakenOff };
     void show(what, () => sendOf(key, what)).then(
       tell(NOWHERE_TO_SAY_IT, `Day ${String(at + 1)} was not deleted`),
     );
   };
   const router = useRouter();
-  /** Whether this planner is still on the page, for a deletion answered after it may have gone. */
-  const onThePage = useRef(true);
-  useEffect(() => {
-    onThePage.current = true;
-    return () => {
-      onThePage.current = false;
-    };
-  }, []);
   /**
    * The trip deleted from its menu, as the question is answered: the page goes
-   * to the front page at once, and the trip is deleted on the way. Until that
-   * is answered, closing the page asks first, as it does for a change not yet
-   * sent. Deleted, nothing of it is left in the tab.
+   * to the front page at once, and the trip is deleted on the way.
    *
-   * Turned away for a reason that is not about whose it is, the trip comes
-   * back: the planner is opened on it again, or kept if it has not yet gone,
-   * and the corner says why. Not once the page has gone on from the front page
-   * to somewhere else, which is not taken away from. Turned away as not there,
-   * it was deleted already, somewhere else, and there is nothing to come back
-   * to.
+   * Turned away for anything but being gone, too many changes at once or a
+   * server not answering, it is asked for again, a little later each time and
+   * then every minute, for as long as the page is open, wherever it has gone
+   * since: nobody is taken back to the trip, and nothing is put on a page that
+   * is not the planner's. Until it is deleted, closing the page asks first, as
+   * it does for a change not yet sent. Deleted, nothing of it is left in the
+   * tab. Turned away as not there, it was deleted already, somewhere else.
    */
   const deleteTrip = (key: string): void => {
     const ask = (event: BeforeUnloadEvent): void => {
       event.preventDefault();
     };
     window.addEventListener("beforeunload", ask);
-    void deleteTripAction({ slug, editKey: key })
-      .catch((): DeleteTripAnswer => ({ status: "failed", error: DELETE_LOST }))
-      .then((answer) => {
-        window.removeEventListener("beforeunload", ask);
-        if (answer.status === "deleted") {
-          const store = tabStore();
-          if (store !== null) {
-            keepChanges(slug, [], store);
+    const attempt = (tries: number): void => {
+      void deleteTripAction({ slug, editKey: key })
+        .catch((): DeleteTripAnswer => ({ status: "failed" }))
+        .then(({ status }) => {
+          if (status === "failed") {
+            const wait = DELETE_AGAIN_MS[Math.min(tries, DELETE_AGAIN_MS.length - 1)] ?? 60_000;
+            setTimeout(() => {
+              attempt(tries + 1);
+            }, wait);
+            return;
           }
-          return;
-        }
-        if (answer.status === "refused") {
-          return;
-        }
-        const note: RefusedChange = { title: "The trip was not deleted", words: answer.error };
-        if (onThePage.current) {
-          setRefused(note);
-        } else if (window.location.pathname === "/") {
-          carryRefusal(slug, note);
-        } else {
-          return;
-        }
-        router.push(`/t/${slug}/edit/${key}`);
-      });
+          window.removeEventListener("beforeunload", ask);
+          if (status === "deleted") {
+            const store = tabStore();
+            if (store !== null) {
+              keepChanges(slug, [], store);
+            }
+          }
+        });
+    };
+    attempt(0);
     router.push("/");
   };
   /**
@@ -1929,11 +1925,11 @@ export function TripEditor({
                     moveStop({ stopId, dayId: selected.plan.id, toPosition }, answer);
                   },
                   moveStopToDay: moveStop,
-                  clearDay: () => {
-                    startOver(editKey, selected.plan.id);
+                  clearDay: (stopsTakenOff) => {
+                    startOver(editKey, selected.plan.id, stopsTakenOff);
                   },
-                  deleteDay: () => {
-                    takeDayOff(editKey, selected.plan.id);
+                  deleteDay: (stopsTakenOff) => {
+                    takeDayOff(editKey, selected.plan.id, stopsTakenOff);
                   },
                 }
               : null

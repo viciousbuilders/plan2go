@@ -396,12 +396,23 @@ export function registerDayTools(server: McpServer): void {
             );
           }
 
+          // What is on the day as it was read just now, which is what was said.
           const cleared = await clearDay(
-            { slug: edit.slug, editKeyHash: edit.editKeyHash, dayId: plan.id },
+            {
+              slug: edit.slug,
+              editKeyHash: edit.editKeyHash,
+              dayId: plan.id,
+              stopsTakenOff: plan.stops.map((stop) => stop.id),
+            },
             prismaTripRepository,
           );
           if (cleared.status === "refused") {
             return refuse(NOT_YOURS);
+          }
+          if (cleared.status === "planned") {
+            return refuse(
+              `Stops were put on ${named} while it was being reset, so it was not reset. Read the trip with get_trip and ask whoever is planning again.`,
+            );
           }
 
           const things = onTheDay(plan);
@@ -459,11 +470,21 @@ export function registerDayTools(server: McpServer): void {
           }
 
           const deleted = await deleteDay(
-            { slug: edit.slug, editKeyHash: edit.editKeyHash, dayId: plan.id },
+            {
+              slug: edit.slug,
+              editKeyHash: edit.editKeyHash,
+              dayId: plan.id,
+              stopsTakenOff: plan.stops.map((stop) => stop.id),
+            },
             prismaTripRepository,
           );
           if (deleted.status === "only-day") {
             return refuse(onlyDay);
+          }
+          if (deleted.status === "planned") {
+            return refuse(
+              `Stops were put on ${named} while it was being deleted, so it was not deleted. Read the trip with get_trip and ask whoever is planning again.`,
+            );
           }
           if (deleted.status === "refused") {
             return refuse(NOT_YOURS);

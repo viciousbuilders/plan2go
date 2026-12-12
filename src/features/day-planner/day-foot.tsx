@@ -46,12 +46,16 @@ const ACTION =
 export function DayFoot({ days, index, actions }: DayFootProps) {
   const day = days[index];
   /**
-   * The question asked, and which word asked it, kept while the question goes
-   * once it is answered or put away, since it is drawn as it was until then.
+   * The question asked, which word asked it and the stops it says go, kept
+   * while the question goes once it is answered or put away, since it is
+   * drawn as it was until then. Answered, only those stops go: one put on the
+   * day since, somewhere else, keeps it.
    */
-  const [asked, setAsked] = useState<{ readonly by: Asker; readonly question: DayQuestion } | null>(
-    null,
-  );
+  const [asked, setAsked] = useState<{
+    readonly by: Asker;
+    readonly question: DayQuestion;
+    readonly stopIds: readonly string[];
+  } | null>(null);
   /** Whether the question is up, rather than gone or on its way. */
   const [asking, setAsking] = useState(false);
   const resetButton = useRef<HTMLButtonElement | null>(null);
@@ -65,6 +69,7 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
     setAsked({
       by,
       question: by === "reset" ? resetQuestion(day, index + 1) : deleteQuestion(days, index),
+      stopIds: day.stops.map((stop) => stop.id),
     });
     setAsking(true);
   };
@@ -78,10 +83,11 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
 
   const run = (does: "reset" | "delete"): void => {
     setAsking(false);
+    const stops = asked?.stopIds ?? [];
     if (does === "reset") {
-      actions.clearDay();
+      actions.clearDay(stops);
     } else {
-      actions.deleteDay();
+      actions.deleteDay(stops);
     }
   };
 

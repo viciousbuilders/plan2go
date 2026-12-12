@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cityKey, settleCityColors } from "@/core/model/city-colors";
 import type { DayCity, DayPlan } from "@/core/model/day";
+import type { Stop } from "@/core/model/stop";
 import type { Trip } from "@/core/model/trip";
 import type { DayDeleted, DayRemoval, TripRepository } from "../repositories/trip-repository";
 import { deleteDay } from "./delete-day";
@@ -86,7 +87,7 @@ describe("deleteDay", () => {
     const { repository, removals } = repositoryFor(
       tripOf([day("d1", CANBERRA), day("d2", CANBERRA), day("d3", SYDNEY)]),
     );
-    const deleted = await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d2" }, repository);
+    const deleted = await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d2", stopsTakenOff: [] }, repository);
 
     expect(deleted).toEqual({ status: "deleted" });
     expect(removals).toEqual([
@@ -103,7 +104,7 @@ describe("deleteDay", () => {
     const { repository, removals } = repositoryFor(
       tripOf([day("d1", CANBERRA), day("d2", SYDNEY)]),
     );
-    await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d2" }, repository);
+    await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d2", stopsTakenOff: [] }, repository);
     expect(removals[0]?.colors).toEqual({ [cityKey(CANBERRA)]: 0 });
   });
 
@@ -119,15 +120,46 @@ describe("deleteDay", () => {
         day("d3", city("Canberra", shown[cityKey(CANBERRA)] ?? 0)),
       ]),
     );
-    await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d1" }, repository);
+    await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d1", stopsTakenOff: [] }, repository);
 
     expect(settleCityColors({}, [SYDNEY, CANBERRA])[cityKey(SYDNEY)]).toBe(0);
     expect(removals[0]?.colors).toEqual(shown);
   });
 
+  it("takes the stops it was told about with the day, and keeps a day planned on since", async () => {
+    const stop = (id: string): Stop => ({
+      id,
+      place: {
+        id: `place-${id}`,
+        providerPlaceId: `g-${id}`,
+        name: id,
+        address: null,
+        position: { lat: -35.28, lng: 149.13 },
+        openingHours: null,
+      },
+      stayMinutes: 60,
+      travelMode: "walk",
+      note: null,
+    });
+    const planned = { ...day("d2", SYDNEY), stops: [stop("zoo"), stop("put-there-since")] };
+    const { repository, removals } = repositoryFor(tripOf([day("d1", CANBERRA), planned]));
+
+    expect(
+      await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d2", stopsTakenOff: ["zoo"] }, repository),
+    ).toEqual({ status: "planned" });
+    expect(removals).toEqual([]);
+    expect(
+      await deleteDay(
+        { slug: SLUG, editKeyHash: HASH, dayId: "d2", stopsTakenOff: ["zoo", "put-there-since"] },
+        repository,
+      ),
+    ).toEqual({ status: "deleted" });
+    expect(removals.map((removal) => removal.dayId)).toEqual(["d2"]);
+  });
+
   it("says what storage says about a trip's only day", async () => {
     const { repository } = repositoryFor(tripOf([day("d1", CANBERRA)]), { status: "only-day" });
-    const deleted = await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d1" }, repository);
+    const deleted = await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d1", stopsTakenOff: [] }, repository);
     expect(deleted).toEqual({ status: "only-day" });
   });
 
@@ -137,7 +169,7 @@ describe("deleteDay", () => {
       { status: "refused" },
     );
     const deleted = await deleteDay(
-      { slug: SLUG, editKeyHash: "not-the-key", dayId: "d2" },
+      { slug: SLUG, editKeyHash: "not-the-key", dayId: "d2", stopsTakenOff: [] },
       repository,
     );
     expect(deleted).toEqual({ status: "refused" });
@@ -146,13 +178,13 @@ describe("deleteDay", () => {
   it("moves nothing for a day that is not on the trip, or a trip that is not there", async () => {
     const onTrip = repositoryFor(tripOf([day("d1", CANBERRA), day("d2", SYDNEY)]));
     expect(
-      await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "elsewhere" }, onTrip.repository),
+      await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "elsewhere", stopsTakenOff: [] }, onTrip.repository),
     ).toEqual({ status: "refused" });
     expect(onTrip.removals).toEqual([]);
 
     const nowhere = repositoryFor(null);
     expect(
-      await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d1" }, nowhere.repository),
+      await deleteDay({ slug: SLUG, editKeyHash: HASH, dayId: "d1", stopsTakenOff: [] }, nowhere.repository),
     ).toEqual({ status: "refused" });
     expect(nowhere.removals).toEqual([]);
   });

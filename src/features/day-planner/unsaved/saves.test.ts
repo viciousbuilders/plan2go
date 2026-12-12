@@ -699,7 +699,7 @@ describe("a day taken off", () => {
     const saves = createSaves();
     const at = server();
     const adding = saves.show({ kind: "day-added", dayId: "four" }, () => at.take("add four"));
-    const deleting = saves.show({ kind: "day-deleted", dayId: "four" }, () =>
+    const deleting = saves.show({ kind: "day-deleted", dayId: "four", stopsTakenOff: [] }, () =>
       at.take("delete four"),
     );
 
@@ -713,8 +713,8 @@ describe("a day taken off", () => {
   it("is on the screen until refused, then back", async () => {
     const saves = createSaves();
     const at = server();
-    const deleting = saves.show({ kind: "day-deleted", dayId: "two" }, () => at.take("delete two"));
-    const resetting = saves.show({ kind: "day-reset", dayId: "one" }, () => at.take("reset one"));
+    const deleting = saves.show({ kind: "day-deleted", dayId: "two", stopsTakenOff: [] }, () => at.take("delete two"));
+    const resetting = saves.show({ kind: "day-reset", dayId: "one", stopsTakenOff: ["a"] }, () => at.take("reset one"));
 
     expect(onScreen(saves)).toEqual(["no two", "one started over"]);
     await at.reply(REFUSED);

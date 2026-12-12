@@ -12,11 +12,18 @@ const clearSchema = z.object({
   slug: z.string().min(1).max(80),
   editKey: z.string().regex(EDIT_KEY_PATTERN),
   dayId: z.string().min(1).max(40),
+  /** The stops the question said come off, as many as a day was ever given. */
+  stopsTakenOff: z.array(z.string().min(1).max(40)).max(200),
 });
+
+/** Said of a reset that would now take off a stop nobody said comes off. */
+const PLANNED =
+  "Stops were put on this day since, so it was not reset. Reset it again to see what comes off.";
 
 /**
  * A day started over: its stops and its two ends come off, and it leaves at
- * 09:00 again.
+ * 09:00 again. Only the stops the question said come off: a day planned on
+ * since keeps what is on it.
  *
  * The key out of the edit link is hashed here and checked inside the query
  * that finds the day, so nothing changes without one. A day that is not there
@@ -39,6 +46,9 @@ export async function clearDayAction(input: unknown): Promise<SaveAnswer> {
   const result = await clearDay({ ...rest, editKeyHash }, prismaTripRepository);
   if (result.status === "refused") {
     return turnedAway(rest.slug, editKeyHash, DAY_GONE);
+  }
+  if (result.status === "planned") {
+    return turnedAway(rest.slug, editKeyHash, PLANNED);
   }
 
   return written(rest.slug);

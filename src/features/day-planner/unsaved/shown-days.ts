@@ -154,6 +154,12 @@ export function newDates(
 export interface ResetDay {
   readonly kind: "day-reset";
   readonly dayId: DayId;
+  /**
+   * The stops on the day as the question asked first said they come off. A
+   * stop put on the day since, somewhere else, keeps it as it is: the server
+   * turns the reset away, and it is not shown meanwhile.
+   */
+  readonly stopsTakenOff: readonly StopId[];
 }
 
 /**
@@ -163,6 +169,8 @@ export interface ResetDay {
 export interface DeletedDay {
   readonly kind: "day-deleted";
   readonly dayId: DayId;
+  /** The stops on the day as the question said they go with it, held to as a reset holds to its own. */
+  readonly stopsTakenOff: readonly StopId[];
 }
 
 /** How long a stop is to last, in whole minutes. */
@@ -440,6 +448,12 @@ function startedOver(day: DayPlan): DayPlan {
       };
 }
 
+/** Whether every stop on a day is one of those whoever started it over or deleted it was told about. */
+function onlyTold(day: DayPlan, stopsTakenOff: readonly StopId[]): boolean {
+  const told = new Set(stopsTakenOff);
+  return day.stops.every((stop) => told.has(stop.id));
+}
+
 /** A day with nothing on it to travel, which is timed without anyone being asked. */
 function untravelled(plan: DayPlan): PlannedDay {
   return { plan, computed: computeDay({ day: plan, legs: [] }), legs: [] };
@@ -566,12 +580,21 @@ function withChange(days: readonly DayPlan[], change: UnsavedChange): readonly D
       return [...kept, ...added];
     }
     case "day-reset":
-      return days.map((day) => (day.id === change.dayId ? startedOver(day) : day));
+      return days.map((day) =>
+        day.id === change.dayId && onlyTold(day, change.stopsTakenOff) ? startedOver(day) : day,
+      );
     case "day-deleted": {
       const first = days[0];
-      // A trip keeps at least one day, so its only day is never taken off:
-      // the server turns that away, and it is not shown meanwhile.
-      if (first === undefined || days.length < 2 || days.every((day) => day.id !== change.dayId)) {
+      const day = days.find((one) => one.id === change.dayId);
+      // A trip keeps at least one day, so its only day is never taken off,
+      // and a day planned on since stays: the server turns either away, and
+      // it is not shown meanwhile.
+      if (
+        first === undefined ||
+        days.length < 2 ||
+        day === undefined ||
+        !onlyTold(day, change.stopsTakenOff)
+      ) {
         return days;
       }
       return days

@@ -298,10 +298,12 @@ unsaved changes made to them.
   started over or gone as the question is answered, before the server has it, so wait
   for `[aria-busy="true"]` to go, not for a word, before reloading. Hold the
   `next-action` POST and answer it 500 to see the day come back and the corner say
-  "Day 2 was not reset" or "Day 2 was not deleted".
+  "Day 2 was not reset" or "Day 2 was not deleted"; add a stop to that day through the
+  MCP route while it is held to see it refused as "Stops were put on this day since".
 - Delete trip, in the trip's menu, goes to the front page as its question is answered,
-  before the server has it. Answer its POST 500 while still on the front page to see the
-  trip opened again with "The trip was not deleted" in the corner.
+  before the server has it. Answer its POST 500 and it is sent again 2s later, then 5,
+  15, 30 and every 60, with the page left where it is; closing the page meanwhile asks
+  first.
 - Every leg with a route links to Google Maps in the mode the leg uses: on a desk,
   "Google Maps" at the right end of the leg's line, named by its title "Google Maps
   directions"; on a phone, "Live times in Google Maps" in the leg's sheet. Rides are no

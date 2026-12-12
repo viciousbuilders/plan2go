@@ -7,17 +7,20 @@ import { prismaTripRepository } from "@/server/repositories/prisma-trip-reposito
 import { deleteTrip } from "@/server/trips/delete-trip";
 import { saveRefusal } from "./save-refusal";
 
-/** What became of a trip asked to be deleted. */
-export type DeleteTripAnswer =
-  | { readonly status: "deleted" }
+/**
+ * What became of a trip asked to be deleted. Never shown in words: the planner
+ * has gone to the front page by the time it comes, and only asks again.
+ */
+export interface DeleteTripAnswer {
   /**
-   * Not there, or not the asker's to delete: one answer for both, since
-   * telling them apart turns this into a way to test slugs. To whoever held
-   * the trip's key a moment ago, it can only mean it is gone already.
+   * "refused" is a trip not there, or not the asker's to delete: one answer
+   * for both, since telling them apart turns this into a way to test slugs.
+   * To whoever held the trip's key a moment ago, it can only mean it is gone
+   * already. "failed" says nothing of whose it is: too many changes from the
+   * connection, or an ask that could not be read.
    */
-  | { readonly status: "refused"; readonly error: string }
-  /** Not deleted for a reason that says nothing of whose it is: too many saves, or an ask that could not be read. */
-  | { readonly status: "failed"; readonly error: string };
+  readonly status: "deleted" | "refused" | "failed";
+}
 
 const deleteTripSchema = z.object({
   slug: z.string().min(1).max(80),
@@ -30,22 +33,21 @@ const deleteTripSchema = z.object({
  * there.
  *
  * The planner has gone to the front page by the time this answers, so it
- * answers rather than sending anyone anywhere: a trip that was not deleted is
- * opened again by the planner, to say so.
+ * answers rather than sending anyone anywhere, and the planner asks again
+ * while it is told the trip was not deleted.
  *
  * The key out of the edit link is checked inside the query that finds the trip,
  * so nothing is deleted without one and no separate trip to the database is
  * spent asking.
  */
 export async function deleteTripAction(input: unknown): Promise<DeleteTripAnswer> {
-  const refusal = await saveRefusal();
-  if (refusal !== null) {
-    return { status: "failed", error: refusal };
+  if ((await saveRefusal()) !== null) {
+    return { status: "failed" };
   }
 
   const parsed = deleteTripSchema.safeParse(input);
   if (!parsed.success) {
-    return { status: "failed", error: "This trip could not be read. Reload the page." };
+    return { status: "failed" };
   }
 
   const result = await deleteTrip(
@@ -57,11 +59,7 @@ export async function deleteTripAction(input: unknown): Promise<DeleteTripAnswer
   );
 
   if (result.status === "refused") {
-    return {
-      status: "refused",
-      error:
-        "This trip is not yours to delete. Ask whoever sent you the link to delete it, or start your own trip.",
-    };
+    return { status: "refused" };
   }
 
   revalidatePath(`/t/${parsed.data.slug}`, "layout");

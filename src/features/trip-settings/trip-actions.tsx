@@ -10,9 +10,9 @@ import { SheetRow } from "./sheet-row";
 interface TripActionsProps {
   /**
    * Deletes the trip, as the question is answered: the page goes to the front
-   * page at once, and whatever is to be said of a trip that was not deleted
-   * is said by whoever passed this in. Passed in rather than imported,
-   * because a feature may not reach into the route that owns the mutation.
+   * page at once, and the trip is deleted on the way, asked for again until
+   * it is. Passed in rather than imported, because a feature may not reach
+   * into the route that owns the mutation.
    */
   readonly onDelete: () => void;
   /**

@@ -106,14 +106,16 @@ export interface DayActions {
   /**
    * Starts the open day over: its stops and its two ends come off, and it
    * leaves at 09:00 again. Its city and its place in the trip stay. On the
-   * day at once, and said in the corner if the server turns it away.
+   * day at once, and said in the corner if the server turns it away. Given
+   * the stops the question said come off, and only those go.
    */
-  readonly clearDay: () => void;
+  readonly clearDay: (stopsTakenOff: readonly string[]) => void;
 
   /**
    * Takes the open day off the trip, with everything on it. The days after it
    * each move a day earlier, and the day that takes its place is opened. Off
    * the trip at once, and said in the corner if the server turns it away.
+   * Given the stops the question said go with it, and only with those.
    */
-  readonly deleteDay: () => void;
+  readonly deleteDay: (stopsTakenOff: readonly string[]) => void;
 }

@@ -676,7 +676,7 @@ describe("a day started over", () => {
     plan("one", [A, B], { start: HOTEL, end: HOTEL, startAtMinutes: 10 * 60, endTravelMode: "drive" }),
   );
   const other = drawn(plan("two", [C], { date: "2026-12-02" }));
-  const reset: UnsavedChange = { kind: "day-reset", dayId: "one" };
+  const reset: UnsavedChange = { kind: "day-reset", dayId: "one", stopsTakenOff: ["a", "b"] };
 
   it("is empty and leaves at 09:00 at once, on its date and in its place", () => {
     const shown = shownDays([busy, other], [reset]);
@@ -703,10 +703,15 @@ describe("a day started over", () => {
     const days = [drawn(plan("one", [])), other];
     expect(shownDays(days, [reset])).toBe(days);
   });
+
+  it("comes to nothing where the day has a stop the question did not say comes off", () => {
+    const days = [drawn(plan("one", [A, B, C])), other];
+    expect(shownDays(days, [reset])).toBe(days);
+  });
 });
 
 describe("a day taken off", () => {
-  const gone: UnsavedChange = { kind: "day-deleted", dayId: "one" };
+  const gone: UnsavedChange = { kind: "day-deleted", dayId: "one", stopsTakenOff: ["a", "b"] };
 
   it("goes with what is on it, every day after it a day earlier and the trip keeping its first date", () => {
     const days = [
@@ -750,6 +755,11 @@ describe("a day taken off", () => {
 
   it("comes to nothing once the server's days are on it", () => {
     const days = [drawn(plan("two", [A]))];
+    expect(shownDays(days, [gone])).toBe(days);
+  });
+
+  it("comes to nothing where the day has a stop the question did not say goes with it", () => {
+    const days = [drawn(plan("one", [A, C])), drawn(plan("two", [], { date: "2026-12-02" }))];
     expect(shownDays(days, [gone])).toBe(days);
   });
 });
@@ -1152,9 +1162,15 @@ function tripWith(stored: readonly DayPlan[], world: ReadonlyMap<string, Place>,
       case "dates":
         return setTripDates({ ...asked, ...change }, repository);
       case "day-reset":
-        return clearDay({ ...asked, dayId: change.dayId }, repository);
+        return clearDay(
+          { ...asked, dayId: change.dayId, stopsTakenOff: change.stopsTakenOff },
+          repository,
+        );
       case "day-deleted":
-        return deleteDay({ ...asked, dayId: change.dayId }, repository);
+        return deleteDay(
+          { ...asked, dayId: change.dayId, stopsTakenOff: change.stopsTakenOff },
+          repository,
+        );
     }
   };
   return {
@@ -1299,11 +1315,13 @@ function somethingDone(
         day.plan.start !== null ||
         day.plan.end !== null ||
         day.plan.startAtMinutes !== 9 * 60
-        ? { kind: "day-reset", dayId }
+        ? { kind: "day-reset", dayId, stopsTakenOff: day.plan.stops.map((each) => each.id) }
         : undefined;
     case 15:
       // A trip's only day is never offered to be deleted.
-      return days.length > 1 ? { kind: "day-deleted", dayId } : undefined;
+      return days.length > 1
+        ? { kind: "day-deleted", dayId, stopsTakenOff: day.plan.stops.map((each) => each.id) }
+        : undefined;
     default:
       return days.length < 4 && random(3) !== 0
         ? { kind: "day-added", dayId: `day-${id}` }

@@ -1177,15 +1177,20 @@ at once with everything on it, and every day after it moves up a place onto the 
 before, its walks and drives exact and its public transport asked about again, as with
 new dates; the day that takes its place is opened, or the one before it when the last
 day went. Until the deletion is saved no day is picked up to be swapped, as for a day
-added. A place open in the sheet on either day goes with it. The question has gone by
-then, so a refusal, which brings the day back as it was, is said in the corner, "Day 2
+added. A place open in the sheet on either day goes with it. Either takes off only the
+stops its question named, as new dates do: a stop put on the day somewhere else
+meanwhile keeps the day as it is, and the change is refused, "Stops were put on this day
+since, so it was not reset. Reset it again to see what comes off." The question has gone
+by then, so a refusal, which brings the day back as it was, is said in the corner, "Day 2
 was not reset" or "Day 2 was not deleted".
 
 The trip deleted goes to the front page as the question is answered, and is deleted on
-the way; closing the page before that is answered asks first. A trip that was not deleted
-is opened again while the page is still on the front page, and the corner says why under
-"The trip was not deleted". One the server says is not there was deleted already,
-somewhere else, and stays gone.
+the way. Turned away for anything but being gone, too many changes at once or the server
+not answering, it is asked for again, a little later each time and then every minute, for
+as long as the page is open, wherever it has gone since: nobody is taken back to the trip,
+and nothing is put on a page that is not the planner's. Closing the page before it is
+deleted asks first. One the server says is not there was deleted already, somewhere
+else.
 
 What is certain is drawn as certain, and only what is not looks unfinished. Every time
 up to the first leg that joins two places it did not join before is exact, worked out in
