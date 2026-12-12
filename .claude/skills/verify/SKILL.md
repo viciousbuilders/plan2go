@@ -294,9 +294,14 @@ unsaved changes made to them.
   to reset) and `button:has-text("Delete this day")` each open a
   `[role="dialog"][aria-modal="true"]` named for the day ("Reset Day 2", "Delete Day 2",
   or "Day 1 cannot be deleted" on a trip's only day); answer with
-  `[role="dialog"] button:has-text("Reset day")` or `("Delete day")`. While it is
-  written the word reads "Resetting" or "Deleting"; wait for it to go before reading
-  the strip.
+  `[role="dialog"] button:has-text("Reset day")` or `("Delete day")`. The day is
+  started over or gone as the question is answered, before the server has it, so wait
+  for `[aria-busy="true"]` to go, not for a word, before reloading. Hold the
+  `next-action` POST and answer it 500 to see the day come back and the corner say
+  "Day 2 was not reset" or "Day 2 was not deleted".
+- Delete trip, in the trip's menu, goes to the front page as its question is answered,
+  before the server has it. Answer its POST 500 while still on the front page to see the
+  trip opened again with "The trip was not deleted" in the corner.
 - Every leg with a route links to Google Maps in the mode the leg uses: on a desk,
   "Google Maps" at the right end of the leg's line, named by its title "Google Maps
   directions"; on a phone, "Live times in Google Maps" in the leg's sheet. Rides are no

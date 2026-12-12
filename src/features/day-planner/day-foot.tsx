@@ -1,11 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import type { DayPlan } from "@/core/model/day";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { ResetIcon, TrashIcon } from "@/ui/icons";
-import { Notice } from "@/ui/notice";
-import { Unfolding } from "@/ui/fold";
 import type { DayActions } from "./day-actions";
 import type { DayQuestion } from "./day-removal";
 import { canReset, deleteQuestion, resetQuestion } from "./day-removal";
@@ -29,7 +27,7 @@ type Asker = "reset" | "delete";
  * room round it is the room it is given, not the finger's.
  */
 const ACTION =
-  "flex items-center gap-[6px] rounded-pill text-small font-semibold disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:-my-[13px] max-lg:py-[13px]";
+  "flex items-center gap-[6px] rounded-pill text-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:-my-[13px] max-lg:py-[13px]";
 
 /**
  * What can be done to the open day as a whole, at its foot, under the last
@@ -41,8 +39,9 @@ const ACTION =
  * Starting it over is offered only to a day with something to start over.
  * Taking it off is offered on every day, and on a trip's only day the
  * question says it cannot go, offering a reset instead when there is one.
- * While either is being written its word says so, and neither can be pressed
- * again; a refusal is said under them.
+ * Either is done as the question is answered, the day started over or gone at
+ * once, and saved after; whoever passed the actions in says it if the server
+ * turns it away, the day having come back by then.
  */
 export function DayFoot({ days, index, actions }: DayFootProps) {
   const day = days[index];
@@ -55,9 +54,6 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
   );
   /** Whether the question is up, rather than gone or on its way. */
   const [asking, setAsking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [working, startWorking] = useTransition();
-  const [doing, setDoing] = useState<"reset" | "delete">("reset");
   const resetButton = useRef<HTMLButtonElement | null>(null);
   const deleteButton = useRef<HTMLButtonElement | null>(null);
 
@@ -82,12 +78,11 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
 
   const run = (does: "reset" | "delete"): void => {
     setAsking(false);
-    setError(null);
-    setDoing(does);
-    startWorking(async () => {
-      const outcome = await (does === "reset" ? actions.clearDay() : actions.deleteDay());
-      setError(outcome.error);
-    });
+    if (does === "reset") {
+      actions.clearDay();
+    } else {
+      actions.deleteDay();
+    }
   };
 
   const question = asked?.question ?? null;
@@ -103,14 +98,13 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
             type="button"
             aria-haspopup="dialog"
             aria-expanded={asking && asked?.by === "reset"}
-            disabled={working}
             onClick={() => {
               ask("reset");
             }}
             className={`${ACTION} text-ink-muted hover:text-ink`}
           >
             <ResetIcon size={14} strokeWidth={2.75} />
-            {working && doing === "reset" ? "Resetting" : "Reset this day"}
+            Reset this day
           </button>
         ) : null}
         <button
@@ -118,24 +112,15 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
           type="button"
           aria-haspopup="dialog"
           aria-expanded={asking && asked?.by === "delete"}
-          disabled={working}
           onClick={() => {
             ask("delete");
           }}
           className={`${ACTION} text-terracotta-700 hover:text-terracotta-900`}
         >
           <TrashIcon size={14} strokeWidth={2.75} />
-          {working && doing === "delete" ? "Deleting" : "Delete this day"}
+          Delete this day
         </button>
       </div>
-
-      <Unfolding value={error}>
-        {(words) => (
-          <Notice role="alert" size="meta" className="mt-2">
-            {words}
-          </Notice>
-        )}
-      </Unfolding>
 
       {question === null ? null : (
         <ConfirmDialog

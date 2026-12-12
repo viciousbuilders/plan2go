@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useOffline } from "next/offline";
 import {
   useEffect,
@@ -83,9 +84,11 @@ import { useHydrated } from "@/ui/use-hydrated";
 import { holdKeyboard } from "@/ui/keyboard-stand-in";
 import { addDayAction } from "./add-day-action";
 import { addStopAction } from "./add-stop-action";
+import { carriedRefusal, carryRefusal, dropCarriedRefusal } from "./carried-refusal";
 import { clearDayAction } from "./clear-day-action";
 import { DAY_FULL_FOR_PLACE, DAY_FULL_FOR_STOP, TRIP_FULL } from "./day-full";
 import { deleteDayAction } from "./delete-day-action";
+import type { DeleteTripAnswer } from "./delete-trip-action";
 import { deleteTripAction } from "./delete-trip-action";
 import {
   arrangeStopsAction,
@@ -231,6 +234,9 @@ const CHANGE_LOST = "Could not save the change. Check your connection and try it
 
 /** The same, for stops moved. */
 const MOVE_LOST = "Could not save the move. Check your connection and try it again.";
+
+/** The same, for the trip deleted. */
+const DELETE_LOST = "Could not delete the trip. Check your connection and try it again.";
 
 /** What a change is answered with when whatever asked for it went as it was asked. */
 const NOWHERE_TO_SAY_IT: Answer = () => false;
@@ -424,14 +430,15 @@ export function TripEditor({
   const title = shownTitle(savedTitle, unsaved);
   /**
    * Whether days are being put on the trip or taken off it and that is still
-   * to be saved, a day on the end or new dates, which the strip holds its days
-   * still for: a swap is sent as the days' places in the trip, and the server
-   * does not have those places yet.
+   * to be saved, a day on the end, a day deleted or new dates, which the strip
+   * holds its days still for: a swap is sent as the days' places in the trip,
+   * and the server does not have those places yet.
    */
   const addingDay = unsaved.some(
     (change) =>
       (change.kind === "day-added" && drawnDays.every((day) => day.plan.id !== change.dayId)) ||
-      change.kind === "dates",
+      change.kind === "dates" ||
+      change.kind === "day-deleted",
   );
   /**
    * Said as the page is put on the screen rather than after it, so the notice
@@ -520,7 +527,15 @@ export function TripEditor({
   };
   const shell = useRef<HTMLElement | null>(null);
   /** The last change taken back with nowhere else left to say so, until it is closed or another is made. */
-  const [refused, setRefused] = useState<RefusedChange | null>(null);
+  /**
+   * The corner opens on a deletion turned away after the page had gone on to
+   * the front page, which brought the trip back. Never on a page loaded
+   * whole, since only the page's own memory carries one.
+   */
+  const [refused, setRefused] = useState<RefusedChange | null>(() => carriedRefusal(slug));
+  useEffect(() => {
+    dropCarriedRefusal(slug);
+  }, [slug]);
   /**
    * The stop under the pointer, wherever the pointer is. Held here because
    * both panes answer to it and neither may reach into the other: a card and
@@ -933,6 +948,10 @@ export function TripEditor({
           addedDayIds: what.addedDayIds,
           stopsTakenOff: what.stopsTakenOff,
         });
+      case "day-reset":
+        return clearDayAction({ slug, editKey: key, dayId: what.dayId });
+      case "day-deleted":
+        return deleteDayAction({ slug, editKey: key, dayId: what.dayId });
     }
   };
   /** And what sends stops moved, as the orders their days end up in. */
@@ -996,6 +1015,10 @@ export function TripEditor({
         return `${dayNamed(what.dayId)} was not moved to ${what.city.name}`;
       case "dates":
         return "The trip's dates were not changed";
+      case "day-reset":
+        return `${dayNamed(what.dayId)} was not reset`;
+      case "day-deleted":
+        return `${dayNamed(what.dayId)} was not deleted`;
     }
   };
   /**
@@ -1153,11 +1176,14 @@ export function TripEditor({
    * Whether the open day is changing places with another while that is
    * written. Its times are still the ones worked out for its old date, and
    * it says so until the new ones arrive. Not a day added and still being
-   * saved, which has no other date it was worked out for.
+   * saved, which has no other date it was worked out for, nor one moved up a
+   * place by a day deleted before it, which is timed for its new date at once
+   * as far as that can be known, as new dates are.
    */
   const rearranging =
     selected !== undefined &&
-    storedDays.some((day, at) => day.plan.id === selected.plan.id && at !== selectedIndex);
+    drawnDays.findIndex((day) => day.plan.id === selected.plan.id) !==
+      storedDays.findIndex((day) => day.plan.id === selected.plan.id);
   /**
    * Two days change places, from the strip, by their places in it. The trip
    * is shown in its new order at once and the open day stays open wherever
@@ -1261,6 +1287,104 @@ export function TripEditor({
     void show(what, () => sendOf(key, what)).then(
       tell(NOWHERE_TO_SAY_IT, "The trip's dates were not changed"),
     );
+  };
+  /**
+   * Whether the sheet is open on a place on a day, one of its stops or one of
+   * its ends, which goes with the day when it is started over or taken off.
+   */
+  const sheetOnDay = (dayId: DayId): boolean =>
+    (opened?.kind === "endpoint" && opened.dayId === dayId) ||
+    (opened?.kind === "stop" &&
+      days.some(
+        (day) => day.plan.id === dayId && day.plan.stops.some((stop) => stop.id === opened.stopId),
+      ));
+  /**
+   * A day started over from its foot, as the question is answered: empty and
+   * leaving at 09:00 at once. The question has gone by then, so a refusal,
+   * which brings the day back as it was, is said in the corner.
+   */
+  const startOver = (key: string, dayId: DayId): void => {
+    const at = days.findIndex((day) => day.plan.id === dayId);
+    if (sheetOnDay(dayId)) {
+      dismissWithIt();
+    }
+    setPicked(null);
+    const what: ShownChange = { kind: "day-reset", dayId };
+    void show(what, () => sendOf(key, what)).then(
+      tell(NOWHERE_TO_SAY_IT, `Day ${String(at + 1)} was not reset`),
+    );
+  };
+  /**
+   * A day taken off the trip from its foot, as the question is answered: gone
+   * at once, every day after it a day earlier. The open day goes by its place
+   * from here, so the day that takes its place opens, or the one before it
+   * when the last day went, and the day itself again if it comes back. A
+   * refusal is said in the corner.
+   */
+  const takeDayOff = (key: string, dayId: DayId): void => {
+    const at = days.findIndex((day) => day.plan.id === dayId);
+    if (sheetOnDay(dayId)) {
+      dismissWithIt();
+    }
+    setChosen({ id: null, index: at });
+    setPicked(null);
+    const what: ShownChange = { kind: "day-deleted", dayId };
+    void show(what, () => sendOf(key, what)).then(
+      tell(NOWHERE_TO_SAY_IT, `Day ${String(at + 1)} was not deleted`),
+    );
+  };
+  const router = useRouter();
+  /** Whether this planner is still on the page, for a deletion answered after it may have gone. */
+  const onThePage = useRef(true);
+  useEffect(() => {
+    onThePage.current = true;
+    return () => {
+      onThePage.current = false;
+    };
+  }, []);
+  /**
+   * The trip deleted from its menu, as the question is answered: the page goes
+   * to the front page at once, and the trip is deleted on the way. Until that
+   * is answered, closing the page asks first, as it does for a change not yet
+   * sent. Deleted, nothing of it is left in the tab.
+   *
+   * Turned away for a reason that is not about whose it is, the trip comes
+   * back: the planner is opened on it again, or kept if it has not yet gone,
+   * and the corner says why. Not once the page has gone on from the front page
+   * to somewhere else, which is not taken away from. Turned away as not there,
+   * it was deleted already, somewhere else, and there is nothing to come back
+   * to.
+   */
+  const deleteTrip = (key: string): void => {
+    const ask = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    void deleteTripAction({ slug, editKey: key })
+      .catch((): DeleteTripAnswer => ({ status: "failed", error: DELETE_LOST }))
+      .then((answer) => {
+        window.removeEventListener("beforeunload", ask);
+        if (answer.status === "deleted") {
+          const store = tabStore();
+          if (store !== null) {
+            keepChanges(slug, [], store);
+          }
+          return;
+        }
+        if (answer.status === "refused") {
+          return;
+        }
+        const note: RefusedChange = { title: "The trip was not deleted", words: answer.error };
+        if (onThePage.current) {
+          setRefused(note);
+        } else if (window.location.pathname === "/") {
+          carryRefusal(slug, note);
+        } else {
+          return;
+        }
+        router.push(`/t/${slug}/edit/${key}`);
+      });
+    router.push("/");
   };
   /**
    * A place made one end of a day, from a desk's row, a phone's search or a
@@ -1805,18 +1929,11 @@ export function TripEditor({
                     moveStop({ stopId, dayId: selected.plan.id, toPosition }, answer);
                   },
                   moveStopToDay: moveStop,
-                  clearDay: () =>
-                    change(() => clearDayAction({ slug, editKey, dayId: selected.plan.id })),
-                  // The open day goes by its place from here, so once it is
-                  // gone the day that takes its place opens, or the one
-                  // before it when it was the last. Asked inside the foot's
-                  // transition, it lands with the page drawn without the day.
+                  clearDay: () => {
+                    startOver(editKey, selected.plan.id);
+                  },
                   deleteDay: () => {
-                    setChosen({ id: null, index: selectedIndex });
-                    setPicked(null);
-                    return change(() =>
-                      deleteDayAction({ slug, editKey, dayId: selected.plan.id }),
-                    );
+                    takeDayOff(editKey, selected.plan.id);
                   },
                 }
               : null
@@ -1862,9 +1979,9 @@ export function TripEditor({
                     <ShareLinks slug={slug} editKey={editKey} />
                     <MenuExport disabled={nothingToExport} onOpen={openExport} />
                     <TripActions
-                      slug={slug}
-                      editKey={editKey}
-                      onDelete={deleteTripAction}
+                      onDelete={() => {
+                        deleteTrip(editKey);
+                      }}
                       startAnotherPath="/"
                     />
                   </TripMenu>

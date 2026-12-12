@@ -139,6 +139,10 @@ function onScreen(saves: Saves): readonly string[] {
         return `${change.dayId} in ${change.city.name}`;
       case "dates":
         return `${change.startDate} to ${change.endDate}`;
+      case "day-reset":
+        return `${change.dayId} started over`;
+      case "day-deleted":
+        return `no ${change.dayId}`;
     }
   });
 }
@@ -687,6 +691,38 @@ describe("new dates that are refused", () => {
       saves.pageArrived();
     }
     expect(at.sent).toEqual(["to the 4th", "to the 5th", "to the 6th"]);
+  });
+});
+
+describe("a day taken off", () => {
+  it("goes with a day added that is refused, without being sent", async () => {
+    const saves = createSaves();
+    const at = server();
+    const adding = saves.show({ kind: "day-added", dayId: "four" }, () => at.take("add four"));
+    const deleting = saves.show({ kind: "day-deleted", dayId: "four" }, () =>
+      at.take("delete four"),
+    );
+
+    expect(onScreen(saves)).toEqual(["day four", "no four"]);
+    await at.reply(REFUSED);
+    expect(await Promise.all([adding, deleting])).toEqual([REFUSED, DONE]);
+    expect(onScreen(saves)).toEqual([]);
+    expect(at.sent).toEqual(["add four"]);
+  });
+
+  it("is on the screen until refused, then back", async () => {
+    const saves = createSaves();
+    const at = server();
+    const deleting = saves.show({ kind: "day-deleted", dayId: "two" }, () => at.take("delete two"));
+    const resetting = saves.show({ kind: "day-reset", dayId: "one" }, () => at.take("reset one"));
+
+    expect(onScreen(saves)).toEqual(["no two", "one started over"]);
+    await at.reply(REFUSED);
+    expect(await deleting).toEqual(REFUSED);
+    expect(onScreen(saves)).toEqual(["one started over"]);
+    await at.reply();
+    expect(await resetting).toEqual(DONE);
+    expect(at.sent).toEqual(["delete two", "reset one"]);
   });
 });
 

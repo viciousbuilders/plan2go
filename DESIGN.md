@@ -462,9 +462,9 @@ its first date and is a day shorter: every day after it moves up a day, onto the
 before, so deleting Day 1 moves every other day a day earlier. The day that takes its
 place is opened, or the one before it when the last day went. A trip keeps at least one
 day, so on its only day the question says so, "Day 1 is the trip's only day", and
-offers a reset in its place when there is one to make, or only **Close**. While either
-is written its word says "Resetting" or "Deleting", and neither can be pressed; a
-refusal is said under them. A reader has neither.
+offers a reset in its place when there is one to make, or only **Close**. Either is
+done as the question is answered, and saved after (see Shown before it is saved). A
+reader has neither.
 
 **Mobile, below 1024px.** Design 1b of "PlanToGo iPhone", the timeline: one view at a
 time, and a bar of views floating at the foot of the window to go between them. Drawn
@@ -1124,11 +1124,11 @@ Everything done to what is on a day is on the screen as it is asked for, and sav
 a place added or taken off, its start or its end set or taken off, a stop moved, how a leg
 is travelled, how long a stop lasts, the note on it and when the day leaves. So is a day
 added to the end of the trip, a day moved to another city, the trip's dates, the days they
-take off included, and a name given to the trip on a phone's Edit trip. Saving takes a
-quarter of a second, but working out the new travel times takes a second or two, and a day
-that showed nothing until then, or stood faded and locked, could not be planned as fast as
-it can be thought about. What waits for the server is resetting or deleting a day, and
-deleting the trip.
+take off included, a name given to the trip on a phone's Edit trip, a day started over or
+deleted, and the trip deleted. Saving takes a quarter of a second, but working out the new
+travel times takes a second or two, and a day that showed nothing until then, or stood
+faded and locked, could not be planned as fast as it can be thought about. What cannot be
+taken back asks first, and once the question is answered it is done at once as well.
 
 A start or an end is on the day by the name and the address it was chosen by, as a place
 added from a row of the search is, and the leg to it or from it says "Working out how to
@@ -1170,6 +1170,22 @@ and the dates are refused, "Stops were put on the days these dates take off, so 
 were not changed. Choose them again to see what they take off." A place open in the sheet
 on a day taken off goes with it, and the open day, if it was one, gives way to the trip's
 new last day.
+
+A day started over is empty as the question is answered, leaving at 09:00, in its city
+and at its place in the trip, and can be planned again straight away. A day deleted goes
+at once with everything on it, and every day after it moves up a place onto the date
+before, its walks and drives exact and its public transport asked about again, as with
+new dates; the day that takes its place is opened, or the one before it when the last
+day went. Until the deletion is saved no day is picked up to be swapped, as for a day
+added. A place open in the sheet on either day goes with it. The question has gone by
+then, so a refusal, which brings the day back as it was, is said in the corner, "Day 2
+was not reset" or "Day 2 was not deleted".
+
+The trip deleted goes to the front page as the question is answered, and is deleted on
+the way; closing the page before that is answered asks first. A trip that was not deleted
+is opened again while the page is still on the front page, and the corner says why under
+"The trip was not deleted". One the server says is not there was deleted already,
+somewhere else, and stays gone.
 
 What is certain is drawn as certain, and only what is not looks unfinished. Every time
 up to the first leg that joins two places it did not join before is exact, worked out in

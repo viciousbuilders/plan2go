@@ -84,6 +84,8 @@ const EVERY_KIND: readonly UnsavedChange[] = [
     addedDayIds: [],
     stopsTakenOff: ["zoo", "cl9x2k4mz0001qwe8rty5uiop"],
   },
+  { kind: "day-reset", dayId: "d2" },
+  { kind: "day-deleted", dayId: "d3" },
 ];
 
 describe("kept changes", () => {

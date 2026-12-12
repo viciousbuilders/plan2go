@@ -147,6 +147,24 @@ export function newDates(
   };
 }
 
+/**
+ * A day started over, as a new day starts: no stops and no ends on it, and
+ * leaving at 09:00, in the city it is in and at its place in the trip.
+ */
+export interface ResetDay {
+  readonly kind: "day-reset";
+  readonly dayId: DayId;
+}
+
+/**
+ * A day taken off the trip with everything on it. The trip keeps its first
+ * date, and every day after it moves up a place, onto the date before.
+ */
+export interface DeletedDay {
+  readonly kind: "day-deleted";
+  readonly dayId: DayId;
+}
+
 /** How long a stop is to last, in whole minutes. */
 export interface ChosenStay {
   readonly kind: "stay";
@@ -191,7 +209,9 @@ export type UnsavedChange =
   | AddedDay
   | NamedTrip
   | CitySet
-  | TripDates;
+  | TripDates
+  | ResetDay
+  | DeletedDay;
 
 /** What on a day nobody has worked out yet, because a change to it is still being saved. */
 export interface Waiting {
@@ -398,6 +418,28 @@ function dayAfter(last: DayPlan, dayId: DayId): DayPlan {
   };
 }
 
+/**
+ * A day started over, as the server starts one over: every stop off, both ends
+ * off, the way out to where it ended back to a walk, and leaving at 09:00. The
+ * very same day if it is as a new day starts already.
+ */
+function startedOver(day: DayPlan): DayPlan {
+  return day.stops.length === 0 &&
+    day.start === null &&
+    day.end === null &&
+    day.startAtMinutes === DEFAULT_START_AT_MINUTES &&
+    day.endTravelMode === "walk"
+    ? day
+    : {
+        ...day,
+        stops: [],
+        start: null,
+        end: null,
+        startAtMinutes: DEFAULT_START_AT_MINUTES,
+        endTravelMode: "walk",
+      };
+}
+
 /** A day with nothing on it to travel, which is timed without anyone being asked. */
 function untravelled(plan: DayPlan): PlannedDay {
   return { plan, computed: computeDay({ day: plan, legs: [] }), legs: [] };
@@ -523,6 +565,19 @@ function withChange(days: readonly DayPlan[], change: UnsavedChange): readonly D
       });
       return [...kept, ...added];
     }
+    case "day-reset":
+      return days.map((day) => (day.id === change.dayId ? startedOver(day) : day));
+    case "day-deleted": {
+      const first = days[0];
+      // A trip keeps at least one day, so its only day is never taken off:
+      // the server turns that away, and it is not shown meanwhile.
+      if (first === undefined || days.length < 2 || days.every((day) => day.id !== change.dayId)) {
+        return days;
+      }
+      return days
+        .filter((day) => day.id !== change.dayId)
+        .map((day, at) => having(day, "date", addDays(first.date, at)));
+    }
   }
 }
 
@@ -580,9 +635,10 @@ function afterChange(days: readonly Changed[], change: UnsavedChange): readonly 
   if (changed === plans) {
     return days;
   }
-  // Days are only ever added at the end, so a day keeps its place in the list.
-  return changed.map((plan, at): Changed => {
-    const day = days[at];
+  // By the day, not its place: a day taken off moves every day after it up a place.
+  const byId = new Map(days.map((day) => [day.plan.id, day]));
+  return changed.map((plan): Changed => {
+    const day = byId.get(plan.id);
     if (day === undefined) {
       return { was: untravelled(plan), plan, relaid: new Set() };
     }

@@ -193,6 +193,8 @@ function stopOf(change: ShownChange): StopId | null {
     case "named":
     case "city-set":
     case "dates":
+    case "day-reset":
+    case "day-deleted":
       return null;
   }
 }
@@ -207,6 +209,8 @@ function dayOf(change: ShownChange): DayId | null {
     case "end-set":
     case "day-added":
     case "city-set":
+    case "day-reset":
+    case "day-deleted":
       return change.dayId;
     case "removed":
     case "stay":
@@ -238,6 +242,8 @@ function choiceOf(change: ShownChange): string | null {
     case "removed":
     case "end-removed":
     case "day-added":
+    case "day-reset":
+    case "day-deleted":
     // Not one choice made over: each names the days it adds, and the next
     // is made on top of the days the last one added.
     case "dates":

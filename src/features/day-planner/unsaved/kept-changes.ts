@@ -92,6 +92,8 @@ const keptChange = z.discriminatedUnion("kind", [
       .readonly()
       .default([]),
   }),
+  z.object({ kind: z.literal("day-reset"), dayId: id }),
+  z.object({ kind: z.literal("day-deleted"), dayId: id }),
 ]);
 
 const kept = z.object({ changes: z.array(keptChange).max(MOST_KEPT) });
