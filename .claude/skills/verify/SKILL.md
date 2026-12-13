@@ -382,7 +382,7 @@ unsaved changes made to them.
   `/api/places/card` answers; pictures come from `/api/places/photo`.
 - A second dev server cannot start while one is running for this project. Drive the
   running one, or `pnpm build && npx next start -p <port>` for a production copy.
-- After `pnpm db:push` a dev server started earlier still holds the old Prisma client
+- After `pnpm db:migrate` a dev server started earlier still holds the old Prisma client
   and answers 502 on anything using a new table. Restart it.
 
 ## A trip's link, pasted in a message

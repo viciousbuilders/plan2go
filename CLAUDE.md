@@ -106,18 +106,22 @@ development's, and a write in development stays there, so check a change against
 trip opened locally, not a live link. The tests read neither, since nothing in them
 touches a database. Credentials live in `.env`, which the Prisma CLI reads and Next.js
 reads as well, so one file serves both. `DATABASE_URL` is the pooled connection and
-`DIRECT_URL` is the direct one that schema changes need.
+`DIRECT_URL` is the direct one that migrations need.
 
 Do not create a local database and do not switch the provider to sqlite. Development
 and production run the same dialect.
 
-The schema is pushed rather than migrated. `pnpm db:push` syncs `prisma/schema.prisma`
-straight to the database `.env` names and there is no migrations folder, so a schema
-change reaches the live site only when it is pushed there too, in the order the
-README's "Changing the schema" gives. That is the prototyping workflow, and its cost is that a change dropping or renaming a column takes the data in
-it, with Prisma offering to reset the database rather than carrying anything across.
-Anything that has to keep existing rows is a migration, and the first deployment with
-real users is the point to baseline one.
+Schema changes are migrations, in `prisma/migrations`. `pnpm db:migrate --name
+what-changed` writes one from `prisma/schema.prisma` and applies it to the database
+`.env` names. Always pass a name, since without one it waits at a prompt, and commit
+the migration with the code that needs it. A production build applies what the live
+database lacks once the app has built, through `prisma/deploy.sh`, and fails, leaving
+the deployment before running, if the database then differs from the schema. That
+deployment keeps serving the changed database for a minute, so a change follows the
+README's "Changing the schema": a new required field has a default, a removal is
+`@ignore` first and deleted a deployment later, and a rename is `@map`. Never run
+`prisma db push` on a database that has migrations, and never edit a migration that
+has been applied anywhere.
 
 ## Commands
 
@@ -129,7 +133,8 @@ pnpm lint         # eslint, zero warnings tolerated
 pnpm test         # vitest run
 pnpm test:watch   # vitest
 pnpm db:generate  # prisma generate
-pnpm db:push      # prisma db push, schema straight to the database
+pnpm db:migrate   # prisma migrate dev, a schema change made into a migration and applied
+pnpm db:deploy    # prisma/deploy.sh, pending migrations applied, then the database checked
 ```
 
 ## Definition of done

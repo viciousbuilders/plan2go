@@ -71,14 +71,14 @@ pnpm install    # also runs prisma generate
 Create `.env` with the variables under [Configuration](#configuration), then create the tables and start the app:
 
 ```bash
-pnpm db:push
+pnpm db:deploy
 pnpm dev
 ```
 
 Open http://localhost:3000, add a city, and press **Start planning**.
 
-> [!WARNING]
-> There is no migrations folder. `pnpm db:push` applies `prisma/schema.prisma` straight to the database, and a change that drops or renames a column takes the data in it. Try schema changes on a Neon branch first.
+> [!NOTE]
+> A database set up before there were migrations, with `pnpm db:push`, is taken over by `pnpm db:deploy` if it matches `prisma/schema.prisma`. If it does not, nothing in it is changed and the differences are listed.
 
 ### Scripts
 
@@ -86,13 +86,15 @@ Open http://localhost:3000, add a city, and press **Start planning**.
 | --- | --- |
 | `pnpm dev` | Starts the development server on port 3000 |
 | `pnpm build` | Builds for production |
+| `pnpm vercel-build` | What Vercel runs: the build, then `pnpm db:deploy` on a production deployment |
 | `pnpm start` | Serves the production build |
 | `pnpm typecheck` | Runs `tsc --noEmit` |
 | `pnpm lint` | Runs ESLint and fails on any warning |
 | `pnpm test` | Runs the Vitest suite once; it needs no database |
 | `pnpm test:watch` | Runs Vitest in watch mode |
 | `pnpm db:generate` | Generates the Prisma client |
-| `pnpm db:push` | Applies the Prisma schema to the database |
+| `pnpm db:migrate --name what-changed` | Makes a change to `prisma/schema.prisma` into a migration and applies it to the database `.env` names |
+| `pnpm db:deploy` | Applies the migrations a database does not have yet, then checks it matches the schema |
 
 ## Configuration
 
@@ -101,7 +103,7 @@ One `.env` file at the project root serves both Next.js and the Prisma CLI, whic
 ```dotenv
 # Neon: the pooled connection string, whose host ends in -pooler
 DATABASE_URL="postgresql://..."
-# Neon: the direct connection string, for pnpm db:push
+# Neon: the direct connection string, for migrations
 DIRECT_URL="postgresql://..."
 # Google: server side only
 GOOGLE_MAPS_API_KEY="..."
@@ -118,7 +120,7 @@ NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY="..."
 | Variable | Required | Used for |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | The pooled connection the app uses at run time. |
-| `DIRECT_URL` | For `pnpm db:push` | The direct connection that schema changes need. |
+| `DIRECT_URL` | Yes | The direct connection migrations need: `pnpm db:migrate`, `pnpm db:deploy` and every production build. |
 | `GOOGLE_MAPS_API_KEY` | Yes, to open trips | Place search, travel times, time zones and the PDF's day maps. Without it no trip can be opened, and trips that exist are timed with straight line estimates. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` | For the map | The map in the planner. Without it the map says it is not switched on. |
 | `PDF_CHROME_PATH` | No | The browser the PDF export prints with in development. Unset, it is the Chrome in `/Applications` on a Mac and the packed Chromium on Linux. |
@@ -145,13 +147,14 @@ Enable the five APIs below in your Google Cloud project, then create two API key
 4. Deploy.
 
 > [!IMPORTANT]
-> A deployment keeps the variables it was built with, and the browser key is written into its bundle, so redeploy after changing one. The build never touches the database, so a missing `DATABASE_URL` builds cleanly and then fails on the first trip page.
+> A deployment keeps the variables it was built with, and the browser key is written into its bundle, so redeploy after changing one. A build reaches the database only to apply migrations, through `DIRECT_URL` on a production deployment, so a missing `DATABASE_URL` builds cleanly and then fails on the first trip page.
 
 > [!NOTE]
 > The PDF export, `/api/export`, starts a Chromium inside the function and prints `/t/<slug>/print` from the same deployment. It is allowed 60 seconds and needs about 1 GB of memory, which a standard Vercel function has. A Preview deployment behind Vercel Authentication cannot export, because that browser is turned away like any other visitor.
 
 ### What runs on its own
 
+- **Migrations.** Every production deployment applies the migrations the live database does not have yet, as [Changing the schema](#changing-the-schema) says.
 - **The daily clean-up.** `vercel.json` has Vercel call `/api/cron/clean-up` once a day, around 03:00 in Adelaide, on the live site only. It deletes every stored answer past its time and every request count more than a day old. Trips are never touched. A new table that keeps something for a while has to be added to `src/server/clean-up/delete-expired.ts`.
 - **The checks.** GitHub runs the type check, lint and tests on every push to `main` and every pull request, and Dependabot opens a pull request each week for packages with newer versions.
 - **The security policy.** `next.config.ts` enforces the part that keeps other sites from framing these pages, and tries out the part that limits what a page may load: browsers block nothing and report to `/api/csp-report` what they would have. After a couple of quiet weeks, move `TRIED_OUT` in with `ENFORCED`.
@@ -160,10 +163,18 @@ Enable the five APIs below in your Google Cloud project, then create two API key
 
 ### Changing the schema
 
-The build does not apply schema changes. Run `pnpm db:push` against the production database yourself, in the order the change needs:
+A schema change is a migration in `prisma/migrations`, committed with the code that needs it.
 
-1. **Adding** to `prisma/schema.prisma`: push first, then deploy the code that uses it.
-2. **Removing** from it: deploy first, then push. The deployment still running reads every column it knows, and fails on every trip page once one is gone.
+1. Change `prisma/schema.prisma`, then run `pnpm db:migrate --name what-changed`. It writes the migration's SQL, applies it to the database `.env` names and regenerates the client. Read the SQL before you commit it.
+2. Deploy. Once a production deployment has built, `prisma/deploy.sh` applies every migration the live database does not have yet, then checks the database matches the schema. If either fails, so does the deployment, the one before keeps running, and the end of the build log says why. Preview deployments never apply a migration, since they may share the live database, so a preview fails wherever it uses what its branch's migration adds.
+
+The deployment before keeps running against the changed database for the minute the new one takes to take over, so:
+
+- **Adding** is one deployment. Give a new required field a `@default`, or saves in that minute fail.
+- **Removing** is two. First make the field optional and mark it `@ignore`, or a model `@@ignore`, so nothing reads it. Delete it in a later deployment.
+- **Renaming** changes no column. Rename the field everywhere the schema names it, indexes included, and keep its column with `@map("oldName")`, or a model's table with `@@map`.
+
+Never run `prisma db push` on a database that has migrations. It changes the database without one, and the next `pnpm db:migrate` finds the database out of step with its migrations and offers to empty it. Never edit a migration once it has been applied anywhere. Write a new one.
 
 ## Plan with an AI assistant
 
@@ -200,7 +211,7 @@ src/
   server/     storage, Google calls with their caches and rate limits, PDF printing
   adapters/   Google Places, Routes, Time Zone and Static Maps, and the straight line fallback
   ui/         generic primitives
-prisma/       schema.prisma
+prisma/       schema.prisma, the migrations made from it, and deploy.sh, which applies them
 logo/         the logo and the lockup
 ```
 
@@ -212,6 +223,10 @@ The rules the code keeps, from which way dependencies point to what counts as do
 - **"The map is not switched on for this server."** `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` was not set when the app was built or started. Set it, then restart `pnpm dev` or redeploy.
 - **"Place search is not switched on for this server."** `GOOGLE_MAPS_API_KEY` is missing.
 - **"DATABASE_URL is not set."** Put the pooled Neon connection string in `.env`.
-- **502 from anything using a new table after `pnpm db:push`.** A dev server started before the push still holds the old Prisma client. Restart it.
+- **502 from anything using a new table after `pnpm db:migrate`.** A dev server started before the migration still holds the old Prisma client. Restart it.
+- **A production deployment fails with "The database does not match prisma/schema.prisma".** The schema changed without a migration, or the live database was changed by hand, and the build log lists what differs. For a schema change, run `pnpm db:migrate --name what-changed`, commit what it writes, and deploy again.
+- **A production deployment fails with "This database was set up without migrations and differs".** The live database was set up with `pnpm db:push` and is not what the schema says, as the build log lists. Bring it in line once with `DIRECT_URL='<its direct connection string>' pnpm exec prisma db push`, then deploy again. A variable given on the command line is used before the one in `.env`.
+- **A production deployment fails with "Environment variable not found: DIRECT_URL".** Add Neon's direct connection string as `DIRECT_URL` for Production in Vercel, then redeploy.
+- **A production deployment fails on a migration (P3018).** The deployment before keeps running. Take out anything the failed migration left behind, fix it, record it as rolled back with `DIRECT_URL='<the live direct connection string>' pnpm exec prisma migrate resolve --rolled-back <its folder name>`, then deploy again.
 - **"No browser to print with."** The PDF export found no Chrome. Set `PDF_CHROME_PATH`.
 - **An app cannot connect to `http://localhost:3000/api/mcp`.** Apps that call from their maker's servers, such as claude.ai and ChatGPT, cannot reach your machine. Connect them to a deployment, or point an app that connects from your own computer at the local server.

@@ -9,13 +9,15 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "pnpm build && if [ \"$VERCEL_ENV\" = production ]; then pnpm db:deploy; fi",
     "start": "next start",
     "lint": "eslint --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
-    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "sh prisma/deploy.sh",
     "postinstall": "prisma generate"
   },
   "dependencies": {
