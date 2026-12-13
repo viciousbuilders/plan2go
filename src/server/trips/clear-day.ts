@@ -18,7 +18,14 @@ export interface ClearDayRequest {
 export type DayStartedOver =
   | DayCleared
   /** A stop nobody was told about is on the day, which keeps it, and is not started over. */
-  | { readonly status: "planned" };
+  | { readonly status: "planned" }
+  /**
+   * Started over already, by this same ask sent again after its answer was
+   * lost, and planned on since: none of the stops it was told about is left on
+   * the day, and every stop there was put on it after. Nothing is written,
+   * and those stops stay.
+   */
+  | { readonly status: "already" };
 
 /**
  * Starts a day over. Every stop on it comes off, with its time there and its
@@ -30,7 +37,10 @@ export type DayStartedOver =
  * over before it is saved, and the reset can wait to be sent, while the
  * connection is down say, and a stop put on the day in the meantime, in
  * another window or by an assistant, was never said to go. Then the day keeps
- * it, and is not started over.
+ * it, and is not started over. Where not one of the stops it was told about
+ * is left, and the day has only stops put on it since, it was started over
+ * already, by this same ask sent before its answer was lost: that is answered
+ * as done, with nothing written, rather than as refused.
  *
  * The trip is read first only for what is on the day. It is not the
  * authorisation: that is the key, checked inside the query that finds the day,
@@ -47,8 +57,11 @@ export async function clearDay(
     return { status: "refused" };
   }
   const told = new Set(request.stopsTakenOff);
-  if (day.stops.some((stop) => !told.has(stop.id))) {
-    return { status: "planned" };
+  const since = day.stops.filter((stop) => !told.has(stop.id));
+  if (since.length > 0) {
+    return request.stopsTakenOff.length > 0 && since.length === day.stops.length
+      ? { status: "already" }
+      : { status: "planned" };
   }
 
   return repository.clearDay({

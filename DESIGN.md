@@ -464,8 +464,11 @@ before, so deleting Day 1 moves every other day a day earlier. The day that take
 place is opened, or the one before it when the last day went. A trip keeps at least one
 day, so on its only day the question says so, "Day 1 is the trip's only day", and
 offers a reset in its place when there is one to make, or only **Close**. Either is
-done as the question is answered, and saved after (see Shown before it is saved). A
-reader has neither.
+done as the question is answered, and saved after (see Shown before it is saved). The
+keys go on from the open day's tab in the strip, which says which day is open and what
+is on it: the same day once it is started over, and once it is deleted the day that takes
+its place, or the one before it when the last day went. Put away with nothing done, the
+question hands them back to the word that asked it. A reader has neither.
 
 **Mobile, below 1024px.** Design 1b of "PlanToGo iPhone", the timeline: one view at a
 time, and a bar of views floating at the foot of the window to go between them. Drawn
@@ -1273,7 +1276,8 @@ and nothing says it was refused. It is sent once the connection is back, which t
 checks for every few seconds, and the ones made after it follow in order. Every change is
 said as what it comes to, so one that reached the server before the connection went, and
 is sent again because its answer never came back, is made once: a place, or a day added,
-is added once, and two days swapped are not swapped back.
+is added once, two days swapped are not swapped back, and a day started over and planned
+on again since is not said to have been refused.
 
 For as long as the connection is down, the corner where Saved is said holds a pill of
 `ink`, as the bar of views is, with its words at the label step in `paper`: "No

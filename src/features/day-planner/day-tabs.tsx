@@ -53,6 +53,11 @@ interface DayTabsProps {
  */
 const SWAP_HINT = "Drag onto another day to swap them";
 
+/** The id a day's tab in the strip goes by, for the panel it names and for the keys to be sent to it. */
+export function dayTabId(dayId: string): string {
+  return `day-tab-${dayId}`;
+}
+
 /**
  * What is on the day, for a reader who hears the strip rather than sees it.
  * The tab draws only the day and its date, but which day it is and how full
@@ -621,7 +626,7 @@ export function DayTabs({
                 }}
                 type="button"
                 role="tab"
-                id={`day-tab-${day.id}`}
+                id={dayTabId(day.id)}
                 aria-selected={selected}
                 aria-controls={`day-panel-${day.id}`}
                 tabIndex={selected ? 0 : -1}

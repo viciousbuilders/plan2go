@@ -113,6 +113,31 @@ describe("clearDay", () => {
     expect(clears).toEqual([]);
   });
 
+  it("answers a reset it made already, sent again and planned on since, as done, writing nothing", async () => {
+    // Started over the first time, its answer lost; a stop put on it since, somewhere else.
+    const { repository, clears } = repositoryAnswering({ status: "cleared" }, [
+      day("d1", []),
+      day("d2", [stop("put-there-since")]),
+    ]);
+
+    expect(
+      await clearDay({ slug: SLUG, editKeyHash: HASH, dayId: "d2", stopsTakenOff: ["zoo"] }, repository),
+    ).toEqual({ status: "already" });
+    expect(clears).toEqual([]);
+  });
+
+  it("turns away a reset told of no stops when a stop was put on the day since", async () => {
+    const { repository, clears } = repositoryAnswering({ status: "cleared" }, [
+      day("d1", []),
+      day("d2", [stop("put-there-since")]),
+    ]);
+
+    expect(
+      await clearDay({ slug: SLUG, editKeyHash: HASH, dayId: "d2", stopsTakenOff: [] }, repository),
+    ).toEqual({ status: "planned" });
+    expect(clears).toEqual([]);
+  });
+
   it("refuses a day that is not on the trip, or a trip that is not there, and writes nothing", async () => {
     const { repository, clears } = repositoryAnswering({ status: "cleared" });
 

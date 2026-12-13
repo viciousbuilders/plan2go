@@ -8,7 +8,7 @@ import { DayDropContext } from "./day-drop";
 import { DayFoot } from "./day-foot";
 import type { EndpointRef } from "./day-itinerary";
 import { DayItinerary } from "./day-itinerary";
-import { DayTabs } from "./day-tabs";
+import { DayTabs, dayTabId } from "./day-tabs";
 import type { ShownDay } from "./unsaved/shown-days";
 import { useRefusal } from "./unsaved/use-refusal";
 import { GUTTER, HEADING_BAND, HEADING_BODY, HEADING_DATES } from "@/ui/panel-heading";
@@ -252,7 +252,7 @@ export function DayPlanner({
         <section
           id={`day-panel-${selected.plan.id}`}
           role="tabpanel"
-          aria-labelledby={`day-tab-${selected.plan.id}`}
+          aria-labelledby={dayTabId(selected.plan.id)}
           tabIndex={0}
           /*
            * Its bar is always drawn, and three times the width of the others:

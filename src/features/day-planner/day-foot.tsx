@@ -7,6 +7,7 @@ import { ResetIcon, TrashIcon } from "@/ui/icons";
 import type { DayActions } from "./day-actions";
 import type { DayQuestion } from "./day-removal";
 import { canReset, deleteQuestion, resetQuestion } from "./day-removal";
+import { dayTabId } from "./day-tabs";
 
 interface DayFootProps {
   /** Every day of the trip in order, for what taking one off moves. */
@@ -41,7 +42,11 @@ const ACTION =
  * question says it cannot go, offering a reset instead when there is one.
  * Either is done as the question is answered, the day started over or gone at
  * once, and saved after; whoever passed the actions in says it if the server
- * turns it away, the day having come back by then.
+ * turns it away, the day having come back by then. The keys go on from the
+ * open day's tab in the strip, which says which day is open and what is on
+ * it: the same day once it is started over, and once it is deleted the day
+ * that takes its place, or the one before it when the last day went. Left in
+ * the question, they went with it, out of the page.
  */
 export function DayFoot({ days, index, actions }: DayFootProps) {
   const day = days[index];
@@ -84,10 +89,14 @@ export function DayFoot({ days, index, actions }: DayFootProps) {
   const run = (does: "reset" | "delete"): void => {
     setAsking(false);
     const stops = asked?.stopIds ?? [];
+    const opensNext = does === "reset" ? day : (days[index + 1] ?? days[index - 1]);
     if (does === "reset") {
       actions.clearDay(stops);
     } else {
       actions.deleteDay(stops);
+    }
+    if (opensNext !== undefined) {
+      document.getElementById(dayTabId(opensNext.id))?.focus();
     }
   };
 

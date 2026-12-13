@@ -5,7 +5,7 @@ import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { clearDay } from "@/server/trips/clear-day";
 import type { SaveAnswer } from "./save-answer";
-import { DAY_GONE, turnedAway, written } from "./save-answer";
+import { DAY_GONE, takenOffAlready, turnedAway, written } from "./save-answer";
 import { saveRefusal } from "./save-refusal";
 
 const clearSchema = z.object({
@@ -49,6 +49,11 @@ export async function clearDayAction(input: unknown): Promise<SaveAnswer> {
   }
   if (result.status === "planned") {
     return turnedAway(rest.slug, editKeyHash, PLANNED);
+  }
+  // Started over by this same ask before, its answer lost, and planned on
+  // since: what was asked is done, for whoever holds the key.
+  if (result.status === "already") {
+    return takenOffAlready(rest.slug, editKeyHash);
   }
 
   return written(rest.slug);
