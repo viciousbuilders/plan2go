@@ -1,25 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useActionState, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { MAX_TRIP_DAYS } from "@/core/model/trip";
 import { daysBetween } from "@/core/time/zoned";
 import { formatTripDates } from "@/core/time/date-range";
+import { tripTitleSchema } from "@/server/trips/trip-settings-input";
 import { HEADING_BAND, HEADING_BODY, HEADING_DATES } from "@/ui/panel-heading";
 import { useLocalToday } from "@/ui/use-local-today";
 import { DateRangeField } from "./date-range-field";
 import { daysLost } from "./days-lost";
 import { Notice } from "@/ui/notice";
 import { Unfolding } from "@/ui/fold";
-
-export interface TripSettingsOutcome {
-  readonly saved: boolean;
-  readonly error: string | null;
-  /** Which field the message is about, or null when it is about the form. */
-  readonly field: "title" | null;
-}
-
-export const UNSAVED: TripSettingsOutcome = { saved: false, error: null, field: null };
 
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -39,8 +31,7 @@ const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * width a trip name still reads at, below which the row wraps instead.
  *
  * Not on a phone, where the name is the page's headline in plain words and is
- * changed under Edit trip in the trip's menu. The field stays in the form
- * there, out of sight, so the form still carries the name.
+ * changed under Edit trip in the trip's menu.
  */
 // `outline-none` sets the outline's style to none for every state, the
 // keyboard's included, so the ring says solid again for itself; without it
@@ -49,9 +40,6 @@ const NAME_FIELD =
   "h-[30px] min-w-0 flex-1 border-0 bg-transparent px-0 py-0 font-display text-title tracking-[-0.01em] text-ink caret-terracotta outline-none placeholder:text-ink-faint aria-invalid:text-terracotta-700 focus-visible:rounded-[6px] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[4px] focus-visible:outline-terracotta max-lg:hidden";
 
 interface TripSettingsProps {
-  readonly slug: string;
-  /** Travels with the form: the save is a change, and changes need the key. */
-  readonly editKey: string;
   readonly title: string;
   readonly startDate: string;
   readonly endDate: string;
@@ -63,8 +51,8 @@ interface TripSettingsProps {
   /**
    * What can be done to the trip as a whole. It sits on the name's row, at the
    * top of the panel, because that row is the trip itself rather than a day in
-   * it. Passed in for the same reason the save is: a feature does not know the
-   * app's routes or its mutations.
+   * it. Passed in for the same reason the saves are: a feature does not know
+   * the app's routes or its mutations.
    */
   readonly actions: ReactNode;
   /**
@@ -74,14 +62,12 @@ interface TripSettingsProps {
    */
   readonly tabs: ReactNode;
   /**
-   * The name's save, which the form makes, and which sends the name and
-   * nothing else. Passed in rather than imported, because a feature may not
-   * reach into the route that owns the mutation.
+   * The name on its own, checked already: on the trip as the field is left or
+   * Enter is pressed in it, and said in the corner if the server turns it
+   * away. Passed in rather than imported, because a feature may not reach
+   * into the route that owns the mutation.
    */
-  readonly onSave: (
-    previous: TripSettingsOutcome,
-    formData: FormData,
-  ) => Promise<TripSettingsOutcome>;
+  readonly onRename: (title: string) => void;
   /**
    * The dates on their own: on the trip as Save dates is pressed, the days
    * they take off gone with whatever is on them, and said in the corner if
@@ -111,18 +97,15 @@ function spanOf(first: string, last: string): number | null {
  * describing.
  */
 export function TripSettings({
-  slug,
-  editKey,
   title,
   startDate,
   endDate,
   stopsByDay,
   actions,
   tabs,
-  onSave,
+  onRename,
   onDates,
 }: TripSettingsProps) {
-  const [state, submit, pending] = useActionState(onSave, UNSAVED);
   /** For the calendar's ring: today on the reader's clock, the day the tabs mark too. */
   const today = useLocalToday();
   const [name, setName] = useState(title);
@@ -143,29 +126,25 @@ export function TripSettings({
   /** What the trip was last called, so a new name arriving from it can be recognised. */
   const [stored, setStored] = useState(title);
   const fieldId = useId();
-  const form = useRef<HTMLFormElement | null>(null);
 
   /**
-   * The name the save refused, while it is still the name in the field. The
-   * refusal is about a value, not about the field: once a letter of it has
-   * changed, what is there is a new name nobody has judged yet, and it is
-   * shown in ink rather than in the colour of the refusal, with the sentence
-   * about the old one gone. Set from the outcome as it arrives, and let go of
-   * on the first change after it.
+   * A name that cannot be saved, and why, while it is still the name in the
+   * field. The refusal is about a value, not about the field: once a letter of
+   * it has changed, what is there is a new name nobody has judged yet, and it
+   * is shown in ink rather than in the colour of the refusal, with the
+   * sentence about the old one gone. A name the server turns away is said in
+   * the corner instead, the field having gone back to the trip's own.
    */
-  const [refused, setRefused] = useState<string | null>(null);
-  const [answered, setAnswered] = useState(state);
-  if (answered !== state) {
-    setAnswered(state);
-    setRefused(state.field === "title" ? name : null);
-  }
-  const nameRefused = refused !== null && refused === name;
+  const [refused, setRefused] = useState<{ readonly name: string; readonly words: string } | null>(
+    null,
+  );
+  const nameRefused = refused !== null && refused.name === name;
 
   /**
-   * The trip's name can change underneath this form: saving from it, from a
-   * phone's Edit trip, or somewhere else. The field holds what is being typed,
-   * so it has to follow, or the form goes on showing a name the trip no longer
-   * has.
+   * The trip's name can change underneath the field: saved from it, from a
+   * phone's Edit trip, turned away, or changed somewhere else. The field holds
+   * what is being typed, so it has to follow, or it goes on showing a name the
+   * trip no longer has.
    *
    * Adjusted during the render that carries the new value rather than in an
    * effect, because an effect would paint the stale one first.
@@ -179,17 +158,33 @@ export function TripSettings({
   const datesChanged = first !== startDate || last !== endDate;
   /** What saving dates that come to fewer days would take with it, or null. */
   const lost = daysLost(stopsByDay, span);
-  /** The name has no button of its own, so leaving the field is the commit. */
+  /**
+   * The name has no button of its own, so leaving the field is the commit: on
+   * the trip at once, as the phone's is, however many times it is changed
+   * while the last is still being saved. Trimmed, as the save trims it, so
+   * spaces round the same name are no change.
+   */
   const commitName = (): void => {
-    if (!pending && name !== title) {
-      form.current?.requestSubmit();
+    if (name === title) {
+      return;
     }
+    const named = tripTitleSchema.safeParse(name);
+    if (!named.success) {
+      setRefused({ name, words: named.error.issues[0]?.message ?? "Give the trip a name." });
+      return;
+    }
+    setRefused(null);
+    if (named.data === title) {
+      setName(title);
+      return;
+    }
+    onRename(named.data);
   };
 
   /**
    * Closing the calendar without saving puts the dates back. Otherwise a change
-   * would sit in the form with the only button that could save it hidden inside
-   * the panel that has just closed.
+   * would sit in the field with the only button that could save it hidden
+   * inside the panel that has just closed.
    */
   const abandonDates = (): void => {
     setDrawn(null);
@@ -240,22 +235,17 @@ export function TripSettings({
   ) : null;
 
   return (
-    <form action={submit} ref={form}>
-      <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="editKey" value={editKey} />
-
+    <div>
       <label className="sr-only" htmlFor={`${fieldId}-title`}>
         Trip name
       </label>
       <div className={`${HEADING_BAND} relative`}>
-        {/* Not `required`. requestSubmit runs the browser's own validation, and
-            a field marked required stops there and puts up a grey system
-            bubble reading "Please fill out this field", in a typeface this
-            product does not use and words it did not write. Empty is refused
-            below instead, in our own sentence and our own panel. */}
+        {/* Not `required`, which puts up the browser's own grey bubble, "Please
+            fill out this field", in a typeface this product does not use and
+            words it did not write. Empty is refused below instead, in our own
+            sentence and our own panel. */}
         <input
           id={`${fieldId}-title`}
-          name="title"
           type="text"
           aria-invalid={nameRefused}
           maxLength={80}
@@ -266,8 +256,6 @@ export function TripSettings({
           onBlur={commitName}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
-              // Committed here rather than left to the browser, whose own
-              // submission on Enter depends on what else the form holds.
               event.preventDefault();
               commitName();
             }
@@ -286,8 +274,6 @@ export function TripSettings({
         {/* Under the name on a phone, where nothing on the row sets them: the
             trip's dates as they are saved, set under Edit trip as well. */}
         <p className={HEADING_DATES}>{formatTripDates(startDate, endDate)}</p>
-        {/* Not submitted with the form, which saves the name alone: the
-            dates go on their own, from Save dates. */}
         <DateRangeField
           id={`${fieldId}-dates`}
           label="Dates"
@@ -318,24 +304,14 @@ export function TripSettings({
             and over what is under it rather than in the column with it. In the
             flow it would push the dates and the whole day down the moment it
             appeared, so saying what is wrong would rearrange the panel. */}
-        {nameRefused && state.error !== null ? (
+        {nameRefused ? (
           <Notice role="alert" shape="bubble" className="left-0 max-w-full">
-              {state.error}
+              {refused.words}
           </Notice>
         ) : null}
       </div>
 
-      <div className={HEADING_BODY}>
-        {tabs}
-
-        <Unfolding value={state.field === null ? state.error : null}>
-          {(words) => (
-            <Notice role="alert" size="meta" className="mt-3 mb-[7px]">
-              {words}
-            </Notice>
-          )}
-        </Unfolding>
-      </div>
-    </form>
+      <div className={HEADING_BODY}>{tabs}</div>
+    </div>
   );
 }

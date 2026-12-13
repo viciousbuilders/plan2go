@@ -8,11 +8,9 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useMemo,
-  useOptimistic,
   useRef,
   useState,
   useSyncExternalStore,
-  useTransition,
 } from "react";
 import { flushSync } from "react-dom";
 import type { DayId, DayPlan } from "@/core/model/day";
@@ -26,7 +24,6 @@ import type { PlannedDay } from "@/features/day-planner/compute-trip";
 import type { Answer, EditOutcome } from "@/features/day-planner/day-actions";
 import type { EndpointRef } from "@/features/day-planner/day-itinerary";
 import { ENDS, endSearchWords } from "@/features/day-planner/day-ends";
-import { arrangedDays, swappedOrder } from "@/features/day-planner/day-order";
 import { DayPlanner } from "@/features/day-planner/day-planner";
 import { PlaceSearch } from "@/features/place-search/place-search";
 import { DayTabs } from "@/features/day-planner/day-tabs";
@@ -74,9 +71,7 @@ import type { RefusedChange } from "@/features/trip-settings/refused-note";
 import { RefusedNote } from "@/features/trip-settings/refused-note";
 import { SavedNote } from "@/features/trip-settings/saved-note";
 import { TripActions } from "@/features/trip-settings/trip-actions";
-import type { TripSettingsOutcome } from "@/features/trip-settings/trip-settings";
 import { TripSettings } from "@/features/trip-settings/trip-settings";
-import { tripTitleSchema } from "@/server/trips/trip-settings-input";
 import { MAP_NOT_LOADED, MapNotice } from "@/features/trip-map/map-notice";
 import { Contained } from "@/ui/contained";
 import { useBrowserOffline } from "@/ui/use-browser-offline";
@@ -370,25 +365,17 @@ interface TripEditorProps {
 export function TripEditor({
   title: savedTitle,
   slug,
-  days: storedDays,
+  days: drawnDays,
   centre,
   cityName,
   editKey,
   revision,
 }: TripEditorProps) {
   /**
-   * The days in the order a swap has asked for, while the swap is written:
-   * shown at once, everywhere the days are, and let go of when the page drawn
-   * from the swap arrives, or when it is refused and the days go back. Null
-   * while no swap is waiting.
-   */
-  const [order, arrange] = useOptimistic<readonly DayId[] | null>(null);
-  const [, startArranging] = useTransition();
-  /**
    * Every change to the trip goes through here, in the order they were made,
-   * and the ones shown before they are saved are kept here until the page
-   * drawn from them arrives: a place added or taken off, stops moved, a way
-   * chosen and a time set.
+   * each shown before it is saved and kept here until the page drawn from it
+   * arrives: a place added or taken off, stops moved, a way chosen, a time
+   * set, days added, swapped or taken off, and the rest.
    */
   const [saves] = useState(createSaves);
   const { unsaved, saved, unsent, unanswered, pending, settled } = useSyncExternalStore(
@@ -415,15 +402,12 @@ export function TripEditor({
   const browserOffline = useBrowserOffline();
   const offline = hydrated && (nextOffline || browserOffline);
   /**
-   * The days as the server last drew them. What is printed and exported, and
-   * what a search is measured from: the file is made from what is saved, and a
-   * place only just added has no position to look near.
+   * The days as they are on the screen, with every change made to them since
+   * the server last drew them. `drawnDays`, as it drew them, are what is
+   * printed and exported, and what a search is measured from: the file is
+   * made from what is saved, and a place only just added has no position to
+   * look near.
    */
-  const drawnDays = useMemo(
-    () => (order === null ? storedDays : arrangedDays(storedDays, order)),
-    [storedDays, order],
-  );
-  /** The days as they are on the screen, with every change made to them since. */
   const days = useMemo(() => shownDays(drawnDays, unsaved), [drawnDays, unsaved]);
   /**
    * What the trip is called on the screen, a name given to it included while
@@ -433,18 +417,6 @@ export function TripEditor({
    */
   const title = shownTitle(savedTitle, unsaved);
   /**
-   * Whether days are being put on the trip or taken off it and that is still
-   * to be saved, a day on the end, a day deleted or new dates, which the strip
-   * holds its days still for: a swap is sent as the days' places in the trip,
-   * and the server does not have those places yet.
-   */
-  const addingDay = unsaved.some(
-    (change) =>
-      (change.kind === "day-added" && drawnDays.every((day) => day.plan.id !== change.dayId)) ||
-      change.kind === "dates" ||
-      change.kind === "day-deleted",
-  );
-  /**
    * Said as the page is put on the screen rather than after it, so the notice
    * that a change is saved comes with the times it was waiting for, and not a
    * moment ahead of them or behind. With how many times the trip had been
@@ -452,7 +424,7 @@ export function TripEditor({
    */
   useLayoutEffect(() => {
     saves.pageArrived(revision);
-  }, [saves, storedDays, revision]);
+  }, [saves, drawnDays, revision]);
   /**
    * A change shown and not yet sent is lost if the page goes, and looks as
    * though it was saved. There is one only while another is being saved, or
@@ -805,56 +777,13 @@ export function TripEditor({
   }, []);
 
   /**
-   * A change to the trip, sent when the ones before it have been, and seen once
-   * the server has made it: what has to be looked up before it can be drawn, an
-   * end of a day or its city, and what cannot be taken back.
-   */
-  const save = <Outcome extends EditOutcome>(send: () => Promise<Outcome>): Promise<Outcome> => {
-    setRefused(null);
-    return saves.save(send);
-  };
-  /**
-   * The same, for a control that says a refusal under itself and has no words
-   * of its own for the connection going: it is answered as a refusal is. Left
-   * to fail, it took the whole planner down with it, and whatever else was on
-   * the screen and still being saved.
-   */
-  const change = (send: () => Promise<EditOutcome>): Promise<EditOutcome> =>
-    save(() => send().catch(() => ({ error: CHANGE_LOST })));
-  /**
-   * And for the trip's name on a desk, whose field says a refusal under itself
-   * too. The name goes on its own, as a phone's Edit trip sends it: sent with
-   * the dates the page has, it would put back dates changed somewhere else
-   * since, and would make dates still waiting to be saved, which the server
-   * can yet turn away. A name that cannot be saved is said under the field
-   * without being sent.
-   */
-  const saveName = async (
-    _previous: TripSettingsOutcome,
-    formData: FormData,
-  ): Promise<TripSettingsOutcome> => {
-    const named = tripTitleSchema.safeParse(formData.get("title"));
-    if (!named.success) {
-      return {
-        saved: false,
-        error: named.error.issues[0]?.message ?? "Check the name and save it again.",
-        field: "title",
-      };
-    }
-    const { error } = await save(() =>
-      renameTripAction({
-        slug: formData.get("slug"),
-        editKey: formData.get("editKey"),
-        title: named.data,
-      }).catch(() => ({ error: CHANGE_LOST })),
-    );
-    return { saved: error === null, error, field: null };
-  };
-  /**
    * A change on the screen as it is asked for, with every time it moves that
-   * can be known, and back if the server will not have it. Everything else that
-   * is done to a day goes through here. `hold` keeps it back while a control is
-   * still being pressed.
+   * can be known, and back if the server will not have it. Every change to the
+   * trip goes through here, but stops moved and the trip deleted. `hold` keeps
+   * it back while a control is still being pressed. A control that says a
+   * refusal under itself and has no words of its own for the connection going
+   * is answered as a refusal is: left to fail, it took the whole planner down
+   * with it, and whatever else was on the screen and still being saved.
    */
   const show = (
     what: ShownChange,
@@ -958,6 +887,14 @@ export function TripEditor({
           dayId: what.dayId,
           stopsTakenOff: what.stopsTakenOff,
         });
+      case "swapped":
+        return swapDaysAction({
+          slug,
+          editKey: key,
+          dayId: what.dayId,
+          withDayId: what.withDayId,
+          from: what.from,
+        });
     }
   };
   /** And what sends stops moved, as the orders their days end up in. */
@@ -1025,6 +962,8 @@ export function TripEditor({
         return `${dayNamed(what.dayId)} was not reset`;
       case "day-deleted":
         return `${dayNamed(what.dayId)} was not deleted`;
+      case "swapped":
+        return `${dayNamed(what.dayId)} and ${dayNamed(what.withDayId)} did not change places`;
     }
   };
   /**
@@ -1179,22 +1118,11 @@ export function TripEditor({
     setRefused({ title: `${name} is not on ${dayName}`, words });
   };
   /**
-   * Whether the open day is changing places with another while that is
-   * written. Its times are still the ones worked out for its old date, and
-   * it says so until the new ones arrive. Not a day added and still being
-   * saved, which has no other date it was worked out for, nor one moved up a
-   * place by a day deleted before it, which is timed for its new date at once
-   * as far as that can be known, as new dates are.
-   */
-  const rearranging =
-    selected !== undefined &&
-    drawnDays.findIndex((day) => day.plan.id === selected.plan.id) !==
-      storedDays.findIndex((day) => day.plan.id === selected.plan.id);
-  /**
-   * Two days change places, from the strip, by their places in it. The trip
-   * is shown in its new order at once and the open day stays open wherever
-   * it went, held by its id from here on. The order goes back if the swap is
-   * refused, and the open day with it.
+   * Two days change places, from the strip, by their places in it: in their
+   * new places at once, each on the date of its place and timed for it as far
+   * as that can be known, as new dates are, and the open day stays open
+   * wherever it went, held by its id from here on. The days go back if the
+   * swap is refused, the open day with them, and the strip says why.
    */
   const swapDays = (from: number, to: number): Promise<EditOutcome> => {
     const one = days[from];
@@ -1205,23 +1133,13 @@ export function TripEditor({
     if (selected !== undefined) {
       setChosen({ id: selected.plan.id, index: selectedIndex });
     }
-    const swapped = swappedOrder(days, from, to);
-    return new Promise((resolve) => {
-      startArranging(async () => {
-        arrange(swapped);
-        resolve(
-          await change(() =>
-            swapDaysAction({
-              slug,
-              editKey,
-              dayId: one.plan.id,
-              withDayId: other.plan.id,
-              from: { day: from, withDay: to },
-            }),
-          ),
-        );
-      });
-    });
+    const what: ShownChange = {
+      kind: "swapped",
+      dayId: one.plan.id,
+      withDayId: other.plan.id,
+      from: { day: from, withDay: to },
+    };
+    return show(what, () => sendOf(editKey, what));
   };
   /**
    * One more day on the end of the trip, in the strip and opened as it is
@@ -1244,8 +1162,10 @@ export function TripEditor({
     void show(what, () => sendOf(key, what)).then(told);
   };
   /**
-   * The trip's name on its own, from a phone's Edit trip: on the trip as it is
-   * saved, and said in the corner if it is refused, the sheet having gone.
+   * The trip's name on its own, from the name's field on a desk or a phone's
+   * Edit trip: on the trip as it is saved, and said in the corner if it is
+   * refused, the field having gone back to the trip's own name, or the sheet
+   * having gone.
    */
   const rename = (key: string, name: string): void => {
     const what: ShownChange = { kind: "named", title: name };
@@ -1869,7 +1789,6 @@ export function TripEditor({
           onHoverEndpoint={setHoveredEndpointId}
           selectedIndex={selectedIndex}
           onSelect={chooseDay}
-          rearranging={rearranging}
           exporting={
             <TripExport where="heading" disabled={nothingToExport} onOpen={openExport} />
           }
@@ -1937,8 +1856,6 @@ export function TripEditor({
           settings={
             editKey !== null && first !== undefined && last !== undefined ? (
               <TripSettings
-                slug={slug}
-                editKey={editKey}
                 title={title}
                 startDate={first.plan.date}
                 endDate={last.plan.date}
@@ -1951,7 +1868,6 @@ export function TripEditor({
                     onAddDay={(answer) => {
                       addDay(editKey, answer);
                     }}
-                    adding={addingDay}
                     onSwapDays={swapDays}
                     movingTo={aimedDay === -1 ? null : aimedDay}
                   />
@@ -1982,7 +1898,9 @@ export function TripEditor({
                     />
                   </TripMenu>
                 }
-                onSave={saveName}
+                onRename={(name) => {
+                  rename(editKey, name);
+                }}
                 onDates={(startDate, endDate) => {
                   changeDates(editKey, startDate, endDate);
                 }}

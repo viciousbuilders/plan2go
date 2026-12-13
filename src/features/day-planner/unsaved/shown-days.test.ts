@@ -26,6 +26,7 @@ import { setDayStart } from "@/server/trips/set-day-start";
 import { renameTrip } from "@/server/trips/rename-trip";
 import { setLegMode } from "@/server/trips/set-leg-mode";
 import { setTripDates } from "@/server/trips/set-trip-dates";
+import { swapDays } from "@/server/trips/swap-days";
 import type { PlannedDay } from "../compute-trip";
 import { computeTrip } from "../compute-trip";
 import { directionsUrl } from "../directions-url";
@@ -764,6 +765,52 @@ describe("a day taken off", () => {
   });
 });
 
+describe("two days swapped", () => {
+  const three = [
+    drawn(plan("one", [A, B])),
+    drawn(plan("two", [], { date: "2026-12-02" })),
+    drawn(plan("three", [C, stop("d", { travelMode: "transit" })], { date: "2026-12-03" })),
+  ];
+  const swap: UnsavedChange = {
+    kind: "swapped",
+    dayId: "one",
+    withDayId: "three",
+    from: { day: 0, withDay: 2 },
+  };
+
+  it("take each other's places and dates at once, the day between them left as it is", () => {
+    const shown = shownDays(three, [swap]);
+
+    expect(shown.map((day) => [day.plan.id, day.plan.date])).toEqual([
+      ["three", "2026-12-01"],
+      ["two", "2026-12-02"],
+      ["one", "2026-12-03"],
+    ]);
+    expect(shown[1]).toBe(three[1]);
+    // Walked, so as long on any day; public transport is asked about again.
+    expect(read(shown[2])).toEqual(read(three[0]));
+    expect(read(three[2])).toEqual(["c 09:00", "d 10:25"]);
+    expect(read(shown[0])).toEqual(["c 09:00", "d 10:25?"]);
+  });
+
+  it("come to nothing once the server's days are swapped, rather than being swapped back", () => {
+    const swapped = [
+      drawn(plan("three", [C], { date: "2026-12-01" })),
+      drawn(plan("two", [], { date: "2026-12-02" })),
+      drawn(plan("one", [A, B], { date: "2026-12-03" })),
+    ];
+    expect(shownDays(swapped, [swap])).toBe(swapped);
+  });
+
+  it("change places wherever they are, when a day taken off before them has moved them up", () => {
+    const four = [drawn(plan("zero", [], { date: "2026-11-30" })), ...three];
+    const later: UnsavedChange = { ...swap, from: { day: 1, withDay: 3 } };
+    const gone: UnsavedChange = { kind: "day-deleted", dayId: "zero", stopsTakenOff: [] };
+
+    expect(shownDays(four, [later, gone]).map((day) => day.plan.id)).toEqual(["three", "two", "one"]);
+  });
+});
+
 describe("how long a stop lasts", () => {
   const longer = { kind: "stay", stopId: "a", stayMinutes: 90 } as const;
 
@@ -1061,7 +1108,25 @@ function tripWith(stored: readonly DayPlan[], world: ReadonlyMap<string, Place>,
       });
       return Promise.resolve({ status: "set" });
     },
-    swapDays: notAsked,
+    swapDays: ({ dayId, withDayId, colors }) => {
+      const first = days[0];
+      const at = days.findIndex((day) => day.id === dayId);
+      const other = days.findIndex((day) => day.id === withDayId);
+      const one = days[at];
+      const two = days[other];
+      if (first === undefined || one === undefined || two === undefined) {
+        return Promise.resolve({ status: "refused" });
+      }
+      // Each takes the other's place and its date, and every city keeps its colour.
+      days = days
+        .map((day, position) => (position === at ? two : position === other ? one : day))
+        .map((day, position) => ({
+          ...day,
+          date: addDays(first.date, position),
+          city: day.city === null ? null : { ...day.city, color: colors[cityKey(day.city)] ?? day.city.color },
+        }));
+      return Promise.resolve({ status: "swapped" });
+    },
     clearDay: ({ dayId, startAtMinutes }) => {
       if (days.every((day) => day.id !== dayId)) {
         return Promise.resolve({ status: "refused" });
@@ -1171,6 +1236,11 @@ function tripWith(stored: readonly DayPlan[], world: ReadonlyMap<string, Place>,
           { ...asked, dayId: change.dayId, stopsTakenOff: change.stopsTakenOff },
           repository,
         );
+      case "swapped":
+        return swapDays(
+          { ...asked, dayId: change.dayId, withDayId: change.withDayId, from: change.from },
+          repository,
+        );
     }
   };
   return {
@@ -1218,7 +1288,7 @@ function somethingDone(
     return undefined;
   }
   const dayId = day.plan.id;
-  switch (random(16)) {
+  switch (random(17)) {
     case 0:
       // Opening hours are known once the place has been looked up, and not before.
       return addedStop(id, day.plan, {
@@ -1317,6 +1387,15 @@ function somethingDone(
         day.plan.startAtMinutes !== 9 * 60
         ? { kind: "day-reset", dayId, stopsTakenOff: day.plan.stops.map((each) => each.id) }
         : undefined;
+    case 16: {
+      // Two days dragged onto each other in the strip.
+      const other = random(days.length);
+      const with_ = days[other];
+      const at = days.indexOf(day);
+      return with_ === undefined || other === at
+        ? undefined
+        : { kind: "swapped", dayId, withDayId: with_.plan.id, from: { day: at, withDay: other } };
+    }
     case 15:
       // A trip's only day is never offered to be deleted.
       return days.length > 1

@@ -33,8 +33,8 @@ export interface SavesState {
    */
   readonly unanswered: readonly UnsavedChange[];
   /**
-   * Whether any change, shown first or not, is waiting to go out or gone and
-   * not answered: with the connection down, one waiting for it to come back.
+   * Whether any change is waiting to go out or gone and not answered: with
+   * the connection down, one waiting for it to come back.
    */
   readonly pending: boolean;
   /**
@@ -52,11 +52,6 @@ export interface Saves {
   readonly state: () => SavesState;
   /** Told each time the state is a new one. Answers with how to stop being told. */
   readonly subscribe: (listener: () => void) => () => void;
-  /**
-   * A change seen once it is saved: sent when its turn comes, and answered
-   * with what the server said of it.
-   */
-  readonly save: <Outcome extends EditOutcome>(send: () => Promise<Outcome>) => Promise<Outcome>;
   /**
    * A change on the screen from now on, sent when its turn comes, and off the
    * screen again if it is refused. Where the last one in line has yet to go
@@ -105,16 +100,6 @@ interface Answered {
 /** Waiting its turn, gone to the server, or written down there and waiting for the page drawn from it. */
 type Stage = "waiting" | "sent" | "written";
 
-/** A change seen once it is saved. */
-interface Unseen {
-  readonly kind: "unseen";
-  stage: Stage;
-  readonly shown: null;
-  readonly send: () => Promise<Answered>;
-  /** Once it is written: how many times the trip had been changed by then, where the server said. */
-  revision?: number;
-}
-
 /** A change on the screen already. */
 interface Seen {
   readonly kind: "seen";
@@ -139,7 +124,7 @@ interface Arrangement {
   revision?: number;
 }
 
-type Entry = Unseen | Seen | Arrangement;
+type Entry = Seen | Arrangement;
 
 /**
  * Whether a page drawn when the trip had been changed `drawnAt` times holds a
@@ -195,12 +180,13 @@ function stopOf(change: ShownChange): StopId | null {
     case "dates":
     case "day-reset":
     case "day-deleted":
+    case "swapped":
       return null;
   }
 }
 
-/** The day a change is made on, or null for one about a stop wherever it is, or about the trip. */
-function dayOf(change: ShownChange): DayId | null {
+/** The days a change is made on: none for one about a stop wherever it is, or about the trip. */
+function daysOf(change: ShownChange): readonly DayId[] {
   switch (change.kind) {
     case "added":
     case "way":
@@ -211,13 +197,15 @@ function dayOf(change: ShownChange): DayId | null {
     case "city-set":
     case "day-reset":
     case "day-deleted":
-      return change.dayId;
+      return [change.dayId];
+    case "swapped":
+      return [change.dayId, change.withDayId];
     case "removed":
     case "stay":
     case "note":
     case "named":
     case "dates":
-      return null;
+      return [];
   }
 }
 
@@ -244,6 +232,8 @@ function choiceOf(change: ShownChange): string | null {
     case "day-added":
     case "day-reset":
     case "day-deleted":
+    // Two swaps of the same days are each a swap, the second putting them back.
+    case "swapped":
     // Not one choice made over: each names the days it adds, and the next
     // is made on top of the days the last one added.
     case "dates":
@@ -276,14 +266,12 @@ function laidOver(earlier: ArrangedStops, later: readonly DayOrder[]): ArrangedS
  * the server after the ones it was made on top of: a note on a stop after the
  * stop, and a place after the place it is measured from.
  *
- * A change shown first is followed by its page as well as its answer, since the
- * page is what fills in the times it was shown without. Another sent before
- * that page is drawn keeps it from being drawn at all, and places added one
- * after another would then all wait for the last. So the next change lets the
- * page come first, as long as every change still waiting is on the screen
- * already and has nobody waiting on it. One that is not has somebody watching
- * a control for it, and the page cannot be drawn while they are: it goes
- * straight on, and the one page that follows is drawn from both.
+ * Every change is on the screen before it is saved, and is followed by its
+ * page as well as its answer, since the page is what fills in the times it
+ * was shown without. Another sent before that page is drawn keeps it from
+ * being drawn at all, and places added one after another would then all wait
+ * for the last. So the next change lets the page come first, for as long as a
+ * page can take.
  *
  * Orders wait together. The first goes out at once; stops moved again while it
  * is on its way are one order by the time it is back, so the day is timed for
@@ -335,10 +323,8 @@ export function createSaves(): Saves {
 
   /** Says the state again if it is a new one, a list being the same list while what is in it is. */
   const settle = (): void => {
-    const shown = line.flatMap((entry) => (entry.shown === null ? [] : [entry.shown]));
-    const open = line.flatMap((entry) =>
-      entry.shown === null || entry.stage === "written" ? [] : [entry.shown],
-    );
+    const shown = line.map((entry) => entry.shown);
+    const open = line.flatMap((entry) => (entry.stage === "written" ? [] : [entry.shown]));
     const sameAs = (list: readonly UnsavedChange[], was: readonly UnsavedChange[]): boolean =>
       list.length === was.length && list.every((change, at) => change === was[at]);
     const same = sameAs(shown, state.unsaved);
@@ -421,9 +407,8 @@ export function createSaves(): Saves {
       }
     }
     const orphaned = (change: ShownChange): boolean => {
-      const day = dayOf(change);
       const stop = stopOf(change);
-      return (day !== null && days.has(day)) || (stop !== null && stops.has(stop));
+      return daysOf(change).some((day) => days.has(day)) || (stop !== null && stops.has(stop));
     };
     const orphans = line.filter(
       (entry): entry is Seen => entry.kind === "seen" && orphaned(entry.shown),
@@ -469,15 +454,13 @@ export function createSaves(): Saves {
       }, LONGEST_PAGE_MS);
       settle();
       tell();
-      if (entry.shown !== null) {
-        pageDue ??= setTimeout(pageCame, LONGEST_PAGE_MS);
-      }
+      pageDue ??= setTimeout(pageCame, LONGEST_PAGE_MS);
       sendNext();
       return;
     }
     line = line.filter((one) => one !== entry);
-    const later = entry.kind === "unseen" ? undefined : madeSince(entry);
-    if (entry.kind !== "unseen" && later !== undefined) {
+    const later = madeSince(entry);
+    if (later !== undefined) {
       if (entry.kind === "orders" && later.kind === "orders") {
         later.shown = laidOver(entry.shown, later.shown.orders);
       }
@@ -510,19 +493,16 @@ export function createSaves(): Saves {
       }
       holdBack(next);
     }
-    if (pageDue !== null && waiting.every((entry) => entry.shown !== null)) {
+    if (pageDue !== null) {
       return;
     }
     asking = true;
     next.stage = "sent";
     settle();
-    const answered =
-      next.kind === "unseen"
-        ? next.send()
-        : answering(
-            next.kind === "orders" ? next.send(next.shown.orders) : next.send(),
-            next.askers,
-          );
+    const answered = answering(
+      next.kind === "orders" ? next.send(next.shown.orders) : next.send(),
+      next.askers,
+    );
     void answered.then((answer) => {
       finished(next, answer);
     });
@@ -543,16 +523,6 @@ export function createSaves(): Saves {
         listeners.delete(listener);
       };
     },
-
-    save: (send) =>
-      new Promise((answer, fail) => {
-        join({
-          kind: "unseen",
-          stage: "waiting",
-          shown: null,
-          send: () => answering(send(), [{ answer, fail }]),
-        });
-      }),
 
     show: (change, send, hold) =>
       new Promise((answer, fail) => {

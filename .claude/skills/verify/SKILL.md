@@ -269,8 +269,9 @@ unsaved changes made to them.
   stayed faded until a reload.
 - A drop reorders on screen at once and the next card can be dragged straight after it.
   Legs with new ends say "Working out how to get there" and the times past them are the
-  old ones at `opacity-55`; wait for both to go before reading times. "Working out the
-  new times." is only for two days changing places.
+  old ones at `opacity-55`; wait for both to go before reading times. No day is ever
+  faded whole, two days swapped included: they are timed for their new dates at once,
+  their public transport at `opacity-55` until it is asked about again.
 - `button:has-text("Change")` index 0 is not a leg. Legs start at index 1.
 - A day is swapped by dragging its tab onto another, with pointer events rather than
   the browser's drag, so Playwright's mouse works: `mouse.down()` on the tab, moves
@@ -279,7 +280,13 @@ unsaved changes made to them.
   steps, touchEnd) in a context with `hasTouch`. A finger that moves at once scrolls
   the strip instead. Tabs are `[role="tablist"][aria-label="Days of this trip"]
   [role="tab"]`, and their `.sr-only` text names each day's city and stops. Empty
-  days in one city read the same, so tell them apart by `id="day-tab-<dayId>"`.
+  days in one city read the same, so tell them apart by `id="day-tab-<dayId>"`. The
+  two are swapped before the server has it, and the next day can be dragged at once,
+  as can a stop on either; hold the `next-action` POST and answer it 500 to see them
+  go back and the strip say why.
+- The trip's name on a desk is saved as its field is left or Enter is pressed, before
+  the server has it; two names given one after another both go, in order. An empty one
+  says "Give the trip a name." under the field and sends nothing.
 - On a phone a stop is reordered or sent to another day by holding its card and
   carrying it onto another card or onto a day in the strip, driven the same way: CDP
   touchStart on the card, 600ms, touchMove steps, touchEnd (a mouse lifts it after

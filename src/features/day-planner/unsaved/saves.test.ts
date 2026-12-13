@@ -143,6 +143,8 @@ function onScreen(saves: Saves): readonly string[] {
         return `${change.dayId} started over`;
       case "day-deleted":
         return `no ${change.dayId}`;
+      case "swapped":
+        return `${change.dayId} with ${change.withDayId}`;
     }
   });
 }
@@ -251,38 +253,6 @@ describe("changes made one after another", () => {
     expect(at.sent).toEqual(["zoo"]);
     await vi.advanceTimersByTimeAsync(1);
     expect(at.sent).toEqual(["zoo", "park"]);
-  });
-
-  it("do not wait for a page while somebody is watching a control for an answer", async () => {
-    const saves = createSaves();
-    const at = server();
-    void saves.show(added("zoo"), () => at.take("zoo"));
-    void saves.show(added("park"), () => at.take("park"));
-    void saves.save(() => at.take("note"));
-
-    // The note holds every page up until it is answered, so nothing ahead of
-    // it waits for one: the two would wait for each other.
-    await at.reply();
-    expect(at.sent).toEqual(["zoo", "park"]);
-    await at.reply();
-    expect(at.sent).toEqual(["zoo", "park", "note"]);
-
-    // The one page that comes is drawn from all three.
-    await at.reply();
-    expect(onScreen(saves)).toEqual(["zoo", "park"]);
-    saves.pageArrived();
-    expect(onScreen(saves)).toEqual([]);
-    expect(saves.state().saved).toBe(1);
-  });
-
-  it("follow at once on one that was not shown first, which has nothing to fill in", async () => {
-    const saves = createSaves();
-    const at = server();
-    void saves.save(() => at.take("stay"));
-    void saves.save(() => at.take("note"));
-
-    await at.reply();
-    expect(at.sent).toEqual(["stay", "note"]);
   });
 
   it("go on after one is refused", async () => {
@@ -472,7 +442,7 @@ describe("one thing chosen over and over", () => {
   it("keeps its place behind an order it was chosen after, which would undo it", async () => {
     const saves = createSaves();
     const at = server();
-    void saves.save(() => at.take("note"));
+    void saves.show(note("a", "Bring hats"), () => at.take("note"));
     void saves.show(way("b", "drive"), () => at.take("drive"));
     void saves.arrange(order("one", "ba"), at.takeOrders);
     void saves.show(way("b", "walk"), () => at.take("walk"));
@@ -540,8 +510,9 @@ describe("a control pressed over and over", () => {
     const saves = createSaves();
     const at = server();
     void saves.show(stay("a", 75), () => at.take("75"), 700);
-    void saves.save(() => at.take("note"));
+    void saves.show(note("b", "Bring hats"), () => at.take("note"));
     await at.reply();
+    saves.pageArrived();
     await at.reply();
     saves.pageArrived();
     await vi.advanceTimersByTimeAsync(2000);
@@ -726,6 +697,38 @@ describe("a day taken off", () => {
   });
 });
 
+describe("two days swapped", () => {
+  it("go with a day added that is refused, without being sent", async () => {
+    const saves = createSaves();
+    const at = server();
+    const adding = saves.show({ kind: "day-added", dayId: "four" }, () => at.take("add four"));
+    const swapping = saves.show(
+      { kind: "swapped", dayId: "one", withDayId: "four", from: { day: 0, withDay: 3 } },
+      () => at.take("swap"),
+    );
+
+    expect(onScreen(saves)).toEqual(["day four", "one with four"]);
+    await at.reply(REFUSED);
+    expect(await Promise.all([adding, swapping])).toEqual([REFUSED, DONE]);
+    expect(onScreen(saves)).toEqual([]);
+    expect(at.sent).toEqual(["add four"]);
+  });
+
+  it("are each sent, one after another, the second putting them back", async () => {
+    const saves = createSaves();
+    const at = server();
+    const there = { kind: "swapped", dayId: "one", withDayId: "two", from: { day: 0, withDay: 1 } } as const;
+    const back = { kind: "swapped", dayId: "two", withDayId: "one", from: { day: 0, withDay: 1 } } as const;
+    void saves.show(there, () => at.take("there"));
+    void saves.show(back, () => at.take("back"));
+
+    await at.reply();
+    saves.pageArrived();
+    await at.reply();
+    expect(at.sent).toEqual(["there", "back"]);
+  });
+});
+
 describe("a day's city chosen over and over", () => {
   it("goes out at once, and then as the last city chosen", async () => {
     const saves = createSaves();
@@ -802,9 +805,10 @@ describe("the state", () => {
 
     void saves.show(added("zoo"), () => at.take("zoo"));
     const shown = saves.state().unsaved;
-    void saves.save(() => at.take("note"));
-    // A change that is not shown alters nothing that is.
+    // A stop picked up alters nothing that is shown.
+    saves.carrying(true);
     expect(saves.state().unsaved).toBe(shown);
+    saves.carrying(false);
 
     stop();
     const calls = heard.mock.calls.length;
@@ -857,17 +861,16 @@ describe("a page drawn again for a change made somewhere else", () => {
     const saves = createSaves();
     const at = server();
     void saves.show(added("zoo"), () => at.take("zoo"));
-    void saves.save(() => at.take("end"));
     void saves.show(added("park"), () => at.take("park"));
     await at.reply(writtenAt(4));
-    await at.reply(writtenAt(5));
 
-    // The park waits for the page drawn from the two before it.
-    saves.pageArrived(5);
-    expect(onScreen(saves)).toEqual(["park"]);
-    expect(at.sent).toEqual(["zoo", "end", "park"]);
-
+    // The page drawn from the zoo is slow, and the park goes without it.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(at.sent).toEqual(["zoo", "park"]);
     await at.reply(writtenAt(6));
+
+    saves.pageArrived(4);
+    expect(onScreen(saves)).toEqual(["park"]);
     saves.pageArrived(5);
     expect(onScreen(saves)).toEqual(["park"]);
     saves.pageArrived(6);
@@ -895,17 +898,6 @@ describe("whether the line is settled", () => {
     await at.reply(writtenAt(2));
     expect(saves.state().settled).toBe(false);
     saves.pageArrived(2);
-    expect(saves.state().settled).toBe(true);
-  });
-
-  it("is not after a change that was not shown first, until its page has come", async () => {
-    const saves = createSaves();
-    const at = server();
-    void saves.save(() => at.take("end"));
-    await at.reply(writtenAt(3));
-    expect(saves.state().settled).toBe(false);
-
-    saves.pageArrived(3);
     expect(saves.state().settled).toBe(true);
   });
 
@@ -955,7 +947,6 @@ describe("what nobody has answered yet", () => {
     const at = server();
     void saves.show(added("zoo"), () => at.take("zoo"));
     void saves.show(stay("zoo", 90), () => at.take("90"));
-    void saves.save(() => at.take("end"));
     expect(unanswered(saves)).toEqual(["zoo", "stay"]);
 
     await at.reply(writtenAt(1));
@@ -968,8 +959,9 @@ describe("what nobody has answered yet", () => {
     const at = server();
     void saves.show(added("zoo"), () => at.take("zoo"));
     const before = saves.state().unanswered;
-    void saves.save(() => at.take("end"));
+    saves.carrying(true);
     expect(saves.state().unanswered).toBe(before);
+    saves.carrying(false);
 
     await at.reply(writtenAt(1));
     expect(saves.state().unanswered).not.toBe(before);

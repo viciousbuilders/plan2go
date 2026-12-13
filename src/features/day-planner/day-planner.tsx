@@ -44,13 +44,6 @@ interface DayPlannerProps {
   readonly selectedIndex: number;
   readonly onSelect: (index: number) => void;
   /**
-   * Whether the open day is changing places with another day while that is
-   * written. It is shown on its new date at once, but its times are still the
-   * ones worked out for the old one, so it is faded under a line saying so
-   * until the new ones arrive.
-   */
-  readonly rearranging: boolean;
-  /**
    * The trip's name and the two ends of it, editable. Null for a reader who
    * holds no edit token, who gets the heading and the range as plain text.
    */
@@ -141,7 +134,6 @@ export function DayPlanner({
   onHoverEndpoint,
   selectedIndex,
   onSelect,
-  rearranging,
   settings,
   exporting,
   onAddDay,
@@ -248,7 +240,6 @@ export function DayPlanner({
                 selectedIndex={selectedIndex}
                 onSelect={onSelect}
                 onAddDay={onAddDay}
-                adding={false}
                 onSwapDays={null}
                 movingTo={null}
               />
@@ -321,7 +312,6 @@ export function DayPlanner({
               onFindPlace={onFindPlace}
               onCarry={carry}
               sentAway={sentAway}
-              rearranging={rearranging}
             />
           </div>
           <div className="lg:hidden">
@@ -337,7 +327,6 @@ export function DayPlanner({
               onFindEnd={onFindEnd}
               onCarry={actions !== null && days.length > 1 ? carry : null}
               sentAway={sentAway}
-              rearranging={rearranging}
             />
           </div>
 

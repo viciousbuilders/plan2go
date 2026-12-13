@@ -173,6 +173,19 @@ export interface DeletedDay {
   readonly stopsTakenOff: readonly StopId[];
 }
 
+/**
+ * Two days that change places, each with everything on it: each takes the
+ * other's place in the trip, and with it the date of that place. With where
+ * the two stood when they were swapped, as the server is told, so a swap the
+ * days carry already, sent twice or caught up with, is not swapped back.
+ */
+export interface SwappedDays {
+  readonly kind: "swapped";
+  readonly dayId: DayId;
+  readonly withDayId: DayId;
+  readonly from: { readonly day: number; readonly withDay: number };
+}
+
 /** How long a stop is to last, in whole minutes. */
 export interface ChosenStay {
   readonly kind: "stay";
@@ -219,7 +232,8 @@ export type UnsavedChange =
   | CitySet
   | TripDates
   | ResetDay
-  | DeletedDay;
+  | DeletedDay
+  | SwappedDays;
 
 /** What on a day nobody has worked out yet, because a change to it is still being saved. */
 export interface Waiting {
@@ -600,6 +614,27 @@ function withChange(days: readonly DayPlan[], change: UnsavedChange): readonly D
       return days
         .filter((day) => day.id !== change.dayId)
         .map((day, at) => having(day, "date", addDays(first.date, at)));
+    }
+    case "swapped": {
+      const first = days[0];
+      const at = days.findIndex((day) => day.id === change.dayId);
+      const other = days.findIndex((day) => day.id === change.withDayId);
+      const one = days[at];
+      const two = days[other];
+      // Each where the other stood is the swap made already, as the server
+      // tells it; anywhere else, they change places wherever they are now.
+      if (
+        first === undefined ||
+        one === undefined ||
+        two === undefined ||
+        at === other ||
+        (at === change.from.withDay && other === change.from.day)
+      ) {
+        return days;
+      }
+      return days
+        .map((day, position) => (position === at ? two : position === other ? one : day))
+        .map((day, position) => having(day, "date", addDays(first.date, position)));
     }
   }
 }

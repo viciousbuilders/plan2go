@@ -53,8 +53,6 @@ interface DayTimelineProps {
   readonly onCarry: ((stopId: string | null) => void) | null;
   /** The last stop let go on another day, which goes from this one as the stop being carried. */
   readonly sentAway: string | null;
-  /** Whether the day is changing places with another, and waiting on its times for its new date. */
-  readonly rearranging: boolean;
 }
 
 /** What the day does at each end, read out before the place's name. */
@@ -536,7 +534,6 @@ export function DayTimeline({
   onFindEnd,
   onCarry,
   sentAway,
-  rearranging,
 }: DayTimelineProps) {
   const dayRef = useRef<HTMLDivElement | null>(null);
   /** Why the last stop moved along the day went back, said on its own card. */
@@ -554,11 +551,9 @@ export function DayTimeline({
 
   /**
    * A stop can be picked up by someone who may edit, when there is somewhere
-   * for it to go: another place in the day, or another day. Not while the day
-   * itself is changing places with another.
+   * for it to go: another place in the day, or another day.
    */
-  const ready =
-    actions !== null && !rearranging && (computed.stops.length > 1 || onCarry !== null);
+  const ready = actions !== null && (computed.stops.length > 1 || onCarry !== null);
   const carry = useStopCarry({
     day: dayRef,
     stopIds: computed.stops.map((stop) => stop.stopId),
@@ -826,15 +821,9 @@ export function DayTimeline({
 
   return (
     <>
-      {/* Faded while the day changes places with another, under the line a
-          desk says it with: every time on it is the other date's until the
-          new ones arrive. After any other change, what is still being worked
-          out says so for itself, as on a desk. */}
-      <div
-        ref={dayRef}
-        className={`relative ${rearranging ? "opacity-55" : ""}`}
-        aria-busy={rearranging || waiting !== undefined}
-      >
+      {/* Never faded whole: what is still being worked out says so for
+          itself, as on a desk. */}
+      <div ref={dayRef} className="relative" aria-busy={waiting !== undefined}>
         {/* From the first thing's middle to the last's, behind them all: every
             card and pill is opaque, so the thread shows only in the room
             between them and through the legs, whose discs stand on it. On a
@@ -857,10 +846,6 @@ export function DayTimeline({
           );
         })}
       </div>
-      {rearranging ? (
-        <p className="mt-3 px-[6px] text-micro text-ink-muted">Working out the new times.</p>
-      ) : null}
-
       {/* The carried stop's picture, over everything on the page wherever
           the finger has taken it, so neither the day nor the strip cuts it
           off, as a carried day's is: the same card at the same width, at

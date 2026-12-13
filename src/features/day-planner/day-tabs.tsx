@@ -32,14 +32,9 @@ interface DayTabsProps {
    */
   readonly onAddDay: ((answer: Answer) => void) | null;
   /**
-   * Whether days put on the end, or new dates, are still being saved, a
-   * moment, while which no day is picked up: a swap is sent as the days'
-   * places in the trip, and the server does not have those places yet.
-   */
-  readonly adding: boolean;
-  /**
    * Two days change places, by their places in the strip, each with
-   * everything on it. Null for a reader, who moves nothing.
+   * everything on it: in their new places at once, and answered once the
+   * server has them. Null for a reader, who moves nothing.
    */
   readonly onSwapDays: ((from: number, to: number) => Promise<EditOutcome>) | null;
   /**
@@ -304,7 +299,6 @@ export function DayTabs({
   selectedIndex,
   onSelect,
   onAddDay,
-  adding,
   onSwapDays,
   movingTo,
 }: DayTabsProps) {
@@ -337,22 +331,18 @@ export function DayTabs({
   const dayDrop = useDayDrop();
 
   /**
-   * A day carried onto another, and the two changing places while that is
-   * written. The strip shows them swapped at once; until the answer lands no
-   * other day is picked up, and a refusal is said under the strip, where a
-   * day that could not be added is.
+   * A day carried onto another, and the two changing places: the strip shows
+   * them swapped at once, the next day can be picked up straight away, and a
+   * refusal is said under the strip, where a day that could not be added is.
    */
-  const [swapping, setSwapping] = useState(false);
   const swap = (from: number, to: number): void => {
     if (onSwapDays === null) {
       return;
     }
     setError(null);
     addRefusal.clear();
-    setSwapping(true);
     void onSwapDays(from, to).then((outcome) => {
       setError(outcome.error);
-      setSwapping(false);
     });
   };
   const movable = onSwapDays !== null;
@@ -360,7 +350,7 @@ export function DayTabs({
     list,
     tabs,
     onSwap: movable ? swap : null,
-    ready: !swapping && !adding && days.length > 1 && !dayDrop.carrying,
+    ready: days.length > 1 && !dayDrop.carrying,
   });
   const lifted = carry.lifted;
   /** The day carried, for the picture of it drawn over the page on a desk. */

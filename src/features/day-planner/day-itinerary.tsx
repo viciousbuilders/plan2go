@@ -88,8 +88,6 @@ interface DayItineraryProps {
   readonly onCarry: (stopId: string | null) => void;
   /** The last stop let go on another day, which goes from this one as the stop being carried. */
   readonly sentAway: string | null;
-  /** Whether the day is changing places with another, and waiting on its times for its new date. */
-  readonly rearranging: boolean;
 }
 
 /**
@@ -567,7 +565,6 @@ export function DayItinerary({
   onFindPlace,
   onCarry,
   sentAway,
-  rearranging,
 }: DayItineraryProps) {
   /**
    * The stop being dragged, by its id: the day can be drawn again under it, as
@@ -667,7 +664,7 @@ export function DayItinerary({
 
   const pickUp = (index: number): void => {
     const stop = computed.stops[index];
-    if (rearranging || stop === undefined) {
+    if (stop === undefined) {
       return;
     }
     setDragged(stop.stopId);
@@ -684,7 +681,7 @@ export function DayItinerary({
     const stopId = dragged;
     clearDrag();
     const from = computed.stops.findIndex((stop) => stop.stopId === stopId);
-    if (actions === null || rearranging || stopId === null || from === -1 || from === toIndex) {
+    if (actions === null || stopId === null || from === -1 || from === toIndex) {
       return;
     }
     actions.moveStop({ stopId, toPosition: toIndex }, moves.asked(stopId));
@@ -721,16 +718,10 @@ export function DayItinerary({
         </Fold>
       )}
 
-      {/* Faded whole only while the day changes places with another, when every
-          time on it is the other date's. After any other change, what is still
-          being worked out says so for itself, and the rest is as sure as it was
-          and can go on being changed. */}
-      <div
-        ref={list}
-        data-stop-list
-        className={rearranging ? "opacity-55" : ""}
-        aria-busy={rearranging || waiting !== undefined}
-      >
+      {/* Never faded whole: what is still being worked out says so for
+          itself, and the rest is as sure as it was and can go on being
+          changed. */}
+      <div ref={list} data-stop-list aria-busy={waiting !== undefined}>
         {folding.rows.map(({ key, item: row, fold }) => {
           /* A stop on its way off the day: drawn as it last was, as nothing
              in particular, the pointer and the sheet gone from it, and as
@@ -787,7 +778,7 @@ export function DayItinerary({
                 refused={moves.refused?.stopId === key ? moves.refused.words : null}
                 dragging={key === (going ? sentAway : dragged)}
                 dragOver={!going && overIndex === row.index && overDay === null}
-                aimed={!going && movingTo === row.index && dragged === null && !rearranging}
+                aimed={!going && movingTo === row.index && dragged === null}
                 onDragStart={pickUp}
                 onDragOver={setOverIndex}
                 onDrop={drop}
@@ -813,10 +804,6 @@ export function DayItinerary({
           />
         )}
       </div>
-
-      {rearranging ? (
-        <p className="mt-2 px-[10px] text-micro text-ink-muted">Working out the new times.</p>
-      ) : null}
 
       <EndpointSlot
         key={`end-${day.id}`}

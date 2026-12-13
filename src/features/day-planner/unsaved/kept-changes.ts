@@ -102,6 +102,15 @@ const keptChange = z.discriminatedUnion("kind", [
     dayId: id,
     stopsTakenOff: z.array(id).max(200).readonly(),
   }),
+  z.object({
+    kind: z.literal("swapped"),
+    dayId: id,
+    withDayId: id,
+    from: z.object({
+      day: z.number().int().min(0).max(MAX_TRIP_DAYS - 1),
+      withDay: z.number().int().min(0).max(MAX_TRIP_DAYS - 1),
+    }),
+  }),
 ]);
 
 const kept = z.object({ changes: z.array(keptChange).max(MOST_KEPT) });

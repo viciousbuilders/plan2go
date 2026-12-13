@@ -414,8 +414,9 @@ pointer is over the strip: off it there is no day to swap with. Held near either
 of the strip, level with it, the strip scrolls on under it. Letting go over another day
 swaps the two at once; letting go over its own place or anywhere off the strip, or
 pressing Escape, puts it back. The open day stays open wherever it
-went, and while the swap is written, if it is one of the two, it fades under "Working
-out the new times.", since its times are still the ones worked out for its old date.
+went. The two are in their new places at once, each timed for its new date as far as
+that can be known (see Shown before it is saved), and another day can be picked up
+straight away.
 A swap refused is said under the strip, where a day that could not be added is, and so is
 a stop let go on a day that would not take it. A stop moved along its own day and refused
 goes back, is brought into sight and says why on its own card. Neither is said at the end
@@ -594,8 +595,7 @@ edge, and the one under the finger takes the accent's, only while the finger is 
 the strip. Near either end of the window, level with the strip, the strip scrolls on
 under it. Let go anywhere off the strip, the card goes back.
 A press held and let go without moving chooses nothing and moves nothing. The open day
-stays open wherever it went, faded under "Working out the new times." while the swap is
-written if it is one of the two.
+stays open wherever it went, timed for its new date at once, as on a desk.
 
 Then the day, 16px under the cards, with nothing between them to say what the day comes
 to, as the phone's day design draws it: one column the window's width, with no column
@@ -1124,7 +1124,7 @@ Everything done to what is on a day is on the screen as it is asked for, and sav
 a place added or taken off, its start or its end set or taken off, a stop moved, how a leg
 is travelled, how long a stop lasts, the note on it and when the day leaves. So is a day
 added to the end of the trip, a day moved to another city, the trip's dates, the days they
-take off included, a name given to the trip on a phone's Edit trip, a day started over or
+take off included, a name given to the trip, two days swapped, a day started over or
 deleted, and the trip deleted. Saving takes a quarter of a second, but working out the new
 travel times takes a second or two, and a day that showed nothing until then, or stood
 faded and locked, could not be planned as fast as it can be thought about. What cannot be
@@ -1140,9 +1140,7 @@ too. A place chosen for an end it is already at changes nothing and is not sent.
 A day added is in the strip and opened as the plus is pressed: the day after the last,
 empty, leaving at 09:00 and in the city the last day is in, as the server makes it, and it
 can be planned straight away. The second press of a double press adds no second day, since
-the plus slides along after the day it added. Until the day is saved, a moment, no day is
-picked up to be swapped: a swap is sent as the days' places in the trip, and the server
-has no place for that one yet. New dates hold the days still in the same way. A trip as long as a trip may be says so under the strip at
+the plus slides along after the day it added. A trip as long as a trip may be says so under the strip at
 once, "A trip runs to 365 days at most. Delete a day before adding another.", and nothing
 is sent.
 
@@ -1176,13 +1174,26 @@ and at its place in the trip, and can be planned again straight away. A day dele
 at once with everything on it, and every day after it moves up a place onto the date
 before, its walks and drives exact and its public transport asked about again, as with
 new dates; the day that takes its place is opened, or the one before it when the last
-day went. Until the deletion is saved no day is picked up to be swapped, as for a day
-added. A place open in the sheet on either day goes with it. Either takes off only the
+day went. A place open in the sheet on either day goes with it. Either takes off only the
 stops its question named, as new dates do: a stop put on the day somewhere else
 meanwhile keeps the day as it is, and the change is refused, "Stops were put on this day
 since, so it was not reset. Reset it again to see what comes off." The question has gone
 by then, so a refusal, which brings the day back as it was, is said in the corner, "Day 2
 was not reset" or "Day 2 was not deleted".
+
+Two days swapped in the strip are in each other's places as the day is let go, each on
+the date of its new place, its walks and drives exact and its public transport asked
+about again, as with new dates, and the open day stays open wherever it went. Nothing on
+either is held still meanwhile: a stop on one can be moved, and another day picked up,
+straight away. A swap the server has already, sent twice or caught up with, is not
+swapped back. Refused, the two go back, and why is said under the strip.
+
+A name given to the trip, in its field on a desk as the field is left or Enter is
+pressed, or on a phone's Edit trip, is the trip's at once, however many times it is
+changed while the last is still being saved. An empty name is refused under the field,
+"Give the trip a name.", and nothing is sent; one the server turns away is said in the
+corner, "The trip's name was not changed", the field going back to the name the trip
+has.
 
 The trip deleted goes to the front page as the question is answered, and is deleted on
 the way. Turned away for anything but being gone, too many changes at once or the server
@@ -1210,8 +1221,7 @@ keep, and the room they will take is left empty. When the day ends and when the 
 place could be set out for go the same way, and an end the day did not have, or had at
 another place, has no time there to keep. Nothing moves as the answer lands, and
 nothing is locked meanwhile: no control fades or waits for the last thing done with it,
-and the next change can be made straight after. The whole day is faded, under "Working out the new times.",
-in one case only, when two days change places and every time on it is the other date's.
+and the next change can be made straight after. No day is ever faded whole.
 
 A place opened on a phone says it in words, "Day 1 · working out the times", since the
 day around the stop is not in sight to say why its times no longer stand.
@@ -1260,8 +1270,7 @@ saved whether or not the page is still there.
 
 A change made with the connection down is shown as ever, and kept: it is not taken back,
 and nothing says it was refused. It is sent once the connection is back, which the page
-checks for every few seconds, and the ones made after it follow in order. What waits for
-the server waits for the connection as well, its control busy until then. Every change is
+checks for every few seconds, and the ones made after it follow in order. Every change is
 said as what it comes to, so one that reached the server before the connection went, and
 is sent again because its answer never came back, is made once: a place, or a day added,
 is added once, and two days swapped are not swapped back.
