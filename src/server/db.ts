@@ -1,5 +1,5 @@
 import { PrismaNeon } from "@prisma/adapter-neon";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@/server/generated/prisma/client";
 
 /**
  * The pooled connection string, read here and nowhere else. The schema names

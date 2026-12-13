@@ -16,15 +16,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
+    "db:migrate": "sh prisma/migrate.sh",
     "db:deploy": "sh prisma/deploy.sh",
     "postinstall": "prisma generate"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
     "@neondatabase/serverless": "^1",
-    "@prisma/adapter-neon": "6.19.3",
-    "@prisma/client": "^6.19.1",
+    "@prisma/adapter-neon": "7.10.1",
+    "@prisma/client": "^7.10.1",
     "@sparticuz/chromium": "153.0.0",
     "mcp-handler": "2.5.0",
     "next": "16.5.0",
@@ -42,7 +42,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
-    "prisma": "^6.19.1",
+    "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "typescript": "^6",
     "vitest": "^5.1.2"

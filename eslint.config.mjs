@@ -51,7 +51,7 @@ const dependencyDirection = {
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/server/generated/**"]),
   {
     files: ["**/*.ts", "**/*.tsx", "**/*.mts"],
     plugins: { import: importPlugin },

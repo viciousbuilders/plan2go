@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/server/generated/prisma/client";
 import { z } from "zod";
 import type { LegResolution, TransitRide, TravelMode, TravelRequest } from "@/core/model/leg";
 import { TRANSIT_VEHICLES } from "@/core/model/leg";

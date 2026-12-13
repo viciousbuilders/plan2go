@@ -4,8 +4,8 @@ import type {
   Prisma,
   Stop as StopRow,
   TravelMode as DbTravelMode,
-} from "@prisma/client";
-import { Prisma as PrismaNamespace } from "@prisma/client";
+} from "@/server/generated/prisma/client";
+import { Prisma as PrismaNamespace } from "@/server/generated/prisma/client";
 import { z } from "zod";
 import type { CityColors } from "@/core/model/city-colors";
 import { cityKey, settleCityColors } from "@/core/model/city-colors";
@@ -130,27 +130,14 @@ const CLASH_ATTEMPTS = 3;
 /**
  * What Prisma says of a change that met another made at the same moment: a
  * place in a day already taken, the trip counted on or a row gone since it was
- * read, or the database turning one of the two away.
+ * read, or the database turning one of the two away, which is P2034 for a
+ * deadlock as much as for a write conflict.
  */
 const CLASH_CODES: ReadonlySet<string> = new Set([UNIQUE_CONSTRAINT, "P2025", "P2034"]);
 
-/**
- * Postgres's code for two transactions each waiting on the other, which the
- * database settles by turning one away. It reaches here as the driver's own
- * error, with no code of Prisma's.
- */
-const DEADLOCK = "40P01";
-
 function clashed(error: unknown): boolean {
-  if (error instanceof PrismaNamespace.PrismaClientKnownRequestError) {
-    return CLASH_CODES.has(error.code);
-  }
   return (
-    error instanceof Error &&
-    typeof error.cause === "object" &&
-    error.cause !== null &&
-    "originalCode" in error.cause &&
-    error.cause.originalCode === DEADLOCK
+    error instanceof PrismaNamespace.PrismaClientKnownRequestError && CLASH_CODES.has(error.code)
   );
 }
 

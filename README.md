@@ -92,13 +92,13 @@ Open http://localhost:3000, add a city, and press **Start planning**.
 | `pnpm lint` | Runs ESLint and fails on any warning |
 | `pnpm test` | Runs the Vitest suite once; it needs no database |
 | `pnpm test:watch` | Runs Vitest in watch mode |
-| `pnpm db:generate` | Generates the Prisma client |
-| `pnpm db:migrate --name what-changed` | Makes a change to `prisma/schema.prisma` into a migration and applies it to the database `.env` names |
+| `pnpm db:generate` | Generates the Prisma client into `src/server/generated/prisma`, as `pnpm install` does |
+| `pnpm db:migrate --name what-changed` | Makes a change to `prisma/schema.prisma` into a migration, applies it to the database `.env` names, then generates the client again |
 | `pnpm db:deploy` | Applies the migrations a database does not have yet, then checks it matches the schema |
 
 ## Configuration
 
-One `.env` file at the project root serves both Next.js and the Prisma CLI, which reads only `.env`.
+One `.env` file at the project root serves both Next.js and the Prisma CLI, which `prisma.config.ts` loads it for. A variable already set where a command runs, by Vercel or on the command line, is used before the one in the file.
 
 ```dotenv
 # Neon: the pooled connection string, whose host ends in -pooler
@@ -208,10 +208,12 @@ src/
   app/        routes: the front page, the trip pages, API route handlers, the MCP server, server actions
   features/   the planner: day planner, place search, place details, map, trip settings
   core/       the domain model and the time engine, in plain TypeScript
-  server/     storage, Google calls with their caches and rate limits, PDF printing
+  server/     storage, Google calls with their caches and rate limits, PDF printing, and
+              the Prisma client, generated into server/generated and never committed
   adapters/   Google Places, Routes, Time Zone and Static Maps, and the straight line fallback
   ui/         generic primitives
-prisma/       schema.prisma, the migrations made from it, and deploy.sh, which applies them
+prisma/       schema.prisma, the migrations made from it, migrate.sh, which makes them, and
+              deploy.sh, which applies them; prisma.config.ts beside it tells the CLI where all is
 logo/         the logo and the lockup
 ```
 
@@ -226,7 +228,7 @@ The rules the code keeps, from which way dependencies point to what counts as do
 - **502 from anything using a new table after `pnpm db:migrate`.** A dev server started before the migration still holds the old Prisma client. Restart it.
 - **A production deployment fails with "The database does not match prisma/schema.prisma".** The schema changed without a migration, or the live database was changed by hand, and the build log lists what differs. For a schema change, run `pnpm db:migrate --name what-changed`, commit what it writes, and deploy again.
 - **A production deployment fails with "This database was set up without migrations and differs".** The live database was set up with `pnpm db:push` and is not what the schema says, as the build log lists. Bring it in line once with `DIRECT_URL='<its direct connection string>' pnpm exec prisma db push`, then deploy again. A variable given on the command line is used before the one in `.env`.
-- **A production deployment fails with "Environment variable not found: DIRECT_URL".** Add Neon's direct connection string as `DIRECT_URL` for Production in Vercel, then redeploy.
+- **"Connection url is empty", from a `pnpm db:` command or a production deployment.** `DIRECT_URL` is not set: in `.env` on your machine, or for Production in Vercel. Add Neon's direct connection string there, then run the command again or redeploy.
 - **A production deployment fails on a migration (P3018).** The deployment before keeps running. Take out anything the failed migration left behind, fix it, record it as rolled back with `DIRECT_URL='<the live direct connection string>' pnpm exec prisma migrate resolve --rolled-back <its folder name>`, then deploy again.
 - **"No browser to print with."** The PDF export found no Chrome. Set `PDF_CHROME_PATH`.
 - **An app cannot connect to `http://localhost:3000/api/mcp`.** Apps that call from their maker's servers, such as claude.ai and ChatGPT, cannot reach your machine. Connect them to a deployment, or point an app that connects from your own computer at the local server.

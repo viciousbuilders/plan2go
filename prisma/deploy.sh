@@ -14,8 +14,8 @@ prisma() {
 
 matches_schema() {
   prisma migrate diff \
-    --from-schema-datasource prisma/schema.prisma \
-    --to-schema-datamodel prisma/schema.prisma \
+    --from-config-datasource \
+    --to-schema prisma/schema.prisma \
     --exit-code
 }
 

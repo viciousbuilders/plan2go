@@ -3,21 +3,20 @@
 // The provider is postgresql and stays that way, including in development.
 
 generator client {
-  provider        = "prisma-client-js"
-  /// No native query engine. The default is an 18 MB binary that every cold
-  /// start of a serverless function has to read and wake before the first
-  /// query, and this is the same query planning as a small WebAssembly module
-  /// instead, with the database spoken to by the adapter in src/server/db.ts.
-  engineType      = "client"
+  provider        = "prisma-client"
+  /// Written into the project, on every install and after every migration, and
+  /// never committed. Only src/server imports it.
+  output          = "../src/server/generated/prisma"
+  moduleFormat    = "esm"
   /// A trip is read with its days, its stops and their places in one go. Without
   /// this Prisma asks for each level separately, which is a round trip per level.
   previewFeatures = ["relationJoins"]
 }
 
+/// No addresses here. The app's pooled one is given to the adapter in
+/// src/server/db.ts, and the direct one migrations need is in prisma.config.ts.
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
 }
 
 enum TravelMode {

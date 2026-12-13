@@ -27,3 +27,6 @@ next-env.d.ts
 *.pem
 npm-debug.log*
 .pnpm-debug.log*
+
+# prisma: the client is generated on install (see prisma/schema.prisma)
+/src/server/generated/

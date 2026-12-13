@@ -104,9 +104,15 @@ site read different databases: development the one `.env` names, and a deploymen
 one in its Vercel environment variables. A trip on the live site is not in
 development's, and a write in development stays there, so check a change against a
 trip opened locally, not a live link. The tests read neither, since nothing in them
-touches a database. Credentials live in `.env`, which the Prisma CLI reads and Next.js
-reads as well, so one file serves both. `DATABASE_URL` is the pooled connection and
-`DIRECT_URL` is the direct one that migrations need.
+touches a database. Credentials live in `.env`, which Next.js reads and
+`prisma.config.ts` loads for the Prisma CLI, so one file serves both. `DATABASE_URL`
+is the pooled connection the app uses and `DIRECT_URL` is the direct one that
+migrations need.
+
+The Prisma client is generated into `src/server/generated/prisma`, which is never
+committed: by `pnpm install`, by `pnpm db:migrate`, and by `pnpm db:generate`. Import
+it from `@/server/generated/prisma/client`, and only inside `src/server`, where Prisma's
+types stop at the repository.
 
 Do not create a local database and do not switch the provider to sqlite. Development
 and production run the same dialect.
@@ -132,8 +138,8 @@ pnpm typecheck    # tsc --noEmit
 pnpm lint         # eslint, zero warnings tolerated
 pnpm test         # vitest run
 pnpm test:watch   # vitest
-pnpm db:generate  # prisma generate
-pnpm db:migrate   # prisma migrate dev, a schema change made into a migration and applied
+pnpm db:generate  # prisma generate, into src/server/generated/prisma
+pnpm db:migrate   # prisma/migrate.sh, a schema change made into a migration, applied, client generated
 pnpm db:deploy    # prisma/deploy.sh, pending migrations applied, then the database checked
 ```
 
