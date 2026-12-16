@@ -1121,6 +1121,45 @@ outline and the times move as a way is pressed, since every way's time is on the
 before one is chosen, and nothing in the panel waits. Turned away, the choice goes back
 and why is said under the panel, or under the line once the panel is folded.
 
+## The editing link, kept
+
+A trip the front page has just opened is drawn with one thing over it before
+anything else: **Save your editing link**. There are no accounts, so the link in the
+bar is the only way back to changing the trip, and nothing said so until someone had
+lost one. It is said once, as the trip arrives, while the link is the one in the bar
+and nothing is planned yet. The front page's redirect marks the address `?new`, and
+the planner takes the word back off as it reads it, so the address bookmarked, copied
+or loaded again is the edit link alone and never asks a second time. A trip opened
+another way is not asked about: an assistant opening one is told to hand its links
+over.
+
+It is laid over the page as a question is, a card 400px wide in the middle of the
+page on a desk and a sheet up from the foot under its handle on a phone, coming and
+going on a question's timing. The page behind is dimmed with `ink` at 30 percent and
+not blurred: nothing here is about to be lost, and the blur is kept for the questions
+before what cannot be taken back. It stands over every layer of the page, at 60, the
+search's 50 on a desk included, since it arrives with the page and may be put in the
+document before it. The card itself takes the focus rather than one of its buttons, so
+a screen reader reads its heading and why, and a ring on a button the page opened with
+does not read as a choice already made; the keys then go round inside it until it
+goes.
+
+The heading in the display face at the lead step, and under it why, at the body step
+in `ink-muted`. Then the link as the Share page gives it: "Editing link" over a sunken
+pill with the round button that copies it, the tick in sage for two seconds once it
+has. Under the pill the two other ways to keep it, each with its glyph before it.
+**Email it to yourself**, bold at the body step in `terracotta-700` as a leg's Google
+Maps link is, is a new message in the traveller's own mail app with both links in it
+and nobody filled in, so plan2go never learns where it went. The bookmark is said
+rather than pressed, since only the browser can make one: "Press ⌘D to bookmark this
+page" where the pointer is fine, the keys on a sunken cap in the body face, and Ctrl+D
+off an Apple keyboard; "Bookmark this page from your browser's menu" where it is a
+finger. Then, at the meta step, that anyone with the link can change the trip, and
+where the read only one is. **Done** at the foot is a word, as a question's way out
+is, since none of the ways to keep the link is pressed for the panel to go; Escape
+and a press on the dimmed page put it away too. In a window too short for it, a phone
+on its side, the panel scrolls inside itself, so Done is never out of reach.
+
 ## Shown before it is saved
 
 Everything done to what is on a day is on the screen as it is asked for, and saved after:

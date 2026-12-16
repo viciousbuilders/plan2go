@@ -65,6 +65,7 @@ import { citiesOf } from "@/core/model/day-city";
 import { TripMenu, useMenuPages } from "@/features/trip-settings/trip-menu";
 import { TripExport } from "@/features/day-planner/export/trip-export";
 import { EditTrip } from "@/features/trip-settings/edit-trip";
+import { KeepLink } from "@/features/trip-settings/keep-link";
 import { ShareLinks } from "@/features/trip-settings/share-links";
 import { PlaceSheet, SHEET_REACH } from "@/features/place-details/place-sheet";
 import type { RefusedChange } from "@/features/trip-settings/refused-note";
@@ -84,6 +85,7 @@ import { DAY_FULL_FOR_PLACE, DAY_FULL_FOR_STOP, TRIP_FULL } from "./day-full";
 import { deleteDayAction } from "./delete-day-action";
 import type { DeleteTripAnswer } from "./delete-trip-action";
 import { deleteTripAction } from "./delete-trip-action";
+import { forgetJustOpened } from "./edit/[key]/just-opened";
 import {
   arrangeStopsAction,
   removeStopAction,
@@ -346,6 +348,11 @@ interface TripEditorProps {
    * the authority, so the same one works on any device.
    */
   readonly editKey: string | null;
+  /**
+   * Whether the front page opened the trip a moment ago, when the planner
+   * says first to keep the edit link (see edit/[key]/just-opened.ts).
+   */
+  readonly justOpened: boolean;
   /** How many times the trip had been changed when this page was drawn (see Trip.revision). */
   readonly revision: number;
 }
@@ -369,8 +376,22 @@ export function TripEditor({
   centre,
   cityName,
   editKey,
+  justOpened,
   revision,
 }: TripEditorProps) {
+  /**
+   * Whether to say to keep the edit link, settled by the address the page was
+   * first drawn for. The word goes off the address at once, so the page Next
+   * draws again after a change is for an address without it, and the panel
+   * must not go with it while it is being read.
+   */
+  const [keepLinkSaid] = useState(justOpened && editKey !== null);
+  useEffect(() => {
+    if (justOpened) {
+      forgetJustOpened();
+    }
+  }, [justOpened]);
+
   /**
    * Every change to the trip goes through here, in the order they were made,
    * each shown before it is saved and kept here until the page drawn from it
@@ -2156,6 +2177,12 @@ export function TripEditor({
           setRefused(null);
         }}
       />
+
+      {/* Over everything, once, on a trip the front page has just opened:
+          keep this link, the only way back to changing the trip. */}
+      {keepLinkSaid && editKey !== null ? (
+        <KeepLink slug={slug} editKey={editKey} title={savedTitle} />
+      ) : null}
 
       {/* In a region that is always there, so each new sentence is read out. */}
       <p aria-live="polite" className="sr-only">

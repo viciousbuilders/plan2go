@@ -13,6 +13,11 @@ interface TripPageProps {
    * link and changed only by someone holding the key.
    */
   readonly editKey: string | null;
+  /**
+   * Whether the edit link was opened a moment ago by the front page, when the
+   * planner first says to keep it. Only the edit link's page can say so.
+   */
+  readonly justOpened?: boolean;
 }
 
 /**
@@ -20,7 +25,7 @@ interface TripPageProps {
  * Whichever link it is, the trip was read by the page that owns the link, and
  * this is where its legs are answered and its times worked out.
  */
-export async function TripPage({ trip, editKey }: TripPageProps) {
+export async function TripPage({ trip, editKey, justOpened = false }: TripPageProps) {
   // A new answer is handed back the moment it arrives, with its write started
   // and not waited on: the legs of a day are asked one behind the other, and a
   // write waited on is a round trip added to every leg after it. They are all
@@ -46,6 +51,7 @@ export async function TripPage({ trip, editKey }: TripPageProps) {
         centre={trip.centre}
         cityName={trip.cityName}
         editKey={editKey}
+        justOpened={justOpened}
         revision={trip.revision}
       />
     </>

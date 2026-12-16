@@ -207,6 +207,16 @@ function typingIn(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether a key was pressed in a dialog standing over the whole page, a
+ * question, the export or the link to keep, which keeps the keys until it
+ * goes: "/" taken from one of its buttons left it standing with the cursor
+ * in the search behind it, out of reach of its Escape.
+ */
+function inModal(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[aria-modal="true"]') !== null;
+}
+
+/**
  * Search for a place, and open it to look at before it goes on the day.
  *
  * The bar sits in the top left corner of the map, where a map search belongs,
@@ -444,7 +454,7 @@ export function PlaceSearch({
    */
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent): void => {
-      if (event.key === "/" && !typingIn(event.target)) {
+      if (event.key === "/" && !typingIn(event.target) && !inModal(event.target)) {
         event.preventDefault();
         field.current?.focus();
         return;

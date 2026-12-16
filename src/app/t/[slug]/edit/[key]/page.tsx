@@ -3,6 +3,7 @@ import { checkEditAccess } from "@/server/ownership/edit-access";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { TripPage } from "../../trip-page";
 import { tripBySlug, tripMetadata } from "../../trip-lookup";
+import { JUST_OPENED } from "./just-opened";
 
 export async function generateMetadata({
   params,
@@ -22,10 +23,12 @@ export async function generateMetadata({
  */
 export default async function TripEditPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; key: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { slug, key } = await params;
+  const [{ slug, key }, asked] = await Promise.all([params, searchParams]);
 
   // The check and the read are two round trips to the same database, and the
   // read is of a trip anyone holding the plain link may read anyway, so the
@@ -38,5 +41,7 @@ export default async function TripEditPage({
     notFound();
   }
 
-  return <TripPage trip={trip} editKey={key} />;
+  // Opened from the front page a moment ago, the link exists nowhere else yet,
+  // so the planner first says to keep it (see just-opened.ts).
+  return <TripPage trip={trip} editKey={key} justOpened={JUST_OPENED in asked} />;
 }

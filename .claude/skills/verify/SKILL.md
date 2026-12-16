@@ -50,6 +50,15 @@ It lands on `/t/<slug>/edit/<key>`. The key in the URL is the whole of the edit
 authority, there is no cookie. `/t/<slug>` on its own is the read only share view and
 has no search field.
 
+It lands first on `?new`, which the planner takes straight back off the address, and
+says to keep the link before anything else: `getByRole("dialog", { name: "Save your
+editing link" })`, over the whole page at layer 60 with the focus on its card. Press
+`Done` (or Escape) before driving the planner. The edit link loaded on its own never
+shows it; add `?new` to the address to see it again, by a full load or, as the front
+page arrives, by Next's own navigation, `window.next.router.push(url)` from the read
+only page. Only the second puts it in the document before the planner, which is what
+its layer is for.
+
 Every trip opened this way is a row in development's database, the one `.env` names,
 not the live site's. Delete them when done with
 `db.trip.deleteMany({ where: { slug: { in: [...] } } })`, which cascades.

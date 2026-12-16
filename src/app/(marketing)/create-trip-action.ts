@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
 import { createGoogleTimeZoneProvider } from "@/adapters/time-zone/google-time-zone";
+import { justOpenedPath } from "@/app/t/[slug]/edit/[key]/just-opened";
 import { prepareCitiesToVisit } from "@/server/places/cities-to-visit";
 import { googleMapsApiKey } from "@/server/places/google-key";
 import { placeDetailsFor } from "@/server/places/place-details";
@@ -85,6 +86,7 @@ export async function createTripAction(
   after(() => prepareCitiesToVisit(asked, stop.cityPlaceId, places));
 
   // Straight to the edit link: this is the one moment the key exists in the
-  // clear, and the trip is unreachable for editing without it.
-  redirect(`/t/${opened.slug}/edit/${opened.editKey}`);
+  // clear, and the trip is unreachable for editing without it. Marked as just
+  // opened, so the planner says to keep the link before anything else.
+  redirect(justOpenedPath(opened.slug, opened.editKey));
 }

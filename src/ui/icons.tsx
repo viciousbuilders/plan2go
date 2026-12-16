@@ -643,6 +643,25 @@ export function CopyIcon(props: IconProps) {
   );
 }
 
+/** An envelope: something sent to an inbox, one's own included. */
+export function MailIcon(props: IconProps) {
+  return (
+    <Glyph {...props}>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="m22 7-8.99 5.73a2 2 0 0 1-2.02 0L2 7" />
+    </Glyph>
+  );
+}
+
+/** A bookmark's ribbon: a page kept in the browser to come back to. */
+export function BookmarkIcon(props: IconProps) {
+  return (
+    <Glyph {...props}>
+      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+    </Glyph>
+  );
+}
+
 /** A closed book: somebody else's guide to the same thing. */
 export function BookIcon(props: IconProps) {
   return (

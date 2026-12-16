@@ -1,41 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CheckIcon, CopyIcon, LinkIcon } from "@/ui/icons";
+import { LinkIcon } from "@/ui/icons";
 import { MENU_ITEM } from "@/ui/menu";
+import { LinkPill, useCopying } from "./link-pill";
 import { SheetRow } from "./sheet-row";
 import { MenuPageRow } from "./trip-menu";
-
-/**
- * The round button at the end of the pill that copies its link, drawn as the
- * starter page's copy boxes draw theirs: a pair of sheets in the accent, on
- * the accent's lightest tint under the pointer, and a tick in sage for a
- * moment once it has copied. On a phone it answers a finger over the room
- * round it, out to forty, and is drawn no larger.
- */
-const COPY =
-  "relative grid size-8 shrink-0 place-items-center rounded-pill hover:bg-terracotta-100 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:before:absolute max-lg:before:-inset-1";
-
-/**
- * The link and the button that copies it share one sunken pill, so the two
- * read as one thing: this link, and the way to take it. The link is readable and
- * selectable rather than hidden behind the button, so a browser with no
- * clipboard to write to still hands it over.
- */
-const LINK_PILL = "mt-[5px] flex items-center gap-1 rounded-pill bg-paper-sunken py-[3px] pr-[3px] pl-3";
-
-/**
- * The field fills the height of the pill rather than the height of its own
- * text. Padded to its words it came to twenty-two pixels, and a pointer
- * target may not be under twenty-four; stretched, it is the thirty-two the
- * copy button beside it makes the pill, so the whole pill is the target and
- * nothing grew to make it one.
- */
-// `outline-none` sets the outline's style to none for every state, the
-// keyboard's included, so the ring says solid again for itself; without it
-// the ring had its width, offset and colour and was never drawn.
-const LINK_FIELD =
-  "min-w-0 flex-1 self-stretch truncate bg-transparent text-small/none text-ink-muted outline-none focus-visible:rounded-[4px] focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-terracotta";
 
 /**
  * Which link, over its pill: the interface's own tier, in bold, as a label
@@ -43,9 +12,6 @@ const LINK_FIELD =
  * two are one thing; ten between one block and the next.
  */
 const LABEL = "mt-[10px] text-small/none font-semibold text-ink";
-
-/** Long enough to read, short enough that the panel is not left saying it. */
-const COPIED_MS = 2000;
 
 type Which = "view" | "edit";
 
@@ -66,8 +32,7 @@ interface ShareLinksProps {
  * being quietly copied.
  */
 function SharePage({ slug, editKey }: ShareLinksProps) {
-  const [copied, setCopied] = useState<Which | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { copied, failed, copy } = useCopying<Which>();
 
   /**
    * Where the page is served from is only knowable in the browser, and this
@@ -78,69 +43,27 @@ function SharePage({ slug, editKey }: ShareLinksProps) {
   const viewUrl = `${origin}/t/${slug}`;
   const editUrl = `${viewUrl}/edit/${editKey}`;
 
-  useEffect(() => {
-    if (copied === null) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setCopied(null);
-    }, COPIED_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [copied]);
-
-  const copy = (which: Which, url: string): void => {
-    void navigator.clipboard.writeText(url).then(
-      () => {
-        setFailed(false);
-        setCopied(which);
-      },
-      () => {
-        // A page served over plain http has no clipboard to write to. The field
-        // beside the button is the answer there, so nothing is lost.
-        setCopied(null);
-        setFailed(true);
-      },
-    );
-  };
-
-  const link = (which: Which, label: string, url: string) => (
-    <div className={LINK_PILL}>
-      <input
-        readOnly
-        value={url}
-        aria-label={label}
-        onFocus={(event) => {
-          event.target.select();
-        }}
-        className={LINK_FIELD}
-      />
-      <button
-        type="button"
-        onClick={() => {
-          copy(which, url);
-        }}
-        aria-label={`Copy the ${label.toLowerCase()}`}
-        title={copied === which ? "Copied" : "Copy"}
-        className={`${COPY} ${copied === which ? "text-sage-800" : "text-terracotta-700"}`}
-      >
-        {copied === which ? (
-          <CheckIcon size={18} strokeWidth={2.75} />
-        ) : (
-          <CopyIcon size={18} strokeWidth={2.75} />
-        )}
-      </button>
-    </div>
-  );
-
   return (
     <>
       <p className={LABEL}>Read only</p>
-      {link("view", "Read only link", viewUrl)}
+      <LinkPill
+        label="Read only link"
+        url={viewUrl}
+        copied={copied === "view"}
+        onCopy={() => {
+          copy("view", viewUrl);
+        }}
+      />
 
       <p className={LABEL}>Editing</p>
-      {link("edit", "Editing link", editUrl)}
+      <LinkPill
+        label="Editing link"
+        url={editUrl}
+        copied={copied === "edit"}
+        onCopy={() => {
+          copy("edit", editUrl);
+        }}
+      />
 
       {failed ? (
         <p className="mt-3 text-meta/none text-ink-muted">

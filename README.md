@@ -28,6 +28,7 @@ plan2go is for planning a holiday in a city you have never been to and cannot ju
 - **Conflicts named with their numbers.** "Fish Market closes at 16:00 and you arrive at 16:30", rather than a warning icon.
 - **Days you can rearrange.** Drag stops into a new order or onto another day, drag a whole day onto another to swap the two, reset a day or delete it, set the time at each place and when the day leaves, add notes, move a day to another city, and start or end a day at a hotel, station or airport.
 - **The trip's own clock.** Times are kept in the trip's time zone, across midnight and daylight saving changes.
+- **Keeping the editing link.** A new trip opens by asking to keep its editing link, the only way back to changing it: copy it, email it to yourself, or bookmark it.
 - **Sharing.** A read-only link for everyone going, and a PDF with a cover page, a route map for each day, the travel between stops and pages for notes, on A4 or A5, in colour or black and white.
 - **Planning with an AI assistant.** An MCP server lets an assistant open a trip, find places, rework the days and read back every time and conflict, from any app that can connect to one. See [Plan with an AI assistant](#plan-with-an-ai-assistant).
 - **Changes as they happen.** A trip open in the planner or on its read-only link shows changes made somewhere else within seconds: in another window, by someone else holding the link, or by an AI assistant working on it.
