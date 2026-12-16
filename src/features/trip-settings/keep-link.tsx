@@ -2,25 +2,18 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { EmailLinkAnswer } from "@/server/email/email-edit-link";
 import { BookmarkIcon, MailIcon } from "@/ui/icons";
 import { keepTabInside } from "@/ui/keep-tab-inside";
 import { useHydrated } from "@/ui/use-hydrated";
 import "@/ui/phone-sheet.css";
 import "@/ui/confirm-dialog.css";
+import { EMAIL_WAY, EmailLinkForm } from "./email-link-form";
 import { bookmarkKeys, emailToSelfHref } from "./keep-link-text";
 import { LinkPill, useCopying } from "./link-pill";
 
 /** Over the pill, as the Share page names its links: bold, at the interface's own step. */
 const LABEL = "mt-4 text-small/none font-semibold text-ink";
-
-/**
- * Sending it is a link in the accent, drawn as a leg's Google Maps link is:
- * bold at the body step, a step darker under the pointer, with its glyph
- * before it. As tall as a pointer's least target on a desk and a finger's on
- * a phone.
- */
-const EMAIL =
-  "flex min-h-6 items-center gap-2 self-start rounded-pill text-body/none font-semibold text-terracotta-700 hover:text-terracotta-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta max-lg:min-h-10";
 
 /**
  * Bookmarking is the browser's to do, so it is said rather than pressed, its
@@ -45,8 +38,13 @@ const DONE =
 interface KeepLinkProps {
   readonly slug: string;
   readonly editKey: string;
-  /** What the trip is called, for the email's subject. */
+  /** What the trip is called, for the subject of an email written in one's own mail app. */
   readonly title: string;
+  /**
+   * Sends the link from plan2go to an address typed for it, or null where
+   * sending is not switched on, when the link opens one's own mail app instead.
+   */
+  readonly onEmail: ((address: string) => Promise<EmailLinkAnswer>) | null;
 }
 
 /**
@@ -57,10 +55,11 @@ interface KeepLinkProps {
  * and nothing has been lost yet.
  *
  * The link in its pill with the button that copies it, as the Share page has
- * it, then the two other ways to keep it: an email to oneself, a new message
- * in one's own mail app with the link in it, and a bookmark, whose keys are
- * named where there is a keyboard to press them on and the browser's menu
- * where there is a finger instead.
+ * it, then the two other ways to keep it: an email to oneself, sent by plan2go
+ * to an address typed for it (or, where sending is not switched on, a new
+ * message in one's own mail app with the link in it), and a bookmark, whose
+ * keys are named where there is a keyboard to press them on and the browser's
+ * menu where there is a finger instead.
  *
  * Laid over the page as a question is, in the middle of it on a desk and as a
  * sheet up from the foot on a phone, coming and going as one does, with the
@@ -72,7 +71,7 @@ interface KeepLinkProps {
  * Drawn once the page is in a browser, which alone knows the address it is
  * read at and can lay anything over the page.
  */
-export function KeepLink({ slug, editKey, title }: KeepLinkProps) {
+export function KeepLink({ slug, editKey, title, onEmail }: KeepLinkProps) {
   const browser = useHydrated();
   const [open, setOpen] = useState(true);
   /** Drawn: being said, or put away and on its way out. */
@@ -185,10 +184,14 @@ export function KeepLink({ slug, editKey, title }: KeepLinkProps) {
         ) : null}
 
         <div className="mt-3 flex flex-col gap-1">
-          <a href={emailToSelfHref({ title, editUrl, viewUrl })} className={EMAIL}>
-            <MailIcon size={16} strokeWidth={2.4} className="shrink-0" />
-            Email it to yourself
-          </a>
+          {onEmail === null ? (
+            <a href={emailToSelfHref({ title, editUrl, viewUrl })} className={EMAIL_WAY}>
+              <MailIcon size={16} strokeWidth={2.4} className="shrink-0" />
+              Email it to yourself
+            </a>
+          ) : (
+            <EmailLinkForm onEmail={onEmail} />
+          )}
           <p className={`${SAID} pointer-coarse:hidden`}>
             <BookmarkIcon size={16} strokeWidth={2.4} className="mt-px shrink-0" />
             <span>

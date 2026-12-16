@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Credit } from "@/ui/credit";
+import { SITE_DESCRIPTION } from "./site-description";
 
 /**
  * The public face of the site: everything a person sees before they have a
  * trip. It owns the page shell and the footer, so a second page out here
  * inherits both instead of copying them.
  */
-const DESCRIPTION =
-  "Plan a multi-day trip, see how far apart the places really are, and see how long a day actually takes. No account needed.";
-
 /**
  * What a link to the front door unfolds into when it is pasted into a
  * message: the picture beside this file, opengraph-image.png, over the name
@@ -21,8 +19,8 @@ export const metadata: Metadata = {
   // What the browser's tab says, and the line a search result is headed by:
   // the name, and what it is for someone who has never heard of it.
   title: "plan2go: plan a multi-day trip with real travel times",
-  description: DESCRIPTION,
-  openGraph: { type: "website", url: "/", title: "plan2go", description: DESCRIPTION },
+  description: SITE_DESCRIPTION,
+  openGraph: { type: "website", url: "/", title: "plan2go", description: SITE_DESCRIPTION },
   twitter: { card: "summary_large_image" },
 };
 

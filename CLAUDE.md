@@ -15,7 +15,9 @@ link alone is the read only view. A second random key, in the edit link
 `/t/[slug]/edit/[key]`, authorises mutations. Storage keeps only its hash, and nothing
 is kept in a cookie or anywhere else in the browser: whoever holds the edit link holds
 the trip, on any device. `Trip.userId` is nullable and stays that way until accounts
-exist.
+exist. An email address typed to have a new trip's edit link sent to it is used for
+that one email, through Resend (`src/server/email`), and is never written to the
+database, a log or an alert.
 
 **The front door.** `/` is the page in `src/app/(marketing)`: the city the trip is in,
 and its first and last day. The city is the trip's own and sets its time zone.

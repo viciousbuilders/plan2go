@@ -1,5 +1,6 @@
 import type { Trip } from "@/core/model/trip";
 import { computeTrip } from "@/features/day-planner/compute-trip";
+import { emailSettings } from "@/server/email/send-email";
 import { legWrites } from "@/server/travel/leg-cache";
 import { TripEditor } from "./trip-editor";
 import { tripTravelProvider } from "./travel";
@@ -52,6 +53,7 @@ export async function TripPage({ trip, editKey, justOpened = false }: TripPagePr
         cityName={trip.cityName}
         editKey={editKey}
         justOpened={justOpened}
+        canEmailLink={emailSettings() !== null}
         revision={trip.revision}
       />
     </>

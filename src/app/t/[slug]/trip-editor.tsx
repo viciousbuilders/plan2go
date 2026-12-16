@@ -86,6 +86,7 @@ import { deleteDayAction } from "./delete-day-action";
 import type { DeleteTripAnswer } from "./delete-trip-action";
 import { deleteTripAction } from "./delete-trip-action";
 import { forgetJustOpened } from "./edit/[key]/just-opened";
+import { emailLinkAction } from "./email-link-action";
 import {
   arrangeStopsAction,
   removeStopAction,
@@ -353,6 +354,11 @@ interface TripEditorProps {
    * says first to keep the edit link (see edit/[key]/just-opened.ts).
    */
   readonly justOpened: boolean;
+  /**
+   * Whether this deployment can email the edit link from itself, with an
+   * email service set up for it; without one, a link opens one's own mail app.
+   */
+  readonly canEmailLink: boolean;
   /** How many times the trip had been changed when this page was drawn (see Trip.revision). */
   readonly revision: number;
 }
@@ -377,6 +383,7 @@ export function TripEditor({
   cityName,
   editKey,
   justOpened,
+  canEmailLink,
   revision,
 }: TripEditorProps) {
   /**
@@ -2181,7 +2188,14 @@ export function TripEditor({
       {/* Over everything, once, on a trip the front page has just opened:
           keep this link, the only way back to changing the trip. */}
       {keepLinkSaid && editKey !== null ? (
-        <KeepLink slug={slug} editKey={editKey} title={savedTitle} />
+        <KeepLink
+          slug={slug}
+          editKey={editKey}
+          title={savedTitle}
+          onEmail={
+            canEmailLink ? (address) => emailLinkAction({ slug, editKey, address }) : null
+          }
+        />
       ) : null}
 
       {/* In a region that is always there, so each new sentence is read out. */}

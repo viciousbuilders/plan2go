@@ -15,8 +15,23 @@ export async function consumeRateLimit(
   policy: RateLimitPolicy,
   now: Date = new Date(),
 ): Promise<RateLimitDecision> {
+  return consumeLimitFor(countedAs(clientAddress(headers)), route, policy, now);
+}
+
+/**
+ * The same count for a caller named some other way than by its address, as
+ * "trip <slug>" for what one trip may ask for whoever asks. The name is kept
+ * hashed with the deployment's secret, as an address is, so what was counted
+ * cannot be read back out of the table.
+ */
+export async function consumeLimitFor(
+  caller: string,
+  route: string,
+  policy: RateLimitPolicy,
+  now: Date = new Date(),
+): Promise<RateLimitDecision> {
   const windowStart = windowStartFor(now, policy);
-  const clientKey = clientKeyFor(countedAs(clientAddress(headers)), deploymentSecret());
+  const clientKey = clientKeyFor(caller, deploymentSecret());
 
   const counted = await db.rateLimit.upsert({
     where: { clientKey_route_windowStart: { clientKey, route, windowStart } },

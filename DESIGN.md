@@ -1149,8 +1149,16 @@ in `ink-muted`. Then the link as the Share page gives it: "Editing link" over a 
 pill with the round button that copies it, the tick in sage for two seconds once it
 has. Under the pill the two other ways to keep it, each with its glyph before it.
 **Email it to yourself**, bold at the body step in `terracotta-700` as a leg's Google
-Maps link is, is a new message in the traveller's own mail app with both links in it
-and nobody filled in, so plan2go never learns where it went. The bookmark is said
+Maps link is, unfolds as it is pressed into "Your email address" over a sunken pill
+like the link's, the field at the small step (16px on a phone, under which a phone's
+browser zooms into a field) and at the pill's end **Send** on the accent's solid pill,
+which says "Sending" while it goes. plan2go then sends both links to that address, and
+keeps the address nowhere. Sent, the form gives way to a tick in sage 800 and "Sent to
+the address, and to look in spam if it is not there", which takes the focus; a refusal
+is said under the field at the meta step in `terracotta-800`, the field taking the focus
+back with what was typed still in it. Folded, the panel is no taller for whoever copies
+the link instead. Where no email service is set up, the same words open a new message
+in the traveller's own mail app, with both links in it and nobody filled in. The bookmark is said
 rather than pressed, since only the browser can make one: "Press ⌘D to bookmark this
 page" where the pointer is fine, the keys on a sunken cap in the body face, and Ctrl+D
 off an Apple keyboard; "Bookmark this page from your browser's menu" where it is a

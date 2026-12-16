@@ -10,6 +10,7 @@ const DESCRIPTION = "What plan2go keeps, who can see it, and how to have it dele
 export const metadata: Metadata = {
   title: `${TITLE} | plan2go`,
   description: DESCRIPTION,
+  alternates: { canonical: "/privacy" },
   openGraph: { type: "website", url: "/privacy", title: TITLE, description: DESCRIPTION },
 };
 
@@ -62,7 +63,8 @@ export default function PrivacyPage() {
         <p>
           Whatever you put in it: its name, dates and cities, the places on each day with their
           addresses, where each day starts and ends, and your times and notes. Nothing asks for
-          your name, your email address or a password.
+          your name or a password, and your email address only if you ask for a trip&apos;s
+          editing link to be emailed to you.
         </p>
       </Section>
 
@@ -94,6 +96,15 @@ export default function PrivacyPage() {
           internet address they come from. The address is scrambled before it is stored, and the
           count is deleted within two days. Vercel, which hosts plan2go, keeps records of requests
           of its own.
+        </p>
+      </Section>
+
+      <Section title="Your email address">
+        <p>
+          When a trip is new, plan2go offers to email you its editing link. If you type your
+          address for that, it is used to send that one email and is not kept by plan2go. The
+          email is sent by Resend, which keeps a record of it, your address included, for 30
+          days.
         </p>
       </Section>
 
@@ -163,7 +174,7 @@ export default function PrivacyPage() {
           </a>
           .
         </p>
-        <p className="mt-4 text-[14px]">Last changed on 11 December 2026.</p>
+        <p className="mt-4 text-[14px]">Last changed on 16 December 2026.</p>
       </Section>
     </div>
   );

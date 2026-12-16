@@ -1,8 +1,55 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 // Imported rather than served from public/, so Next sizes and hashes it.
 import lockup from "../../../logo/logo-text.png";
+import { LIVE_ORIGIN } from "../live-origin";
 import { AiBox } from "./ai-box";
 import { CreateTripForm } from "./create-trip-form";
+import { SITE_DESCRIPTION } from "./site-description";
+
+/**
+ * The one address the front page goes by in a search. The page is served the
+ * same with `?client=` after it, once for each AI app the setup dialog has
+ * steps for, and a search engine that found those would otherwise list the
+ * same page under each of them.
+ */
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+/**
+ * What the site is, told to search engines as data rather than left to them
+ * to read off the page: its name, the other ways people write it, which
+ * Google takes from this as the names a site goes by, and what it does.
+ * Written once into the page and never shown.
+ */
+const ABOUT_THE_SITE = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${LIVE_ORIGIN}/#site`,
+      name: "plan2go",
+      alternateName: ["Plan 2 Go", "Plan to Go"],
+      url: `${LIVE_ORIGIN}/`,
+    },
+    {
+      "@type": "WebApplication",
+      name: "plan2go",
+      url: `${LIVE_ORIGIN}/`,
+      description: SITE_DESCRIPTION,
+      applicationCategory: "TravelApplication",
+      operatingSystem: "Any",
+      featureList: [
+        "Plan a trip day by day, in one city or several",
+        "Real travel times between places, walking, driving and by public transport",
+        "Opening hours checked against when you arrive",
+        "Share a read-only link with the people you travel with",
+        "Export the trip as a PDF to print or send",
+        "Plan it with an AI assistant such as Claude or ChatGPT",
+        "No account needed",
+      ],
+    },
+  ],
+};
 
 /**
  * Built once and served as it is, from the edge nearest the reader, rather
@@ -32,6 +79,14 @@ export default function MarketingPage() {
      * than piled under it.
      */
     <div className="grid items-start gap-14 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))]">
+      {/* As Next's guide gives it, with "<" escaped so nothing in the data
+          could close the script early. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(ABOUT_THE_SITE).replace(/</g, "\\u003c"),
+        }}
+      />
       <div className="flex flex-col gap-[26px] pt-[6px]">
         <Image
           src={lockup}

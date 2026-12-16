@@ -28,7 +28,7 @@ plan2go is for planning a holiday in a city you have never been to and cannot ju
 - **Conflicts named with their numbers.** "Fish Market closes at 16:00 and you arrive at 16:30", rather than a warning icon.
 - **Days you can rearrange.** Drag stops into a new order or onto another day, drag a whole day onto another to swap the two, reset a day or delete it, set the time at each place and when the day leaves, add notes, move a day to another city, and start or end a day at a hotel, station or airport.
 - **The trip's own clock.** Times are kept in the trip's time zone, across midnight and daylight saving changes.
-- **Keeping the editing link.** A new trip opens by asking to keep its editing link, the only way back to changing it: copy it, email it to yourself, or bookmark it.
+- **Keeping the editing link.** A new trip opens by asking to keep its editing link, the only way back to changing it: copy it, have plan2go email it to you, or bookmark it.
 - **Sharing.** A read-only link for everyone going, and a PDF with a cover page, a route map for each day, the travel between stops and pages for notes, on A4 or A5, in colour or black and white.
 - **Planning with an AI assistant.** An MCP server lets an assistant open a trip, find places, rework the days and read back every time and conflict, from any app that can connect to one. See [Plan with an AI assistant](#plan-with-an-ai-assistant).
 - **Changes as they happen.** A trip open in the planner or on its read-only link shows changes made somewhere else within seconds: in another window, by someone else holding the link, or by an AI assistant working on it.
@@ -116,6 +116,9 @@ NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY="..."
 # CRON_SECRET="..."
 # Optional, on the live site: a Discord webhook to be told on when something fails
 # ALERT_WEBHOOK_URL="https://discord.com/api/webhooks/..."
+# Optional: Resend, for plan2go to email a new trip's editing link to whoever asks
+# RESEND_API_KEY="re_..."
+# EMAIL_FROM="plan2go <links@your-domain>"
 ```
 
 | Variable | Required | Used for |
@@ -127,6 +130,8 @@ NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY="..."
 | `PDF_CHROME_PATH` | No | The browser the PDF export prints with in development. Unset, it is the Chrome in `/Applications` on a Mac and the packed Chromium on Linux. |
 | `CRON_SECRET` | On the live site | The daily clean-up, which deletes stored answers past their time. Any long random string of letters and numbers; `openssl rand -hex 32` makes one. Without it nothing is ever deleted, and the privacy page says it is. |
 | `ALERT_WEBHOOK_URL` | No | A Discord channel's webhook, told once an hour about anything that is failing: exports, Google lookups, the clean-up, or an error nothing caught. Without it a failure is only in the function log. |
+| `RESEND_API_KEY` | No | A [Resend](https://resend.com) key with sending access, for plan2go to email a new trip's editing link to an address typed for it. Without it, or without `EMAIL_FROM`, "Email it to yourself" opens the reader's own mail app instead. See [Emailing the editing link](#emailing-the-editing-link). |
+| `EMAIL_FROM` | With `RESEND_API_KEY` | Who that email is from, as `plan2go <links@your-domain>`, on a domain verified in Resend. |
 
 ### Google Maps Platform
 
@@ -143,12 +148,22 @@ Enable the five APIs below in your Google Cloud project, then create two API key
 ## Deploy to Vercel
 
 1. Import the repository in [Vercel](https://vercel.com). The framework, Node 24 and pnpm are picked up from the project, and `vercel.json` runs the functions in Sydney (`syd1`).
-2. Add `DATABASE_URL`, `DIRECT_URL`, `GOOGLE_MAPS_API_KEY` and `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` for Production and Preview, and `CRON_SECRET`, with `ALERT_WEBHOOK_URL` if you want to be told, for Production.
+2. Add `DATABASE_URL`, `DIRECT_URL`, `GOOGLE_MAPS_API_KEY` and `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` for Production and Preview, and `CRON_SECRET`, with `ALERT_WEBHOOK_URL` if you want to be told and `RESEND_API_KEY` and `EMAIL_FROM` if plan2go is to email links, for Production.
 3. Add the production domain to the browser key's websites in Google Cloud.
 4. Deploy.
 
 > [!IMPORTANT]
 > A deployment keeps the variables it was built with, and the browser key is written into its bundle, so redeploy after changing one. A build reaches the database only to apply migrations, through `DIRECT_URL` on a production deployment, so a missing `DATABASE_URL` builds cleanly and then fails on the first trip page.
+
+### Emailing the editing link
+
+A new trip opens with a panel saying to keep its editing link. With Resend set up, "Email it to yourself" there takes an address and plan2go sends the link to it; without, it opens the reader's own mail app with the link written in.
+
+1. Make a [Resend](https://resend.com) account, and add the domain the email is to come from under Domains. Put the records it gives into the domain's DNS, and wait for it to say Verified. Until then Resend only sends to the account's own address.
+2. Make an API key with sending access only.
+3. Add `RESEND_API_KEY` and `EMAIL_FROM` for Production in Vercel, `EMAIL_FROM` as `plan2go <links@your-domain>` on the verified domain, then redeploy.
+
+The address is used for that one email and is not stored or logged by plan2go; Resend keeps a record of the email for 30 days, which `/privacy` says. One connection may send 5 an hour and one trip 3 a day, and Resend's free plan sends 100 a day and 3,000 a month. A refusal from Resend is reported to `ALERT_WEBHOOK_URL` as "Emailing an editing link failed", with no address in it.
 
 > [!NOTE]
 > The PDF export, `/api/export`, starts a Chromium inside the function and prints `/t/<slug>/print` from the same deployment. It is allowed 60 seconds and needs about 1 GB of memory, which a standard Vercel function has. A Preview deployment behind Vercel Authentication cannot export, because that browser is turned away like any other visitor.
