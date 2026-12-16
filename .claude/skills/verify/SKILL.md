@@ -79,9 +79,13 @@ live origin, so fetch that path from localhost to see a local build's. The colum
 aligned along their tops. Under the pair, past a hairline, is
 "What plan2go does" (`what-it-does.tsx`, an `h2` with six `h3` lines, each with a glyph
 on a `terracotta-200` disc), in the pair's own two columns, so each line stands under
-the column over it and they stack where the pair does. The whole is centred in the
-window where it fits, as on 1920 by 1080, and scrolls where it does not: on a desk the
-first screen is the pair with the section's heading coming in at its foot. "Made with
+the column over it and they stack where the pair does. From 1024px wide the pair is the
+first screen on its own, centred in the window, as far under it as over it (324px each
+at 1920 by 1080), and the section's hairline starts 56px under the window's foot, so
+it is seen only once the page is scrolled. Measure that from the grid's two children,
+not the grid, whose own box runs to the foot. A window too short to centre the pair,
+as 1280 by 500, keeps it 48px from the top, as before. Narrower, the section follows
+the pair straight on, its heading coming in at a tablet's first screen. "Made with
 ♥ by viciousbuilders" is centred in a `paper-sunken` band at the foot, the heart and the
 linked name in `terracotta-700`.
 Baloo 2 sets the headline, the section's heading, the button, the dialog's heading and

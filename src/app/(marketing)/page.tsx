@@ -72,10 +72,17 @@ export default function MarketingPage() {
      * a column wider than its room and the page pushed sideways.
      *
      * Aligned along their tops, as the canvas has them: the lockup sits level
-     * with the top of the card, and the words hang from it. The pair as a whole
-     * is centred in the page by the layout around it, so what is left over
-     * below the shorter column is shared out above and beneath the pair rather
-     * than piled under it.
+     * with the top of the card, and the words hang from it.
+     *
+     * On a desk, 1024px wide and up, the pair is the first screen and nothing
+     * else: at least the window's height less the 3rem the layout keeps over
+     * it, with 3rem under it as well, and centred in what is left, so it
+     * stands in the middle of the window and what plan2go does starts under
+     * its foot, there once the page is scrolled rather than peeking in as it
+     * opens. Measured against the window with a browser's bars out, so bars
+     * folding away as a tablet scrolls do not push the section down. A window
+     * too short for the pair gives it its own height, from the same top.
+     * Narrower, the section follows straight on from the pair, as it did.
      */
     <>
       {/* As Next's guide gives it, with "<" escaped so nothing in the data
@@ -86,7 +93,7 @@ export default function MarketingPage() {
           __html: JSON.stringify(ABOUT_THE_SITE).replace(/</g, "\\u003c"),
         }}
       />
-      <div className="grid items-start gap-14 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))]">
+      <div className="grid items-start gap-14 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))] lg:min-h-[calc(100svh-3rem)] lg:content-center lg:pb-12">
       <div className="flex flex-col gap-[26px] pt-[6px]">
         <Image
           src={lockup}
