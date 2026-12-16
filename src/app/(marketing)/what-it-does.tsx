@@ -1,4 +1,5 @@
 import { CalendarIcon, ClockIcon, FileDownIcon, GlobeIcon, LinkIcon, RouteIcon } from "@/ui/icons";
+import { RevealOnScroll } from "./reveal-on-scroll";
 
 /**
  * What the planner does, each in the words somebody planning a trip would use
@@ -47,34 +48,41 @@ export const FEATURES = [
  * Its two columns are the pair's above it, the same 300px at least and the
  * same 56px apart, so each line stands under the column over it, and they
  * become one column where the pair does.
+ *
+ * On a desk, where it starts under the window's foot, its heading and then
+ * its lines fade in as it is scrolled to (reveal-on-scroll.tsx). The hairline
+ * over it is there from the start, so the page is seen to go on.
  */
 export function WhatItDoes() {
   return (
     <section aria-labelledby="what-it-does" className="mt-14 border-t border-rule pt-10">
-      <h2
-        id="what-it-does"
-        className="font-display text-[clamp(22px,2.2vw,28px)] leading-[1.2] font-semibold tracking-[-0.01em] text-ink"
-      >
-        What plan2go does
-      </h2>
-      <ul className="mt-7 grid gap-x-14 gap-y-7 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))]">
-        {FEATURES.map(({ Icon, title, line }) => (
-          <li key={title} className="flex items-start gap-4">
-            {/* Its middle level with the middle of the title's line, 21px
-                tall, rather than its top with the title's top. */}
-            <span
-              aria-hidden="true"
-              className="-mt-2 grid size-9 shrink-0 place-items-center rounded-pill bg-terracotta-200 text-terracotta-800"
-            >
-              <Icon size={17} strokeWidth={2.75} />
-            </span>
-            <div className="min-w-0">
-              <h3 className="text-[16px] leading-[1.3] font-semibold text-ink">{title}</h3>
-              <p className="mt-1 text-[15px] leading-[1.55] text-pretty text-ink-muted">{line}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <RevealOnScroll>
+        <h2
+          id="what-it-does"
+          data-reveal-item
+          className="font-display text-[clamp(22px,2.2vw,28px)] leading-[1.2] font-semibold tracking-[-0.01em] text-ink"
+        >
+          What plan2go does
+        </h2>
+        <ul className="mt-7 grid gap-x-14 gap-y-7 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))]">
+          {FEATURES.map(({ Icon, title, line }) => (
+            <li key={title} data-reveal-item className="flex items-start gap-4">
+              {/* Its middle level with the middle of the title's line, 21px
+                  tall, rather than its top with the title's top. */}
+              <span
+                aria-hidden="true"
+                className="-mt-2 grid size-9 shrink-0 place-items-center rounded-pill bg-terracotta-200 text-terracotta-800"
+              >
+                <Icon size={17} strokeWidth={2.75} />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-[16px] leading-[1.3] font-semibold text-ink">{title}</h3>
+                <p className="mt-1 text-[15px] leading-[1.55] text-pretty text-ink-muted">{line}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </RevealOnScroll>
     </section>
   );
 }

@@ -85,7 +85,14 @@ at 1920 by 1080), and the section's hairline starts 56px under the window's foot
 it is seen only once the page is scrolled. Measure that from the grid's two children,
 not the grid, whose own box runs to the foot. A window too short to centre the pair,
 as 1280 by 500, keeps it 48px from the top, as before. Narrower, the section follows
-the pair straight on, its heading coming in at a tablet's first screen. "Made with
+the pair straight on, its heading coming in at a tablet's first screen. From 1024px the
+section's heading and six lines wait at opacity 0
+(`.reveal-on-scroll[data-reveal="waiting"]`, `reveal-on-scroll.tsx`) until a tenth of
+the window is scrolled into them, then each fades in rising 16px over 600ms, 60ms after
+the one before, and stays: scroll there and wait a second before reading or
+screenshotting them, or slow the timeline over CDP to watch. They are never held back
+under 1024px, with reduced motion, in print, without the script, or on a page opened
+at `#what-it-does`. "Made with
 ♥ by viciousbuilders" is centred in a `paper-sunken` band at the foot, the heart and the
 linked name in `terracotta-700`.
 Baloo 2 sets the headline, the section's heading, the button, the dialog's heading and

@@ -1,0 +1,13 @@
+/*
+ * What reveal-on-scroll.tsx holds back until it is scrolled to: its items out
+ * of sight while it waits, from which each fades in, rising into place, as the
+ * script animates it. Only on a desk's screen, and for a reader who has not
+ * asked for less motion, the same conditions the script asks: a window
+ * narrowed, or motion turned down, while the items wait shows them at once,
+ * and a printed page always has them.
+ */
+@media screen and (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+  .reveal-on-scroll[data-reveal="waiting"] [data-reveal-item] {
+    opacity: 0;
+  }
+}
