@@ -32,8 +32,10 @@ const LINK_PILL = "mt-[5px] flex items-center gap-1 rounded-pill bg-paper-sunken
 // `outline-none` sets the outline's style to none for every state, the
 // keyboard's included, so the ring says solid again for itself; without it
 // the ring had its width, offset and colour and was never drawn.
+// Scrolled along the link it is cut at its edges rather than shortened to its
+// "…" (see LinkPill).
 const LINK_FIELD =
-  "min-w-0 flex-1 self-stretch truncate bg-transparent text-small/none text-ink-muted outline-none focus-visible:rounded-[4px] focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-terracotta";
+  "min-w-0 flex-1 self-stretch truncate bg-transparent text-small/none text-ink-muted outline-none data-scrolled:text-clip focus-visible:rounded-[4px] focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-terracotta";
 
 /** Long enough to read, short enough that the panel is not left saying it. */
 const COPIED_MS = 2000;
@@ -98,6 +100,16 @@ interface LinkPillProps {
 
 /** One link in its sunken pill, with the button that copies it at its end. */
 export function LinkPill({ label, url, copied, onCopy, buttonRef }: LinkPillProps) {
+  /**
+   * Whether the field has been scrolled along the link, as a trackpad or a
+   * wheel over it does without the field being pressed. Chrome draws the link
+   * shortened to fit with its "…" and then moves that along with the scroll,
+   * so a field scrolled at all went empty. Away from its start the link is
+   * drawn whole and cut at the field's edges, as Firefox draws it of itself,
+   * and back at its start it is shortened again.
+   */
+  const [scrolled, setScrolled] = useState(false);
+
   return (
     <div className={LINK_PILL}>
       <input
@@ -107,6 +119,10 @@ export function LinkPill({ label, url, copied, onCopy, buttonRef }: LinkPillProp
         onFocus={(event) => {
           event.target.select();
         }}
+        onScroll={(event) => {
+          setScrolled(event.currentTarget.scrollLeft > 0);
+        }}
+        data-scrolled={scrolled ? "" : undefined}
         className={LINK_FIELD}
       />
       <button
