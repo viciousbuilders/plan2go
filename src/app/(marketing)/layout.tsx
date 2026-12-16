@@ -18,7 +18,7 @@ import { SITE_DESCRIPTION } from "./site-description";
 export const metadata: Metadata = {
   // What the browser's tab says, and the line a search result is headed by:
   // the name, and what it is for someone who has never heard of it.
-  title: "plan2go: plan a multi-day trip with real travel times",
+  title: "plan2go: trip planner with real travel times and PDF export",
   description: SITE_DESCRIPTION,
   openGraph: { type: "website", url: "/", title: "plan2go", description: SITE_DESCRIPTION },
   twitter: { card: "summary_large_image" },

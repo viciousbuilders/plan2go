@@ -66,20 +66,25 @@ not the live site's. Delete them when done with
 The page is drawn as it was on 30 September 2026 (commit 88a0335, the Vercel preview
 the user pointed to on 1 December): two columns, 300px at least or the window's width
 where there is less, which split when there is room for both and stack when there is
-not (auto-fit, no breakpoint). On the left the lockup, the headline "Plan it, map it,
-share it." (each "it" held to its word by a no-break space, so match it by text with
-those or by role) and "Add your cities, fill each day with places, see real travel times,
-and share it as a link or PDF."; on the right the form's card (`paper-sunken`, a
-hairline, 22px corners), its city field labelled "City", and under it the way
-with AI. These are the words of `opengraph-image.png` too. The columns are aligned
-along their tops and
-centred in the window as a pair, and "Made with ♥ by viciousbuilders" is centred in a
-`paper-sunken` band at the foot, the heart and the linked name in `terracotta-700`.
-Baloo 2 sets the headline, the button, the dialog's heading and the open calendar's
-months and days (the dates field's "large" size, as the planner's "inline" one);
-everything else is Be Vietnam Pro. On a desk the page never scrolls, and nothing goes
-sideways from 320px wide up. Check a size by `document.documentElement.scrollHeight`
-against the window's and `scrollWidth` against `clientWidth`, with the calendar open as
+not (auto-fit, no breakpoint). On the left the lockup, the headline "Plan the trip, map
+each day, share it." (each of its three phrases held together by no-break spaces, so
+match it by text with those or by role) and "A day-by-day trip planner: add cities and
+places, see real travel times, and share the itinerary as a link or PDF."; on the right
+the form's card (`paper-sunken`, a hairline, 22px corners), its city field labelled
+"City", and under it the way with AI. Since 16 December 2026 the words are written for
+search as well, and `opengraph-image.png` still says the older "Plan it, map it, share
+it.". The columns are aligned along their tops. Under the pair, past a hairline, is
+"What plan2go does" (`what-it-does.tsx`, an `h2` with six `h3` lines, each with a glyph
+on a `terracotta-200` disc), in the pair's own two columns, so each line stands under
+the column over it and they stack where the pair does. The whole is centred in the
+window where it fits, as on 1920 by 1080, and scrolls where it does not: on a desk the
+first screen is the pair with the section's heading coming in at its foot. "Made with
+♥ by viciousbuilders" is centred in a `paper-sunken` band at the foot, the heart and the
+linked name in `terracotta-700`.
+Baloo 2 sets the headline, the section's heading, the button, the dialog's heading and
+the open calendar's months and days (the dates field's "large" size, as the planner's
+"inline" one); everything else is Be Vietnam Pro. Nothing goes sideways from 320px wide
+up. Check a size by `scrollWidth` against `clientWidth`, with the calendar open as
 well: it always opens under the dates and ends at least 16px over the window's foot, its
 weeks drawn from 36px down to 28 to fit (`calendar-fit.ts`, the panel's `--week`), and
 under that cut to the room (`--calendar-room`) with its weeks scrolling inside it. Launch

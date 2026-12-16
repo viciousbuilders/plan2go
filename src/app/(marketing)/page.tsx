@@ -6,6 +6,7 @@ import { LIVE_ORIGIN } from "../live-origin";
 import { AiBox } from "./ai-box";
 import { CreateTripForm } from "./create-trip-form";
 import { SITE_DESCRIPTION } from "./site-description";
+import { FEATURES, WhatItDoes } from "./what-it-does";
 
 /**
  * The one address the front page goes by in a search. The page is served the
@@ -38,14 +39,11 @@ const ABOUT_THE_SITE = {
       description: SITE_DESCRIPTION,
       applicationCategory: "TravelApplication",
       operatingSystem: "Any",
+      // What the page says it does, and the two things it says elsewhere.
       featureList: [
-        "Plan a trip day by day, in one city or several",
-        "Real travel times between places, walking, driving and by public transport",
-        "Opening hours checked against when you arrive",
-        "Share a read-only link with the people you travel with",
-        "Export the trip as a PDF to print or send",
-        "Plan it with an AI assistant such as Claude or ChatGPT",
-        "No account needed",
+        ...FEATURES.map(({ title, line }) => `${title}. ${line}`),
+        "Plan it with an AI assistant such as Claude or ChatGPT.",
+        "No account needed.",
       ],
     },
   ],
@@ -78,7 +76,7 @@ export default function MarketingPage() {
      * below the shorter column is shared out above and beneath the pair rather
      * than piled under it.
      */
-    <div className="grid items-start gap-14 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))]">
+    <>
       {/* As Next's guide gives it, with "<" escaped so nothing in the data
           could close the script early. */}
       <script
@@ -87,6 +85,7 @@ export default function MarketingPage() {
           __html: JSON.stringify(ABOUT_THE_SITE).replace(/</g, "\\u003c"),
         }}
       />
+      <div className="grid items-start gap-14 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))]">
       <div className="flex flex-col gap-[26px] pt-[6px]">
         <Image
           src={lockup}
@@ -97,17 +96,17 @@ export default function MarketingPage() {
           className="h-auto w-[min(300px,80%)]"
         />
 
-        {/* Each "it" held to the word before it by a space that does not
-            break, so a narrow window breaks the line between the three and
-            never inside one. Written as escapes, since those spaces are
-            invisible. */}
+        {/* Each of the three held together by spaces that do not break, so a
+            narrow window breaks the line between them and never inside one.
+            Written as escapes, since those spaces are invisible. In the words
+            a search for planning a trip uses, as the line under it is. */}
         <h1 className="font-display text-[clamp(28px,3.2vw,42px)] leading-[1.14] font-semibold tracking-[-0.01em] text-pretty text-ink">
-          {"Plan it, map it, share it."}
+          {"Plan\u00a0the\u00a0trip, map\u00a0each\u00a0day, share\u00a0it."}
         </h1>
 
         <p className="max-w-[34ch] text-[17px] leading-[1.65] text-pretty text-ink-muted">
-          Add your cities, fill each day with places, see real travel times, and share it as a
-          link or PDF.
+          A day-by-day trip planner: add cities and places, see real travel times, and share the
+          itinerary as a link or PDF.
         </p>
       </div>
 
@@ -117,6 +116,9 @@ export default function MarketingPage() {
         <CreateTripForm />
         <AiBox />
       </div>
-    </div>
+      </div>
+
+      <WhatItDoes />
+    </>
   );
 }
