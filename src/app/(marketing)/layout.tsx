@@ -10,8 +10,8 @@ import { SITE_DESCRIPTION } from "./site-description";
  */
 /**
  * What a link to the front door unfolds into when it is pasted into a
- * message: the picture beside this file, opengraph-image.png, over the name
- * and the sentence, at the full width the apps give a picture. Set here
+ * message: the picture drawn beside this file, opengraph-image.tsx, over the
+ * name and the sentence, at the full width the apps give a picture. Set here
  * rather than on the root layout, so a trip's own link is not given the
  * front door's name in place of its trip's.
  */

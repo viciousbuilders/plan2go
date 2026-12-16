@@ -5,6 +5,7 @@ import lockup from "../../../logo/logo-text.png";
 import { LIVE_ORIGIN } from "../live-origin";
 import { AiBox } from "./ai-box";
 import { CreateTripForm } from "./create-trip-form";
+import { HEADLINE, INTRO } from "./front-words";
 import { SITE_DESCRIPTION } from "./site-description";
 import { FEATURES, WhatItDoes } from "./what-it-does";
 
@@ -62,8 +63,8 @@ export default function MarketingPage() {
      * Drawn as the page was on 30 September 2026, commit 88a0335: what the
      * product is on one side, the form that starts one on the other, and
      * under the form the way to plan it with AI instead. Its words are the
-     * ones the page has had since, which the picture a shared link unfolds
-     * into, opengraph-image.png, says as well. The columns are
+     * ones in front-words.ts, which the picture a shared link unfolds into,
+     * opengraph-image.tsx, is drawn from as well. The columns are
      * auto-fit rather than a breakpoint, so the pair splits when there is
      * room for both and stacks when there is not, without this page having
      * to name the width at which that happens. A column is 300px at least,
@@ -96,17 +97,12 @@ export default function MarketingPage() {
           className="h-auto w-[min(300px,80%)]"
         />
 
-        {/* Each of the three held together by spaces that do not break, so a
-            narrow window breaks the line between them and never inside one.
-            Written as escapes, since those spaces are invisible. In the words
-            a search for planning a trip uses, as the line under it is. */}
         <h1 className="font-display text-[clamp(28px,3.2vw,42px)] leading-[1.14] font-semibold tracking-[-0.01em] text-pretty text-ink">
-          {"Plan\u00a0the\u00a0trip, map\u00a0each\u00a0day, share\u00a0it."}
+          {HEADLINE}
         </h1>
 
         <p className="max-w-[34ch] text-[17px] leading-[1.65] text-pretty text-ink-muted">
-          A day-by-day trip planner: add cities and places, see real travel times, and share the
-          itinerary as a link or PDF.
+          {INTRO}
         </p>
       </div>
 

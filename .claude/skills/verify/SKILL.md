@@ -72,8 +72,11 @@ match it by text with those or by role) and "A day-by-day trip planner: add citi
 places, see real travel times, and share the itinerary as a link or PDF."; on the right
 the form's card (`paper-sunken`, a hairline, 22px corners), its city field labelled
 "City", and under it the way with AI. Since 16 December 2026 the words are written for
-search as well, and `opengraph-image.png` still says the older "Plan it, map it, share
-it.". The columns are aligned along their tops. Under the pair, past a hairline, is
+search as well. They live in `front-words.ts`, and `opengraph-image.tsx` draws the picture
+a pasted link unfolds into from them when the site is built, so the two always say the
+same; it is served at `/opengraph-image-pwu6ef`, and a production head names it on the
+live origin, so fetch that path from localhost to see a local build's. The columns are
+aligned along their tops. Under the pair, past a hairline, is
 "What plan2go does" (`what-it-does.tsx`, an `h2` with six `h3` lines, each with a glyph
 on a `terracotta-200` disc), in the pair's own two columns, so each line stands under
 the column over it and they stack where the pair does. The whole is centred in the

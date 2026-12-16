@@ -28,17 +28,18 @@ export const SHARE_CARD_FONTS: DrawingOptions["fonts"] = [
   { name: "Be Vietnam Pro", data: Uint8Array.from(bodyFace).buffer, weight: 500, style: "normal" },
 ];
 
-const MASCOT = `data:image/png;base64,${mascot}`;
-const WORDMARK = `data:image/png;base64,${wordmark}`;
+/** The mascot and the wordmark, as the drawing takes a picture, for the front door's picture too. */
+export const MASCOT = `data:image/png;base64,${mascot}`;
+export const WORDMARK = `data:image/png;base64,${wordmark}`;
 
 /** DESIGN.md's paper, ink and ink-muted, which the front door's picture is drawn in too. */
-const PAPER = "#F5EAD8";
-const INK = "#201E1D";
-const INK_MUTED = "rgba(32, 30, 29, 0.68)";
+export const PAPER = "#F5EAD8";
+export const INK = "#201E1D";
+export const INK_MUTED = "rgba(32, 30, 29, 0.68)";
 
 /** The mascot's box, in proportion to the drawing, which is 795 by 896. */
-const MASCOT_WIDTH = 355;
-const MASCOT_HEIGHT = 400;
+export const MASCOT_WIDTH = 355;
+export const MASCOT_HEIGHT = 400;
 
 const PAD_LEFT = 64;
 const PAD_RIGHT = 72;

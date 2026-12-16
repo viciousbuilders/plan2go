@@ -12,7 +12,7 @@ Plan a multi-day trip on a map, see real travel times between the places, and sh
 
 [Overview](#overview) • [Getting started](#getting-started) • [Configuration](#configuration) • [Deploy](#deploy-to-vercel) • [Plan with AI](#plan-with-an-ai-assistant) • [Project layout](#project-layout) • [Troubleshooting](#troubleshooting)
 
-<img src="src/app/(marketing)/opengraph-image.png" alt="The plan2go mascot, a map pin with a backpack, waving beside the words Plan it, map it, share it." width="640">
+<img src="https://plan2go.vietbrosinaus.com/opengraph-image-pwu6ef" alt="The plan2go mascot, a map pin with a backpack, waving beside the words Plan the trip, map each day, share it." width="640">
 
 </div>
 
