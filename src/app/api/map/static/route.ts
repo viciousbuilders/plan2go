@@ -1,21 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { computeTrip } from "@/features/day-planner/compute-trip";
+import { MAP_POLICY, MAP_ROUTE, MAPS_USED_UP } from "@/server/pdf/map-budget";
 import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
-import type { RateLimitPolicy } from "@/server/rate-limit/window";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 import { reportFailure } from "@/app/report-failure";
 import { dayMapImage } from "@/app/t/[slug]/day-map-image";
 import { tripTravelProvider } from "@/app/t/[slug]/travel";
-
-/**
- * An open endpoint in front of a metered API. A trip exported whole asks for
- * one map per day, so the limit is set well above any trip and well below a
- * script.
- */
-const POLICY: RateLimitPolicy = { windowSeconds: 60, maxRequests: 40 };
-
-const ROUTE = "map-static";
 
 const querySchema = z.object({
   slug: z.string().min(1).max(80),
@@ -28,19 +19,17 @@ const querySchema = z.object({
  * A read, so no edit token is asked for: the slug is the whole of what lets
  * anyone see the trip, and the picture shows nothing the page does not. It
  * spends money every time, since a drawn map is passed on and not kept, so it
- * is limited by address, and the reader's own browser holds it for the hour
- * an export is being decided in.
+ * is limited by address, on the same budget as the maps in the file (see
+ * map-budget.ts), and the reader's own browser holds it for the hour an export
+ * is being decided in.
  */
 export async function GET(request: Request): Promise<NextResponse> {
-  const limit = await consumeRateLimit(ROUTE, request.headers, POLICY);
+  const limit = await consumeRateLimit(MAP_ROUTE, request.headers, MAP_POLICY);
   if (!limit.allowed) {
-    return NextResponse.json(
-      {
-        error: "Too many maps asked for from this connection.",
-        action: `Wait ${String(limit.retryAfterSeconds)} seconds and export again.`,
-      },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
-    );
+    return NextResponse.json(MAPS_USED_UP, {
+      status: 429,
+      headers: { "Retry-After": String(limit.retryAfterSeconds) },
+    });
   }
 
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));

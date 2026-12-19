@@ -26,11 +26,11 @@ const endpointSchema = z.object({
 /**
  * Where a day begins or finishes.
  *
- * The key out of the edit link is hashed here and checked inside the query that
- * finds the day, so nothing is written without one and no separate trip to the
- * database is spent asking. A day that is not there and a trip that is not
- * yours are given the same sentence on purpose: telling them apart would turn
- * this into a way to test slugs.
+ * The key out of the edit link is hashed here, checked before a place is looked
+ * up, so nothing is paid for without one, and checked again inside the query
+ * that finds the day, so nothing is written without one. A day that is not there
+ * and a trip that is not yours are given the same sentence on purpose: telling
+ * them apart would turn this into a way to test slugs.
  */
 export async function setDayEndpointAction(input: unknown): Promise<SaveAnswer> {
   const refusal = await saveRefusal();

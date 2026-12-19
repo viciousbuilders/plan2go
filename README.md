@@ -49,14 +49,14 @@ flowchart LR
   A -- "puppeteer-core" --> C["Chromium<br/>PDF export"]
 ```
 
-Every Google call the server pays for goes through the app's own route handlers, is rate limited per IP address, and is cached in Postgres under the inputs that decide its answer, except photos and map pictures, which are passed on and never stored. The live map is not one of those calls: it loads in the browser, with a key of its own. The time engine that works out each day is plain TypeScript in `src/core`. The PDF is the page's print stylesheet, rendered by a Chromium running inside the function. The MCP server is one more route handler, calling the same server code as the pages. Every change to a trip counts up its revision, and an open trip page asks `/api/trip-revision` for that one number every few seconds while somebody is at it, drawing itself again only when it has moved.
+Every Google call the server pays for goes through the app's own route handlers, is rate limited per IP address, and is cached in Postgres under the inputs that decide its answer, except photos and map pictures, which are passed on and never stored. Those are paid for every time, so each is counted over the day: 600 photos and 600 drawn maps for one address. The live map is not one of those calls: it loads in the browser, with a key of its own. The time engine that works out each day is plain TypeScript in `src/core`. The PDF is the page's print stylesheet, rendered by a Chromium running inside the function. The MCP server is one more route handler, calling the same server code as the pages. Every change to a trip counts up its revision, and an open trip page asks `/api/trip-revision` for that one number every few seconds while somebody is at it, drawing itself again only when it has moved.
 
 ## Getting started
 
 ### Prerequisites
 
 - [Node.js](https://nodejs.org) 24. The Neon driver uses Node's own WebSocket.
-- [pnpm](https://pnpm.io) 9. `corepack enable` provides the version pinned in `package.json`.
+- [pnpm](https://pnpm.io) 10. `corepack enable` provides the version pinned in `package.json`.
 - A [Neon](https://neon.tech) Postgres database.
 - A [Google Cloud](https://console.cloud.google.com) project with billing enabled and the APIs under [Google Maps Platform](#google-maps-platform).
 
@@ -142,6 +142,10 @@ Enable the five APIs below in your Google Cloud project, then create two API key
 | `GOOGLE_MAPS_API_KEY` | Places API (New), Routes API, Time Zone API and Maps Static API |
 | `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` | Maps JavaScript API, from your own websites: `http://localhost:3000/*` and your production domain |
 
+Allow whole sites for the browser key, not single pages of one. The map tells Google which site it is on and never which page, since an editing page's address is the editing link, so a key kept to certain pages is refused on all of them.
+
+Then set a daily quota on each API, under Quotas in Google Maps Platform. The app limits what one address can ask for, and only a quota limits what everybody together can.
+
 > [!CAUTION]
 > Never give the server key a `NEXT_PUBLIC_` prefix. Next.js writes every `NEXT_PUBLIC_` variable into the browser bundle, where anyone can read it and spend on it.
 
@@ -166,7 +170,7 @@ A new trip opens with a panel saying to keep its editing link. With Resend set u
 The address is used for that one email and is not stored or logged by plan2go; Resend keeps a record of the email for 30 days, which `/privacy` says. One connection may send 5 an hour and one trip 3 a day, and Resend's free plan sends 100 a day and 3,000 a month. A refusal from Resend is reported to `ALERT_WEBHOOK_URL` as "Emailing an editing link failed", with no address in it.
 
 > [!NOTE]
-> The PDF export, `/api/export`, starts a Chromium inside the function and prints `/t/<slug>/print` from the same deployment. It is allowed 60 seconds and needs about 1 GB of memory, which a standard Vercel function has. A Preview deployment behind Vercel Authentication cannot export, because that browser is turned away like any other visitor.
+> The PDF export, `/api/export`, starts a Chromium inside the function and prints `/t/<slug>/print` from the same deployment. It is allowed 60 seconds and needs about 1 GB of memory, which a standard Vercel function has. That page opens only for the export, whose address for it is signed and good for a minute; opened by hand, it says the trip could not be found. A Preview deployment behind Vercel Authentication cannot export, because that browser is turned away like any other visitor.
 
 ### What runs on its own
 
@@ -247,4 +251,5 @@ The rules the code keeps, from which way dependencies point to what counts as do
 - **"Connection url is empty", from a `pnpm db:` command or a production deployment.** `DIRECT_URL` is not set: in `.env` on your machine, or for Production in Vercel. Add Neon's direct connection string there, then run the command again or redeploy.
 - **A production deployment fails on a migration (P3018).** The deployment before keeps running. Take out anything the failed migration left behind, fix it, record it as rolled back with `DIRECT_URL='<the live direct connection string>' pnpm exec prisma migrate resolve --rolled-back <its folder name>`, then deploy again.
 - **"No browser to print with."** The PDF export found no Chrome. Set `PDF_CHROME_PATH`.
+- **"Ignored build scripts" after adding a package.** pnpm runs a package's own install script only when the package is listed under `pnpm.onlyBuiltDependencies` in `package.json`. Add it there if you trust it and it does not work without.
 - **An app cannot connect to `http://localhost:3000/api/mcp`.** Apps that call from their maker's servers, such as claude.ai and ChatGPT, cannot reach your machine. Connect them to a deployment, or point an app that connects from your own computer at the local server.

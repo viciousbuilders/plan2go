@@ -39,9 +39,10 @@ const citySchema = z.object({
 /**
  * The city a day is in, and the empty days after it in the same city.
  *
- * The key out of the edit link is hashed here and checked inside the query
- * that writes, so nothing moves without one. A day that is not there and a
- * trip that is not yours get the same sentence, because telling them apart
+ * The key out of the edit link is hashed here, checked before the city is
+ * looked up, so nothing is paid for without one, and checked again inside the
+ * query that writes, so nothing moves without one. A day that is not there and
+ * a trip that is not yours get the same sentence, because telling them apart
  * turns this into a way to test slugs.
  */
 export async function setDayCityAction(input: unknown): Promise<DayCityState> {

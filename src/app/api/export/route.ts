@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { reportFailure } from "@/app/report-failure";
-import { exportRequestQuery, parseExportRequest } from "@/features/day-planner/export/export-query";
+import { printAddress } from "@/app/t/[slug]/print/print-address";
+import { parseExportRequest } from "@/features/day-planner/export/export-query";
+import { isPrinted } from "@/features/day-planner/export/export-request";
 import { PAGE_MARGIN_MM } from "@/features/day-planner/export/paper";
 import { attachmentDisposition } from "@/server/pdf/attachment";
+import { MAP_POLICY, MAP_ROUTE, MAPS_USED_UP } from "@/server/pdf/map-budget";
 import { ownOrigin } from "@/server/pdf/own-origin";
 import { printPageToPdf } from "@/server/pdf/print-page";
 import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
@@ -39,6 +42,9 @@ const querySchema = z.object({
  * anyone see the trip, and the file shows nothing the page does not. The
  * request is checked here before a browser is started for it, so a bad one
  * costs nothing.
+ *
+ * Counted twice: as a file, for the browser it takes, and by the maps in it,
+ * for what they cost, from the same budget the preview's maps are drawn on.
  */
 export async function GET(request: Request): Promise<NextResponse> {
   const limit = await consumeRateLimit(ROUTE, request.headers, POLICY);
@@ -71,15 +77,22 @@ export async function GET(request: Request): Promise<NextResponse> {
     );
   }
 
-  const printUrl = new URL(
-    `/t/${encodeURIComponent(trip.slug)}/print`,
-    ownOrigin(process.env, url.origin),
-  );
-  printUrl.search = exportRequestQuery(exportRequest).toString();
+  const maps = exportRequest.map
+    ? trip.days.filter((day) => isPrinted(day, exportRequest)).length
+    : 0;
+  if (maps > 0) {
+    const drawn = await consumeRateLimit(MAP_ROUTE, request.headers, MAP_POLICY, maps);
+    if (!drawn.allowed) {
+      return NextResponse.json(MAPS_USED_UP, {
+        status: 429,
+        headers: { "Retry-After": String(drawn.retryAfterSeconds) },
+      });
+    }
+  }
 
   try {
     const pdf = await printPageToPdf({
-      url: printUrl.toString(),
+      url: printAddress(trip.slug, exportRequest, ownOrigin(process.env, url.origin)).toString(),
       readySelector: SHEETS_READY,
       marginMm: PAGE_MARGIN_MM,
       timeoutMs: READY_WITHIN_MS,

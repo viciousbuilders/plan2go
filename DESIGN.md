@@ -2102,6 +2102,7 @@ something on them are chosen to begin with, and more than that chosen is said un
 days with the numbers in it, the button out of reach until fewer are. A file that could
 not be drawn is a sentence under the button saying what happened and what to do, and a
 server that answered without saying why is told apart from one that was never reached.
+On a phone that sentence is brought clear of the bar of views as it is said.
 Closing the dialog while the file is drawn calls it off, and the server's browser stops
 drawing it. The browser's own print command still prints the preview while the dialog
 is open, and the open day while it is not.

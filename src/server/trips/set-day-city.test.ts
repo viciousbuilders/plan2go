@@ -56,7 +56,7 @@ const REQUEST = {
   providerPlaceId: "g-hue",
 };
 
-/** Holds the trip, and keeps what was written to its days. */
+/** Holds the trip and its key, and keeps what was written to its days. */
 function repository(): { readonly repository: TripRepository; readonly written: DayCityUpdate[] } {
   const written: DayCityUpdate[] = [];
   const unstubbed = (): Promise<never> =>
@@ -69,7 +69,7 @@ function repository(): { readonly repository: TripRepository; readonly written: 
         written.push(update);
         return Promise.resolve({ status: "set" });
       },
-      findEditKeyHash: unstubbed,
+      findEditKeyHash: () => Promise.resolve(REQUEST.editKeyHash),
       findRevision: unstubbed,
       findPlaceByProviderId: unstubbed,
       create: unstubbed,
@@ -105,6 +105,22 @@ describe("setDayCity", () => {
       days: 2,
     });
     expect(written.map((update) => update.dayIds)).toEqual([["day-1", "day-2"]]);
+  });
+
+  it("turns a key that is not the trip's away before the city is paid for", async () => {
+    const { repository: trips, written } = repository();
+    const asked: string[] = [];
+
+    const result = await setDayCity({ ...REQUEST, editKeyHash: "0123456789ab" }, trips, {
+      details: (providerPlaceId) => {
+        asked.push(providerPlaceId);
+        return Promise.resolve(HUE);
+      },
+    });
+
+    expect(result).toEqual({ status: "refused" });
+    expect(asked).toEqual([]);
+    expect(written).toEqual([]);
   });
 
   it("moves nothing while the provider does not answer, and says that is why", async () => {

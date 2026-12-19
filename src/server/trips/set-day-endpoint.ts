@@ -3,6 +3,7 @@ import type { Place } from "@/core/model/place";
 import type { PlacesProvider } from "@/core/ports/places-provider";
 import type { Trip } from "@/core/model/trip";
 import type { DayEnd, TripRepository } from "../repositories/trip-repository";
+import { holdsKey } from "./holds-key";
 import type { TravelFor } from "./leg-modes";
 import { refreshLegModes } from "./leg-modes";
 import type { PlaceNotLookedUp } from "./look-up-place";
@@ -100,6 +101,11 @@ async function offerToTheNextDay(
  * The trip's own copy of the place is checked before the provider, so the
  * details call is paid for once per place per trip. A hotel that is the end of
  * five days and the start of five more is looked up once.
+ *
+ * The key is checked before that too, so a made up one is turned away for two
+ * reads of our own tables and nothing is paid for. The write checks it again,
+ * and is still what authorises the change. Taking an end off looks nothing up,
+ * and is left to the write.
  */
 export async function setDayEndpoint(
   request: SetDayEndpointRequest,
@@ -110,10 +116,13 @@ export async function setDayEndpoint(
   let place: Place | null = null;
 
   if (request.providerPlaceId !== null) {
-    const stored = await repository.findPlaceByProviderId(
-      request.slug,
-      request.providerPlaceId,
-    );
+    const [holds, stored] = await Promise.all([
+      holdsKey(request.slug, request.editKeyHash, repository),
+      repository.findPlaceByProviderId(request.slug, request.providerPlaceId),
+    ]);
+    if (!holds) {
+      return { status: "refused" };
+    }
     const looked = await lookUpPlace(
       stored,
       { providerPlaceId: request.providerPlaceId, session: request.session },

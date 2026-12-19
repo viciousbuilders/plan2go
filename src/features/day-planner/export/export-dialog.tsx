@@ -674,6 +674,18 @@ export function ExportDialog({
     frame.current?.focus();
   }, [phase]);
 
+  /**
+   * Why there is no file, brought into sight on a phone as it is said. It comes
+   * under the button, which is as far down the page as pressing the button
+   * takes anyone, and the bar of views is over what is under it.
+   */
+  const refusal = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => {
+    if (exportError !== null) {
+      refusal.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [exportError]);
+
   /* Closed while the file is drawn: the request is called off with the
      dialog, so no file arrives once it has gone, and the server stops. */
   useEffect(
@@ -1211,6 +1223,7 @@ export function ExportDialog({
 
             {exportError === null ? null : (
               <p
+                ref={refusal}
                 role="alert"
                 className="mt-[10px] ml-4 flex items-start gap-[6px] text-small/[1.3] font-semibold text-terracotta-800"
               >

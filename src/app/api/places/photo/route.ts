@@ -9,8 +9,15 @@ import { consumeRateLimit } from "@/server/rate-limit/ip-rate-limit";
 import type { RateLimitPolicy } from "@/server/rate-limit/window";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
 
-/** A sheet has ten pictures at most, and a person opens a handful of places in a sitting. */
-const POLICY: RateLimitPolicy = { windowSeconds: 60, maxRequests: 300 };
+/**
+ * Each picture is paid for and none is kept, so this is the most one connection
+ * can spend on them in a day. Over the day, since what is allowed every minute
+ * adds up all day long. The sheet asks for the pictures in sight, four or so of
+ * a place's ten, and the reader's own browser holds them for the day, so this is
+ * some hundred and fifty places opened by everybody at one address. Past it a
+ * sheet opens without its photos, and says where else to see them.
+ */
+const POLICY: RateLimitPolicy = { windowSeconds: 86_400, maxRequests: 600 };
 
 const ROUTE = "places-photo";
 

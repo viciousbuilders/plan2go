@@ -4,6 +4,7 @@ import type { LatLng } from "@/core/model/place";
 import { cityRun } from "@/core/model/day-city";
 import type { PlacesProvider } from "@/core/ports/places-provider";
 import type { TripRepository } from "../repositories/trip-repository";
+import { holdsKey } from "./holds-key";
 import type { ProviderUnreachable } from "./look-up-place";
 import { lookUpPlace } from "./look-up-place";
 
@@ -41,18 +42,22 @@ export type SetDayCityResult =
  * page or for another day will be in it. Nothing on the days moves: a stop is
  * a place, and it stays where it is.
  *
- * The trip is read first to know which days move. It is not the
- * authorisation: that is the key, and it is checked inside the query that
- * does the writing.
+ * The trip is read first to know which days move, and the key is compared
+ * with the trip's own beside it, so a made up one is turned away before the
+ * city is paid for. Neither is the authorisation: that is the key checked
+ * again inside the query that does the writing.
  */
 export async function setDayCity(
   request: SetDayCityRequest,
   repository: TripRepository,
   places: Pick<PlacesProvider, "details">,
 ): Promise<SetDayCityResult> {
-  const trip = await repository.findBySlug(request.slug);
+  const [trip, holds] = await Promise.all([
+    repository.findBySlug(request.slug),
+    holdsKey(request.slug, request.editKeyHash, repository),
+  ]);
   const moving = trip === null ? [] : cityRun(trip.days, request.dayId);
-  if (moving.length === 0) {
+  if (!holds || moving.length === 0) {
     return { status: "refused" };
   }
 

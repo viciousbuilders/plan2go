@@ -16,9 +16,9 @@ function databaseUrl(): string {
 
 /**
  * A secret that every deployment already has and the database does not hold,
- * for hashing what its tables should not give away. Nothing is kept under it
- * for longer than a day or two, so a new database password only starts the
- * request counts again.
+ * for hashing what its tables should not give away, and for signing the passes
+ * the export opens its sheets with. Nothing is kept under it for longer than a
+ * day or two, so a new database password only starts the request counts again.
  */
 export function deploymentSecret(): string {
   return databaseUrl();

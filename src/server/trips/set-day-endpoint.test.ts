@@ -92,7 +92,7 @@ function repositoryFor(
     modes,
     repository: {
       findBySlug: () => Promise.resolve(trip),
-      findEditKeyHash: () => Promise.resolve<string | null>(null),
+      findEditKeyHash: () => Promise.resolve<string | null>(HASH),
       findRevision: () => Promise.resolve<number | null>(null),
       findPlaceByProviderId: () => Promise.resolve(options.stored ?? null),
       setDayStart: () => Promise.reject<DayStartSet>(new Error(NOT_STUBBED)),
@@ -291,6 +291,22 @@ describe("setDayEndpoint", () => {
     await setDayEndpoint(request(), repository, provider, NO_TRAVEL);
 
     expect(asked).toEqual(["g-Hotel"]);
+  });
+
+  it("turns a key that is not the trip's away before the place is paid for", async () => {
+    const { repository, written } = repositoryFor(tripOf([day("day-1")]));
+    const { provider, asked } = providerFor(place("Hotel"));
+
+    const result = await setDayEndpoint(
+      request({ editKeyHash: "0123456789ab" }),
+      repository,
+      provider,
+      NO_TRAVEL,
+    );
+
+    expect(result).toEqual({ status: "refused" });
+    expect(asked).toEqual([]);
+    expect(written).toEqual([]);
   });
 
   it("says so when neither we nor the provider knows the place", async () => {

@@ -36,6 +36,27 @@ export function googleMapsBrowserKey(): string | null {
   return key === "" ? null : key;
 }
 
+/** Where the Maps script is asked for, and how it is asked to behave. */
+export function mapsScriptUrl(key: string): string {
+  const parameters = new URLSearchParams({
+    key,
+    v: "quarterly",
+    loading: "async",
+    callback: CALLBACK,
+    // Asked for rather than left to the browser. Without it the map is
+    // labelled in whatever language the reader's browser is set to, so the
+    // same trip reads differently depending on who opens the link, and the
+    // names on the map stop matching the names in the list beside it.
+    language: MAP_LANGUAGE,
+    // Google checks the key against the site the map is on, and left to itself
+    // the script tells it the page's whole address. An editor's page is
+    // addressed by the key to the trip, which is for whoever was given it, so
+    // Google is told the site and not the page.
+    auth_referrer_policy: "origin",
+  });
+  return `https://maps.googleapis.com/maps/api/js?${parameters.toString()}`;
+}
+
 /**
  * Google refuses a key late and quietly. The script is served, the ready
  * callback runs, `new maps.Map` draws a frame, and only then does Google grey
@@ -81,20 +102,8 @@ export function loadGoogleMaps(key: string): Promise<typeof google.maps> {
       }
     });
 
-    const parameters = new URLSearchParams({
-      key,
-      v: "quarterly",
-      loading: "async",
-      callback: CALLBACK,
-      // Asked for rather than left to the browser. Without it the map is
-      // labelled in whatever language the reader's browser is set to, so the
-      // same trip reads differently depending on who opens the link, and the
-      // names on the map stop matching the names in the list beside it.
-      language: MAP_LANGUAGE,
-    });
-
     const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?${parameters.toString()}`;
+    script.src = mapsScriptUrl(key);
     script.async = true;
     script.addEventListener("error", () => {
       // Left for the next attempt to retry rather than caching the failure.

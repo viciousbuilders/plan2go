@@ -3,8 +3,9 @@ import { db } from "../db";
 
 /**
  * How long a count of somebody's requests is kept. The longest window any
- * limit has is an hour, so a day old it decides nothing, and all it still says
- * is that a connection was here.
+ * limit has is a day, so once it is a day old it decides nothing, and all it
+ * still says is that a connection was here. No limit may be given a longer one
+ * without this being made longer, and the privacy page with it.
  */
 const COUNTS_KEPT_FOR = MILLIS_PER_DAY;
 

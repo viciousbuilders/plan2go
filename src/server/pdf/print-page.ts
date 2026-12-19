@@ -97,7 +97,12 @@ export async function printPageToPdf(job: PrintJob): Promise<Uint8Array<ArrayBuf
 async function printWith(browser: Browser, job: PrintJob): Promise<Uint8Array<ArrayBuffer>> {
   const page = await browser.newPage();
   page.setDefaultTimeout(job.timeoutMs);
-  await page.goto(job.url, { waitUntil: "networkidle0", timeout: job.timeoutMs });
+  const answer = await page.goto(job.url, { waitUntil: "networkidle0", timeout: job.timeoutMs });
+  // Said at once rather than after waiting out the time for sheets that are not
+  // coming, and by what it was rather than as a wait that ran out.
+  if (answer !== null && !answer.ok()) {
+    throw new Error(`The page to print answered ${String(answer.status())}.`);
+  }
   await page.waitForSelector(job.readySelector, { timeout: job.timeoutMs });
   // Every picture on the page, arrived or failed, and not only the ones
   // the sheets say they wait for: the lockup on a sheet that has no map

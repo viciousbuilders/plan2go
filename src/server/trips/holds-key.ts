@@ -10,6 +10,9 @@ import type { TripRepository } from "../repositories/trip-repository";
  * assistant. And for a change sent twice, to tell one already made from one
  * that may not be made. Only whoever holds the key is told which, and they
  * hold the trip already, so nothing is learnt by it that the key did not give.
+ *
+ * And for a change with a place to look up, before the lookup is paid for.
+ * The write that follows checks the key again, and that is what authorises it.
  */
 export async function holdsKey(
   slug: string,

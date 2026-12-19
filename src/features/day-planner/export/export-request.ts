@@ -1,3 +1,4 @@
+import type { DayPlan } from "@/core/model/day";
 import type { Ink, MapSize, Orientation, PaperSize, TextSize } from "./paper";
 
 /**
@@ -61,6 +62,15 @@ export const DEFAULT_EXPORT: Omit<ExportRequest, "dayIds"> = {
   text: "medium",
   ink: "colour",
 };
+
+/**
+ * Whether a day of the trip is printed: one asked for, with something on it. A
+ * day the trip does not have, or an empty one, is left out rather than refused,
+ * since the sheets already know to skip a day they were not given.
+ */
+export function isPrinted(day: DayPlan, request: ExportRequest): boolean {
+  return request.dayIds.includes(day.id) && day.stops.length > 0;
+}
 
 /** One string per distinct request, for telling one set of sheets from the next. */
 export function exportRequestKey(request: ExportRequest): string {

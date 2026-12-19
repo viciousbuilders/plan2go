@@ -5,10 +5,11 @@ import { computeTrip } from "@/features/day-planner/compute-trip";
 import type { PlannedDay } from "@/features/day-planner/compute-trip";
 import type { DayMapSources } from "@/features/day-planner/export/day-map-source";
 import { parseExportRequest } from "@/features/day-planner/export/export-query";
-import type { ExportRequest } from "@/features/day-planner/export/export-request";
+import { isPrinted } from "@/features/day-planner/export/export-request";
 import { dayMapImage, inlineImage } from "../day-map-image";
 import { tripTravelProvider } from "../travel";
 import { tripBySlug } from "../trip-lookup";
+import { isFromTheExport } from "./print-address";
 import { PrintSheets } from "./print-sheets";
 
 type Query = Readonly<Record<string, string | string[] | undefined>>;
@@ -27,16 +28,6 @@ export async function generateMetadata({ params }: PrintPageProps): Promise<Meta
   const { slug } = await params;
   const trip = await tripBySlug(slug);
   return { title: trip === null ? "plan2go" : trip.title, robots: { index: false, follow: false } };
-}
-
-/**
- * Every day asked for that is on the trip and has something on it, in the
- * trip's own order. A day the trip does not have, or an empty one, is left
- * out rather than refused: the sheets already know to skip a day they were
- * not given.
- */
-function chosenDays(days: readonly PlannedDay[], request: ExportRequest): readonly PlannedDay[] {
-  return days.filter((day) => request.dayIds.includes(day.plan.id) && day.plan.stops.length > 0);
 }
 
 /**
@@ -65,11 +56,17 @@ async function drawnMaps(days: readonly PlannedDay[]): Promise<DayMapSources> {
  * print. Read by the slug, as the trip is, so it shows nothing the trip's
  * page does not; the export is spelled out in the address, so what the
  * dialog previewed is what is printed.
+ *
+ * It draws a map for every day asked for, and each is paid for. The export
+ * counts them before it sends its browser here, and this counts nothing, so it
+ * opens only at the address the export made (see print-address.ts). At any
+ * other it is a page that is not there, before the trip is timed or a map is
+ * drawn.
  */
 export default async function PrintPage({ params, searchParams }: PrintPageProps) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const request = parseExportRequest(query);
-  if (request === null) {
+  if (request === null || !isFromTheExport(slug, request, query.pass)) {
     notFound();
   }
   const trip = await tripBySlug(slug);
@@ -77,7 +74,7 @@ export default async function PrintPage({ params, searchParams }: PrintPageProps
     notFound();
   }
   const days = await computeTrip(trip, await tripTravelProvider(trip));
-  const chosen = chosenDays(days, request);
+  const chosen = days.filter((day) => isPrinted(day.plan, request));
   // A cover alone is a page of its own, the trip at a glance; no days and
   // no cover is no page at all.
   if (chosen.length === 0 && !request.cover) {
