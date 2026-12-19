@@ -3,7 +3,6 @@ import { boxAround, metersBetween } from "@/core/model/distance";
 import type { LatLng } from "@/core/model/place";
 import { foldedName, plainName } from "@/core/model/place-name";
 import type { LandmarkPlace, PlaceSuggestion, PlacesProvider } from "@/core/ports/places-provider";
-import { consumeRateLimit } from "../rate-limit/ip-rate-limit";
 import type { RateLimitPolicy } from "../rate-limit/window";
 import { placeDetailsFor } from "./place-details";
 import { suggestionsFor } from "./suggestion-cache";
@@ -12,9 +11,8 @@ import { suggestionsFor } from "./suggestion-cache";
 export const CITIES_TO_VISIT_ROUTE = "places-cities";
 
 /**
- * As tight as the typed search is loose: this is worked out once each time a
- * day is put in a city and asked once each time the city picker opens, so a
- * person reaches it a handful of times in a minute at most.
+ * As tight as the typed search is loose: this is asked once each time the city
+ * picker opens, so a person reaches it a handful of times in a minute at most.
  */
 export const CITIES_TO_VISIT_POLICY: RateLimitPolicy = { windowSeconds: 60, maxRequests: 10 };
 
@@ -414,6 +412,11 @@ function popularCitiesIn(
  * and each town, for where it is. A town that came up in both lists is
  * looked up once. Null when the city cannot be found or has no country to go
  * on.
+ *
+ * The dearest question the planner has: for a city nobody has asked about
+ * lately it is some twenty places looked up, each one paid for. So it is
+ * answered when somebody has opened the picker, and never ahead of them, for a
+ * trip opened or a day moved whose picker may never be.
  */
 export async function citiesToVisit(
   cityPlaceId: string,
@@ -464,25 +467,4 @@ export async function citiesToVisit(
     placed.filter((one) => one !== null),
     limit,
   );
-}
-
-/**
- * The cities worth going to from a city, worked out and kept as soon as a day
- * is in it, so the picker's first opening there is answered from our own
- * tables instead of waiting on every step above. A city worked out lately
- * costs only the reads.
- *
- * Counted against the picker's own budget, so putting a day in one city after
- * another is no way around it. Past the budget nothing is worked out, and the
- * picker asks for itself when it opens.
- */
-export async function prepareCitiesToVisit(
-  headers: Headers,
-  cityPlaceId: string,
-  provider: PlacesProvider,
-): Promise<void> {
-  const limit = await consumeRateLimit(CITIES_TO_VISIT_ROUTE, headers, CITIES_TO_VISIT_POLICY);
-  if (limit.allowed) {
-    await citiesToVisit(cityPlaceId, NEARBY_KEPT + POPULAR_KEPT, provider);
-  }
 }

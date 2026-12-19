@@ -1,12 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
-import { after } from "next/server";
 import { z } from "zod";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
 import { reportFailure } from "@/app/report-failure";
 import { EDIT_KEY_PATTERN, hashEditKey } from "@/server/ownership/edit-key";
-import { prepareCitiesToVisit } from "@/server/places/cities-to-visit";
 import { googleMapsApiKey } from "@/server/places/google-key";
 import { placeDetailsFor } from "@/server/places/place-details";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
@@ -82,13 +79,6 @@ export async function setDayCityAction(input: unknown): Promise<DayCityState> {
   if (result.status === "refused") {
     return turnedAway(rest.slug, editKeyHash, DAY_GONE);
   }
-
-  // The cities worth going to from where the day is now, worked out after
-  // the answer has gone, so the picker opened next on this day finds them
-  // waiting rather than waiting for them.
-  const asked = await headers();
-  const movedTo = result.city.providerPlaceId;
-  after(() => prepareCitiesToVisit(asked, movedTo, places));
 
   const { revision } = await written(rest.slug);
   return { error: null, city: result.city, ...(revision === undefined ? {} : { revision }) };

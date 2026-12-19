@@ -2,11 +2,9 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import { createGooglePlacesProvider } from "@/adapters/places/google-places";
 import { createGoogleTimeZoneProvider } from "@/adapters/time-zone/google-time-zone";
 import { justOpenedPath } from "@/app/t/[slug]/edit/[key]/just-opened";
-import { prepareCitiesToVisit } from "@/server/places/cities-to-visit";
 import { googleMapsApiKey } from "@/server/places/google-key";
 import { placeDetailsFor } from "@/server/places/place-details";
 import { prismaTripRepository } from "@/server/repositories/prisma-trip-repository";
@@ -79,11 +77,6 @@ export async function createTripAction(
   if (opened.status === "nowhere") {
     return { error: "That city could not be found. Choose it from the list again.", field: "city" };
   }
-
-  // The cities worth going to from the trip's city, worked out once the
-  // traveller is on their way to the trip rather than when they first open
-  // the city picker and wait for it.
-  after(() => prepareCitiesToVisit(asked, stop.cityPlaceId, places));
 
   // Straight to the edit link: this is the one moment the key exists in the
   // clear, and the trip is unreachable for editing without it. Marked as just

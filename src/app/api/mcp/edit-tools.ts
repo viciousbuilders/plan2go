@@ -96,9 +96,6 @@ export function registerEditTools(server: McpServer): void {
             return refuse(NO_PLACE_SEARCH);
           }
 
-          // The front page also works out the cities worth going to from the
-          // trip's city, for the planner it is about to land on. Nobody opening
-          // a trip here is on their way to it, and the picker asks for itself.
           // The front page takes no name, so a trip opened there is named in
           // the planner; one named here has it in the same write that opens it.
           const headers = headersOf(ctx);

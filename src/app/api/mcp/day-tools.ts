@@ -316,9 +316,6 @@ export function registerDayTools(server: McpServer): void {
           const { plan, trip } = editing;
           const moving = cityRun(trip.days, plan.id);
 
-          // The planner also works out the cities worth going to from the
-          // new one, for its picker to open on. Nobody here is about to open
-          // it, and the picker asks for itself.
           const set = await setDayCity(
             {
               slug: edit.slug,

@@ -24,9 +24,9 @@ const querySchema = z.object({
  * provider identifier that says nothing about anybody, so there is nothing
  * here to guard beyond the spend.
  *
- * Counted with the working out done ahead when a day is put in a city, so
- * there is one budget for the list however it is reached. A refusal leaves
- * the list from the last opening on the panel.
+ * Counted with the same list as an assistant asks for it, so there is one
+ * budget for it however it is reached. A refusal leaves the list from the last
+ * opening on the panel.
  */
 export const GET = placesRead({
   route: CITIES_TO_VISIT_ROUTE,
