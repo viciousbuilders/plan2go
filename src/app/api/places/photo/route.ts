@@ -14,10 +14,14 @@ import { prismaTripRepository } from "@/server/repositories/prisma-trip-reposito
  * can spend on them in a day. Over the day, since what is allowed every minute
  * adds up all day long. The sheet asks for the pictures in sight, four or so of
  * a place's ten, and the reader's own browser holds them for the day, so this is
- * some hundred and fifty places opened by everybody at one address. Past it a
- * sheet opens without its photos, and says where else to see them.
+ * some twenty five places opened by everybody at one address. Past it a sheet
+ * opens without its photos, and says where else to see them.
+ *
+ * Google holds the whole site to a quota for the day as well, and this is half
+ * of the one the README says to set, so that no one visitor can use up
+ * everybody's.
  */
-const POLICY: RateLimitPolicy = { windowSeconds: 86_400, maxRequests: 600 };
+const POLICY: RateLimitPolicy = { windowSeconds: 86_400, maxRequests: 100 };
 
 const ROUTE = "places-photo";
 

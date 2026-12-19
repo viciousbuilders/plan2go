@@ -49,7 +49,7 @@ flowchart LR
   A -- "puppeteer-core" --> C["Chromium<br/>PDF export"]
 ```
 
-Every Google call the server pays for goes through the app's own route handlers, is rate limited per IP address, and is cached in Postgres under the inputs that decide its answer, except photos and map pictures, which are passed on and never stored. Those are paid for every time, so each is counted over the day: 600 photos and 600 drawn maps for one address. The live map is not one of those calls: it loads in the browser, with a key of its own. The time engine that works out each day is plain TypeScript in `src/core`. The PDF is the page's print stylesheet, rendered by a Chromium running inside the function. The MCP server is one more route handler, calling the same server code as the pages. Every change to a trip counts up its revision, and an open trip page asks `/api/trip-revision` for that one number every few seconds while somebody is at it, drawing itself again only when it has moved.
+Every Google call the server pays for goes through the app's own route handlers, is rate limited per IP address, and is cached in Postgres under the inputs that decide its answer, except photos and map pictures, which are passed on and never stored. Those are paid for every time, so each is counted over the day: 100 photos and 150 drawn maps for one address. The live map is not one of those calls: it loads in the browser, with a key of its own. The time engine that works out each day is plain TypeScript in `src/core`. The PDF is the page's print stylesheet, rendered by a Chromium running inside the function. The MCP server is one more route handler, calling the same server code as the pages. Every change to a trip counts up its revision, and an open trip page asks `/api/trip-revision` for that one number every few seconds while somebody is at it, drawing itself again only when it has moved.
 
 ## Getting started
 
@@ -144,7 +144,7 @@ Enable the five APIs below in your Google Cloud project, then create two API key
 
 Allow whole sites for the browser key, not single pages of one. The map tells Google which site it is on and never which page, since an editing page's address is the editing link, so a key kept to certain pages is refused on all of them.
 
-Then set a daily quota on each API, under Quotas in Google Maps Platform. The app limits what one address can ask for, and only a quota limits what everybody together can.
+Then set a daily quota on each API, under Quotas in Google Maps Platform. The app limits what one address can ask for, and only a quota limits what everybody together can. Set at least 200 for photos (`GetPhotoMediaRequest`) and 300 for drawn maps, twice what one address may have. The app does not sign its drawn map requests, so on the Maps Static API set the row for unsigned requests too.
 
 > [!CAUTION]
 > Never give the server key a `NEXT_PUBLIC_` prefix. Next.js writes every `NEXT_PUBLIC_` variable into the browser bundle, where anyone can read it and spend on it.
