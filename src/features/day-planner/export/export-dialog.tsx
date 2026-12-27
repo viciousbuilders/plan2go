@@ -157,6 +157,31 @@ function saveFile(blob: Blob, fileName: string): void {
   }, 60_000);
 }
 
+/**
+ * The column scrolled on by the least that brings the foot of what is given
+ * inside its padding, as scrolled to its end it would stand, and never so far
+ * that the top of it goes past the padding at the column's top: given more
+ * than the column holds, its top stands there and the rest goes on under the
+ * foot. Only ever on, never back: what is given is what was just pressed, and
+ * is in sight already.
+ *
+ * The column alone, where the browser's own way of bringing something into
+ * sight goes on to every box around it that could be scrolled, the dialog's
+ * frame included, which cuts off its corners and would be moved inside them.
+ */
+function bringIntoColumn(column: HTMLElement, shown: HTMLElement): void {
+  const room = column.getBoundingClientRect();
+  const { paddingTop, paddingBottom } = getComputedStyle(column);
+  const box = shown.getBoundingClientRect();
+  const by = Math.min(
+    box.bottom - (room.bottom - parseFloat(paddingBottom)),
+    box.top - (room.top + parseFloat(paddingTop)),
+  );
+  if (by > 0) {
+    column.scrollTop += by;
+  }
+}
+
 /** What a row of the page setup offers: a value, what its pill says, and what is read out. */
 interface SetupOption<T extends string> {
   readonly value: T;
@@ -362,6 +387,21 @@ export function ExportDialog({
    * they did not.
    */
   const watchChoices = useScrollBar("y");
+  /** The column of choices beside the preview, held as well as watched for its bar. */
+  const choices = useRef<HTMLDivElement | null>(null);
+  const holdChoices = useCallback(
+    (element: HTMLDivElement | null) => {
+      choices.current = element;
+      const letGo = watchChoices(element);
+      return () => {
+        choices.current = null;
+        letGo?.();
+      };
+    },
+    [watchChoices],
+  );
+  /** The dialog's page setup, its line and its rows, last in the column. */
+  const setupBlock = useRef<HTMLDivElement | null>(null);
   const printable = days.filter((day) => day.plan.stops.length > 0);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(printable.slice(0, MOST_DAYS).map((day) => day.plan.id)),
@@ -403,6 +443,47 @@ export function ExportDialog({
   const [savedAs, setSavedAs] = useState("");
   /** The page setup, open under its line or folded to it. */
   const [setupOpen, setSetupOpen] = useState(false);
+
+  /**
+   * The dialog's page setup kept in sight as it unfolds. It is last in the
+   * column, so its rows unfolded under the column's foot, out of sight, and
+   * had to be scrolled to. Now the column goes on with them, frame by frame,
+   * since it can only be scrolled as far as they have grown, so their foot
+   * comes up into sight as they open and the line they open from goes up
+   * ahead of them; they open over 200ms easing out, and the column moves with
+   * them over the same. Shutting them scrolls nothing: the column closes up
+   * as they fold. Under reduced motion they are all there at once, and the
+   * column is scrolled to them at once. Not on a phone's page, whose page
+   * setup has no column of its own.
+   */
+  useLayoutEffect(() => {
+    const column = choices.current;
+    const block = setupBlock.current;
+    if (!setupOpen || column === null || block === null) {
+      return;
+    }
+    // The rows' unfolding, begun by the stylesheet as they are opened, and
+    // asked for now so it is there to be waited on; none under reduced motion.
+    const unfolding = block.querySelector(".export-fold")?.getAnimations() ?? [];
+    let frame = 0;
+    let shut = false;
+    const follow = (): void => {
+      bringIntoColumn(column, block);
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    // Done once it is done, or once it is stopped by the rows folding again.
+    void Promise.allSettled(unfolding.map((motion) => motion.finished)).then(() => {
+      cancelAnimationFrame(frame);
+      if (!shut) {
+        bringIntoColumn(column, block);
+      }
+    });
+    return () => {
+      shut = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [setupOpen]);
   /** Why the last export came back without a file, or null while there is nothing to say. */
   const [exportError, setExportError] = useState<string | null>(null);
   /** The export being drawn, so Cancel can call it off. */
@@ -1390,7 +1471,7 @@ export function ExportDialog({
             {/* Faded and out of reach while the file is drawn, so nothing is
                 changed under an export already asked for. */}
             <div
-              ref={watchChoices}
+              ref={holdChoices}
               inert={busy}
               className={`scroll-line min-h-0 flex-1 overflow-y-auto px-5 pt-[22px] pb-[18px] ${busy ? "opacity-45" : ""}`}
             >
@@ -1530,8 +1611,9 @@ export function ExportDialog({
               )}
 
               {/* The paper, folded to one line saying it, and opening to a
-                  track of pills for each thing about it. */}
-              <div className="mt-[26px]">
+                  track of pills for each thing about it, the column going on
+                  with them as they open so they open into sight. */}
+              <div ref={setupBlock} className="mt-[26px]">
                 <button
                   type="button"
                   aria-expanded={setupOpen}

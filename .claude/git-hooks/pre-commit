@@ -1,0 +1,14 @@
+#!/bin/sh
+# Git runs this before every commit, once a clone is set up with
+#   git config core.hooksPath .claude/git-hooks
+# It holds the Markdown files being committed to their line limits, which are in
+# .claude/doc-limits.json, through .claude/check-doc-limits.mjs.
+
+if git diff --cached --quiet -- '*.md' '*.mdc' '*.mdx'; then
+  exit 0
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "The commit was refused, because Markdown files are staged and node, which checks their line limits, was not found. Commit from a terminal where node runs." >&2
+  exit 1
+fi
+exec node "$(git rev-parse --show-toplevel)/.claude/check-doc-limits.mjs"

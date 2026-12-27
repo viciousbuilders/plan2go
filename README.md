@@ -67,6 +67,7 @@ git clone https://github.com/DoTRung1023/plan2go.git
 cd plan2go
 corepack enable
 pnpm install    # also runs prisma generate
+git config core.hooksPath .claude/git-hooks    # turns on the commit check for Markdown line limits
 ```
 
 Create `.env` with the variables under [Configuration](#configuration), then create the tables and start the app:
@@ -237,7 +238,7 @@ prisma/       schema.prisma, the migrations made from it, migrate.sh, which make
 logo/         the logo and the lockup
 ```
 
-The rules the code keeps, from which way dependencies point to what counts as done, are in [CLAUDE.md](CLAUDE.md). The planner's design system is [DESIGN.md](DESIGN.md).
+The rules the code keeps, from which way dependencies point to what counts as done, are in [CLAUDE.md](CLAUDE.md). The planner's design system is [DESIGN.md](DESIGN.md). Each Markdown file has a line limit, in [.claude/doc-limits.json](.claude/doc-limits.json), and once the setup above has turned it on, `.claude/git-hooks/pre-commit` refuses a commit that would put a file over its limit.
 
 ## Troubleshooting
 

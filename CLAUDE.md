@@ -105,6 +105,10 @@ and CSS, or until `app` starts importing one group of its files on their own. Th
 that group moves into a subfolder of the feature, as `day-planner/export/` did, and
 not into a sibling feature, because features do not import from each other.
 
+Markdown files have line limits, set in `.claude/doc-limits.json`, and a commit that
+puts a file over its limit is refused. A file already over can be edited but not made
+longer, so before adding to a doc, check its length, and split it first if it is over.
+
 ## State of the repo
 
 Postgres is hosted on Neon and there is no local database. Development and the live

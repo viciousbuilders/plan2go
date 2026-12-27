@@ -1,0 +1,19 @@
+{
+  "limits": [
+    {
+      "files": ["CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"],
+      "lines": 200,
+      "why": "An agent reads it whole, in every session or whenever a file in its paths is opened. Anthropic suggests under 200 lines for a CLAUDE.md, since a longer one costs more context and is followed less well."
+    },
+    {
+      "files": [".claude/skills/*/SKILL.md"],
+      "lines": 500,
+      "why": "An agent reads it whole whenever the skill is used. Anthropic suggests under 500 lines, with the detail in files the skill points to."
+    },
+    {
+      "files": ["**/*.md"],
+      "lines": 500,
+      "why": "An agent reads it whole when something points to it. Past 500 lines it is split by subject into parts, and it links to each of them."
+    }
+  ]
+}
