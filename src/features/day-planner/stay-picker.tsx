@@ -7,7 +7,6 @@ import { ChevronDownIcon, ChevronUpIcon, HourglassIcon } from "@/ui/icons";
 import { useDropPanel } from "@/ui/use-drop-panel";
 import { useOutsidePress } from "@/ui/use-outside-press";
 import { ColumnPicker } from "./column-picker";
-import { formatStay } from "./format-stay";
 
 /** A whole day at most: a stay is part of a day, and the day has twenty-four hours. */
 const HOURS = Array.from({ length: 25 }, (_unused, hour) => hour);
@@ -129,9 +128,8 @@ export function StayPicker({ placeName, value, onChoose }: StayPickerProps) {
         className={`${TRIGGER} ${open ? "border-terracotta" : "border-rule"}`}
       >
         <HourglassIcon size={15} strokeWidth={2.5} className="shrink-0 text-terracotta" />
-        {/* The unit dropped once there is an hour in front of it, as the pill
-            has room for; read out in full, with what the time is at. */}
-        <span aria-hidden="true">{formatStay(draft)}</span>
+        {/* Written as every duration is, and read out with what the time is at. */}
+        <span aria-hidden="true">{formatDuration(draft)}</span>
         <span className="sr-only">{`Time at ${placeName}, ${formatDuration(draft)}`}</span>
         {open ? (
           <ChevronUpIcon size={12} strokeWidth={2.75} className="shrink-0 text-ink-muted" />

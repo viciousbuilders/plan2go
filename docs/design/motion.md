@@ -2,12 +2,13 @@
 
 Part of [DESIGN.md](../../DESIGN.md): what moves, and how.
 
-Twenty-four things animate: reordering a stop, the trip's actions unfolding, a place's sheet
+Twenty-five things animate: reordering a stop, the trip's actions unfolding, a place's sheet
 arriving and leaving, the chosen day's pill moving along the strip, on a phone its card
 and the chosen fill of the map's row of days, with the day sliding across under them on
 a desk and a phone, the pill of a phone's
 bar of views moving to the view chosen, a phone's views sliding from one to the next, the
 pills of the export's switch and of its page setup's choices moving to the one chosen,
+what the cover alone leaves out sliding aside on a desk and back,
 the export's page setup unfolding and folding, a leg's ways unfolding and folding on a
 desk, the months of a calendar moving along, the trip's menu turning to a page and back
 on a desk and on a phone, the switches of a phone's export being
@@ -138,10 +139,23 @@ that holds them, the height from nothing to all of it over 200ms `ease-out`, by 
 row they stand in going from `0fr` to `1fr` as the trip's actions' columns do, so nothing
 has to know how tall they are, and fold back the same way; its chevron turns over with
 them, `rotate` over the same 200ms. On a desk the column scrolls on with them as they
-open. Folded, the rows stay in the page out of sight and out of reach, which is what lets
+open, and on a phone the page does, keeping them clear of the bar of views. Folded, the
+rows stay in the page out of sight and out of reach, which is what lets
 them fold away rather than vanish. Each choice in it, the paper, which way up, the map,
 the words and the ink, has one pill for its track, slid to the one chosen as the export's
 switch's is, its word in `ink` wherever it has got to and the rest `neutral-600`.
+
+What the cover alone leaves out, on a desk: the days and what the file includes, and the
+map's size in the page setup. The export's switch turned to the cover, they slide out to
+the left, the side its pill sets off from, by their own width and 24px, as their room
+closes up under them, the gap over the map's row with it, so what is under them comes up
+into their place rather than jumping there; turned back to the full trip, they come back
+in from the left as their room opens. `translate` and the grid row they stand in going
+from `1fr` to `0fr`, over the pill's 250ms on its curve, so the switch and what it
+changes move as one, and turned back on the way, from wherever they have got to. Cut to
+their room, but for a focus ring's reach, and at the column's edge as they go. Set aside,
+they stay in the page out of sight and out of reach, as the page setup's rows do folded.
+A phone's export has no such switch.
 
 A leg's ways on a desk: the panel unfolds from the leg's line the way the export's page
 setup does, the height from nothing to all of it over 200ms `ease-out`, by the grid row
@@ -310,7 +324,7 @@ two stops longer for passing it.
 Under `prefers-reduced-motion: reduce`, reordering, the sheet, the export's preview, a
 phone's sheets up from its foot, the
 day's pill, a phone's card and the map's row of days with the day under them, the bar of views' pill and the
-views under it, the export's switch, its
+views under it, the export's switch and what it sets aside, its
 page setup and a phone's switches, the export's days and a desk's toggles, which do not sink either, a leg's ways on a desk, a calendar's months, the trip's menu turning to a page, a panel under a control, a question, a stop and the offers that go with it, a note's field, a day added to the strip, a warning or an error, a city's dot and everything in the search are instant too, and the empty field's words stay on
 the first of them rather than turning over. The spinner still turns, since it is what
 says the search is waiting, and so does the export's, for the same reason; the export's

@@ -122,7 +122,9 @@ map, the travel, addresses, opening hours and the day summary are on to begin wi
 the cover page, the notes on stops and the ruled pages off; one that is on is
 `terracotta-100` inside `terracotta-300` with its words in `terracotta-900`, and one
 that is off is a `neutral-200` outline with its words in `neutral-500`. For the cover
-alone, neither the days nor what is included is shown. Last in the column is the page
+alone, neither the days nor what is included is shown: the switch turned to it slides
+them out to the left as the page setup comes up into their place, and turned back slides
+them in again (see Motion). Last in the column is the page
 setup, folded to a line saying the paper, which way up and the ink, A4 · Portrait ·
 Colour, and unfolding to a track of pills for each of those and for the size of the map
 and of the words, the one in force raised on `sheet`, the raised pill sliding to the one
@@ -186,7 +188,9 @@ the knob 22px across on `sheet` under `shadow-sm`, sliding across as the track c
 colour when it is thrown (see Motion). Cover page, Route map per day,
 Addresses, Opening hours and Notes, as the design lists them, then Travel between stops,
 Notes pages and Day summary, which it has no row for. The page setup folded to its line
-on a card drawn as the preview's is. The file's name under its own heading, in a pill
+on a card drawn as the preview's is; opened, the page goes on with its rows as they
+unfold, by the least that brings them clear of the bar of views, never past the card.
+The file's name under its own heading, in a pill
 50px tall on `sheet` with .pdf after it, and what is wrong with it said under it. Then
 **Export PDF** with the pages it comes to, the download glyph before it, on the accent's
 solid pill. While the file is drawn, a card of `paper-raised` saying "Creating" and the

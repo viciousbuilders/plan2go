@@ -23,5 +23,10 @@ useful, it is not a primitive.
 Every feature folder owns its own components, hooks, and tests. Features do not import
 from each other. Shared behaviour moves down to `ui` or `core`, not sideways.
 
+The one exception is the day planner, where it draws what the map draws: a leg's ink and
+a way's stroke come from `trip-map/route-style.ts`, and the printed maps lay the live
+map's markers over their pictures with `trip-map/picture-markers.tsx`, so each is the
+same mark in both places. Nothing else crosses from one feature to another.
+
 Server components by default. `"use client"` is added to the smallest component that
 genuinely needs interactivity, never to a page or a layout.

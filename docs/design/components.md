@@ -220,3 +220,16 @@ mean opening it again. Collapse is what closes it, as the way's name above it do
 outline and the times move as a way is pressed, since every way's time is on the page
 before one is chosen, and nothing in the panel waits. Turned away, the choice goes back
 and why is said under the panel, or under the line once the panel is folded.
+
+The icons are Lucide's outlines, copied into `src/ui/icons.tsx` and drawn on Lucide's
+24px grid with round ends and joins, each hidden from a screen reader beside the words
+that are read instead. The stroke is heavier on interface chrome and lighter in a line
+of words. Most controls draw their glyph at 2.75, the close, the chevrons, search, plus
+and a card's tools among them, and a few small marks at 3, such as the ticks in the
+search, a phone's plus and minus either side of a stay, and the chevrons of the city
+pill and the quick searches. A way of travelling is 2.4, as are the glyphs of a phone's trip menu and
+of **Save your editing link**; the bar of views, a stay's hourglass and the quick
+searches' own glyphs are 2.5; the arrows of the dates field are 1.75. What stands in a
+line of text, the clock before opening hours, the place sheet's pin, site and phone, and
+a notice's warning, is drawn at the default, 2.6, as are the map's expand and shrink.
+The grip and the star are filled.

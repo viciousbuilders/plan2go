@@ -235,6 +235,7 @@ src/
   ui/         generic primitives
 prisma/       schema.prisma, the migrations made from it, migrate.sh, which makes them, and
               deploy.sh, which applies them; prisma.config.ts beside it tells the CLI where all is
+docs/         design/, the parts of DESIGN.md it links to
 logo/         the logo and the lockup
 ```
 

@@ -168,6 +168,63 @@
   }
 }
 
+/*
+ * What the full trip has and the cover alone does not, on a desk: the days
+ * and what the file includes, and the map's size in the page setup. The cover
+ * chosen, each slides out to the left, the side the switch's pill sets off
+ * from, by its own width and the 24px two things passing keep between them,
+ * as its room closes up under it, so what is under it comes up into its place
+ * rather than jumping there; the full trip chosen again, each comes back in
+ * from the left as its room opens. Over the pill's 250ms on its curve, so the
+ * switch and what it changes move as one, and turned back on the way, from
+ * wherever it has got to. The room goes by the grid row it stands in going
+ * from 1fr to 0fr, as the page setup's does, and with it the gap what holds
+ * it keeps before it, `--aside-gap`, so what is beside it closes up wholly.
+ *
+ * Cut to itself, so nothing of it is drawn over what comes up under it, but
+ * for the room a focus ring takes past its edges: 4px under it, and 12px at
+ * its sides, where Select all reaches 6px past them. Slid out of the box it
+ * is in, it is cut at that box's edge. Set aside, it stays in the page out
+ * of sight and out of reach, as the page setup's rows do folded, and comes
+ * back into sight at once.
+ */
+.export-set-aside {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+}
+
+.export-set-aside > * {
+  min-height: 0;
+  clip-path: inset(-4px -12px);
+  transition: translate 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.export-set-aside[data-set-aside] {
+  grid-template-rows: 0fr;
+  margin-top: calc(-1 * var(--aside-gap, 0px));
+  visibility: hidden;
+  transition:
+    grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 250ms;
+}
+
+.export-set-aside[data-set-aside] > * {
+  translate: calc(-100% - 24px) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-set-aside,
+  .export-set-aside > *,
+  .export-set-aside[data-set-aside] {
+    transition: none;
+  }
+}
+
 /* The spinner in the bar while the file is drawn, a turn every 800ms. It
    still turns under reduced motion, as the search's does, since it is what
    says the export is waiting. */

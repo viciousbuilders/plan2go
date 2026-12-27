@@ -7,6 +7,7 @@ colors:
   paper: "#F5EAD8"
   paper-raised: "#F9F4ED"
   paper-sunken: "#EBDDC5"
+  sheet: "#FFFAF1"
   ink: "#201E1D"
   ink-muted: "ink at 68 percent"
   ink-faint: "ink at 55 percent"
@@ -32,12 +33,14 @@ colors:
     800: "#3D472B"
     900: "#272E1B"
   neutral-ramp:
+    100: "#F9F4ED"
     200: "#EEE7DB"
     300: "#DCD3C4"
     400: "#C0B6A5"
     500: "#A19786"
     600: "#82796A"
     700: "#645C50"
+    800: "#474238"
     900: "#2E2B25"
   city:
     1: "#C67139"
@@ -46,6 +49,12 @@ colors:
     4: "#8C491A"
     5: "#4D5936"
     6: "#B5654A"
+    1-light: "#E3A57A"
+    2-light: "#A9B88D"
+    3-light: "#ECC673"
+    4-light: "#D49A6E"
+    5-light: "#A9B88D"
+    6-light: "#E2A590"
   denim-ramp:
     200: "#D9EAFF"
     700: "#405F87"
@@ -383,7 +392,8 @@ hairline only geometry.
 
 The rules each component's tokens in the front matter cannot express: the day's dotted
 thread and its ends, a stop card's times, conflict and tools, moving a stop, the leaving
-time, the slot for the next place, and a leg: [Components](docs/design/components.md).
+time, the slot for the next place, a leg, and the icons' weights:
+[Components](docs/design/components.md).
 
 ## The editing link, kept
 

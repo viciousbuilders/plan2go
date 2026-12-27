@@ -158,24 +158,26 @@ function saveFile(blob: Blob, fileName: string): void {
 }
 
 /**
- * The column scrolled on by the least that brings the foot of what is given
- * inside its padding, as scrolled to its end it would stand, and never so far
- * that the top of it goes past the padding at the column's top: given more
- * than the column holds, its top stands there and the rest goes on under the
- * foot. Only ever on, never back: what is given is what was just pressed, and
- * is in sight already.
+ * The box scrolled on by the least that brings the foot of what is given up
+ * to where the box keeps things in sight, its scroll padding, and never so far
+ * that the top of it goes past the scroll padding at the box's top: given
+ * more than the box holds, its top stands there and the rest goes on under
+ * the foot. Only ever on, never back: what is given is what was just pressed,
+ * and is in sight already. A desk's column keeps the room its padding does,
+ * so what is last in it stands as scrolled to its end it would; a phone's
+ * page keeps clear of the bar of views floating over its foot.
  *
- * The column alone, where the browser's own way of bringing something into
- * sight goes on to every box around it that could be scrolled, the dialog's
- * frame included, which cuts off its corners and would be moved inside them.
+ * The box alone, where the browser's own way of bringing something into sight
+ * goes on to every box around it that could be scrolled, the dialog's frame
+ * included, which cuts off its corners and would be moved inside them.
  */
 function bringIntoColumn(column: HTMLElement, shown: HTMLElement): void {
   const room = column.getBoundingClientRect();
-  const { paddingTop, paddingBottom } = getComputedStyle(column);
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(column);
   const box = shown.getBoundingClientRect();
   const by = Math.min(
-    box.bottom - (room.bottom - parseFloat(paddingBottom)),
-    box.top - (room.top + parseFloat(paddingTop)),
+    box.bottom - (room.bottom - parseFloat(scrollPaddingBottom)),
+    box.top - (room.top + parseFloat(scrollPaddingTop)),
   );
   if (by > 0) {
     column.scrollTop += by;
@@ -400,7 +402,10 @@ export function ExportDialog({
     },
     [watchChoices],
   );
-  /** The dialog's page setup, its line and its rows, last in the column. */
+  /**
+   * The page setup, its line and its rows: last in a desk's column, and on a
+   * phone's page over the way to the preview.
+   */
   const setupBlock = useRef<HTMLDivElement | null>(null);
   const printable = days.filter((day) => day.plan.stops.length > 0);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
@@ -408,8 +413,8 @@ export function ExportDialog({
   );
   /**
    * The cover alone, the trip at a glance, in place of the days. Everything
-   * chosen for the days is kept as it was, faded, for when the days are
-   * wanted again.
+   * chosen for the days is kept as it was, set aside out of sight, for when
+   * the days are wanted again.
    */
   const [coverOnly, setCoverOnly] = useState(false);
   /** The dialog's switch between the two, whose pill slides to the one chosen. */
@@ -445,19 +450,20 @@ export function ExportDialog({
   const [setupOpen, setSetupOpen] = useState(false);
 
   /**
-   * The dialog's page setup kept in sight as it unfolds. It is last in the
-   * column, so its rows unfolded under the column's foot, out of sight, and
-   * had to be scrolled to. Now the column goes on with them, frame by frame,
-   * since it can only be scrolled as far as they have grown, so their foot
-   * comes up into sight as they open and the line they open from goes up
-   * ahead of them; they open over 200ms easing out, and the column moves with
-   * them over the same. Shutting them scrolls nothing: the column closes up
-   * as they fold. Under reduced motion they are all there at once, and the
-   * column is scrolled to them at once. Not on a phone's page, whose page
-   * setup has no column of its own.
+   * The page setup kept in sight as it unfolds. On a desk it is last in the
+   * column, and on a phone near the foot of a long page, so its rows unfolded
+   * under the foot, out of sight, and had to be scrolled to; on a phone, under
+   * the bar of views. Now what it scrolls in goes on with them, frame by
+   * frame, since it can only be scrolled as far as they have grown, so their
+   * foot comes up into sight as they open and the line they open from goes up
+   * ahead of them: a desk's column, and a phone's page, which keeps them clear
+   * of the bar. They open over 200ms easing out, and the column or the page
+   * moves with them over the same. Shutting them scrolls nothing: what is
+   * under them closes up as they fold. Under reduced motion they are all
+   * there at once, and are scrolled to at once.
    */
   useLayoutEffect(() => {
-    const column = choices.current;
+    const column = asPage ? frame.current : choices.current;
     const block = setupBlock.current;
     if (!setupOpen || column === null || block === null) {
       return;
@@ -465,25 +471,25 @@ export function ExportDialog({
     // The rows' unfolding, begun by the stylesheet as they are opened, and
     // asked for now so it is there to be waited on; none under reduced motion.
     const unfolding = block.querySelector(".export-fold")?.getAnimations() ?? [];
-    let frame = 0;
+    let step = 0;
     let shut = false;
     const follow = (): void => {
       bringIntoColumn(column, block);
-      frame = requestAnimationFrame(follow);
+      step = requestAnimationFrame(follow);
     };
     follow();
     // Done once it is done, or once it is stopped by the rows folding again.
     void Promise.allSettled(unfolding.map((motion) => motion.finished)).then(() => {
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(step);
       if (!shut) {
         bringIntoColumn(column, block);
       }
     });
     return () => {
       shut = true;
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(step);
     };
-  }, [setupOpen]);
+  }, [setupOpen, asPage]);
   /** Why the last export came back without a file, or null while there is nothing to say. */
   const [exportError, setExportError] = useState<string | null>(null);
   /** The export being drawn, so Cancel can call it off. */
@@ -1103,8 +1109,9 @@ export function ExportDialog({
 
               {/* The paper, folded to the line saying it, on a card drawn as
                   the preview's is, opening to a track of pills for each thing
-                  about it. */}
-              <div className="mt-[18px]">
+                  about it, the page going on with them as they open so they
+                  open into sight, clear of the bar of views. */}
+              <div ref={setupBlock} className="mt-[18px]">
                 <button
                   type="button"
                   aria-expanded={setupOpen}
@@ -1469,11 +1476,12 @@ export function ExportDialog({
         <div className="export-body flex min-h-0 flex-1 flex-col border-t border-rule lg:flex-row">
           <aside className="export-chrome flex max-h-[55%] shrink-0 flex-col border-b border-rule lg:max-h-none lg:w-[320px] lg:border-r lg:border-b-0">
             {/* Faded and out of reach while the file is drawn, so nothing is
-                changed under an export already asked for. */}
+                changed under an export already asked for. What is brought
+                into sight in it stands inside the room its padding keeps. */}
             <div
               ref={holdChoices}
               inert={busy}
-              className={`scroll-line min-h-0 flex-1 overflow-y-auto px-5 pt-[22px] pb-[18px] ${busy ? "opacity-45" : ""}`}
+              className={`scroll-line min-h-0 flex-1 scroll-pt-[22px] scroll-pb-[18px] overflow-y-auto px-5 pt-[22px] pb-[18px] ${busy ? "opacity-45" : ""}`}
             >
               {/* One pill of terracotta 800 for the switch, slid to the one
                   chosen as the bar of views' pill is on a phone, its words
@@ -1519,8 +1527,11 @@ export function ExportDialog({
                 </span>
               </div>
 
-              {coverOnly ? null : (
-                <>
+              {/* The full trip's own: the cover alone chosen, they slide out
+                  to the left as their room closes up, and back in as the
+                  full trip is chosen again (see export-dialog.css). */}
+              <div className="export-set-aside" data-set-aside={coverOnly ? "" : undefined} inert={coverOnly}>
+                <div>
                   <div className="mt-[26px]">
                     <div className="flex items-baseline gap-2">
                       <p className={`flex-1 ${GROUP}`}>Days</p>
@@ -1607,8 +1618,8 @@ export function ExportDialog({
                       ))}
                     </div>
                   </div>
-                </>
-              )}
+                </div>
+              </div>
 
               {/* The paper, folded to one line saying it, and opening to a
                   track of pills for each thing about it, the column going on
@@ -1648,9 +1659,17 @@ export function ExportDialog({
                         value={orientation}
                         onChange={choose(setOrientation)}
                       />
-                      {coverOnly ? null : (
-                        <SetupRow title="Map" options={SIZES} value={mapSize} onChange={choose(setMapSize)} />
-                      )}
+                      {/* The full trip's own too, set aside with the days, and
+                          the gap over it closing up with its room. */}
+                      <div
+                        className="export-set-aside [--aside-gap:10px]"
+                        data-set-aside={coverOnly ? "" : undefined}
+                        inert={coverOnly}
+                      >
+                        <div>
+                          <SetupRow title="Map" options={SIZES} value={mapSize} onChange={choose(setMapSize)} />
+                        </div>
+                      </div>
                       <SetupRow title="Text" options={SIZES} value={text} onChange={choose(setText)} />
                       <SetupRow title="Ink" options={INKS} value={ink} onChange={choose(setInk)} />
                     </div>

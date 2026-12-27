@@ -103,7 +103,8 @@ new top-level folder without asking.
 A feature folder stays flat until it holds about 20 source files, not counting tests
 and CSS, or until `app` starts importing one group of its files on their own. Then
 that group moves into a subfolder of the feature, as `day-planner/export/` did, and
-not into a sibling feature, because features do not import from each other.
+not into a sibling feature, because features do not import from each other, but for
+the one exception `.claude/rules/ui.md` names.
 
 Markdown files have line limits, set in `.claude/doc-limits.json`, and a commit that
 puts a file over its limit is refused. A file already over can be edited but not made
@@ -129,17 +130,9 @@ types stop at the repository.
 Do not create a local database and do not switch the provider to sqlite. Development
 and production run the same dialect.
 
-Schema changes are migrations, in `prisma/migrations`. `pnpm db:migrate --name
-what-changed` writes one from `prisma/schema.prisma` and applies it to the database
-`.env` names. Always pass a name, since without one it waits at a prompt, and commit
-the migration with the code that needs it. A production build applies what the live
-database lacks once the app has built, through `prisma/deploy.sh`, and fails, leaving
-the deployment before running, if the database then differs from the schema. That
-deployment keeps serving the changed database for a minute, so a change follows the
-README's "Changing the schema": a new required field has a default, a removal is
-`@ignore` first and deleted a deployment later, and a rename is `@map`. Never run
-`prisma db push` on a database that has migrations, and never edit a migration that
-has been applied anywhere.
+Schema changes are migrations, in `prisma/migrations`, and `.claude/rules/data-and-api.md`
+says how. Never run `prisma db push` on a database that has migrations, and never edit a
+migration that has been applied anywhere.
 
 ## Commands
 

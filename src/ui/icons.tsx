@@ -1,5 +1,5 @@
 /**
- * The icon set, drawn from Lucide at the weights DESIGN.md asks for.
+ * The icon set, drawn from Lucide at the weights docs/design/components.md asks for.
  *
  * Every one of these is decorative. Nothing in this product is an icon on its
  * own, so each is hidden from a screen reader and the words beside it are what

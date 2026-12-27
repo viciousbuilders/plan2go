@@ -342,8 +342,8 @@ unsaved changes made to them.
 - Every leg with a route links to Google Maps in the mode the leg uses: on a desk,
   "Google Maps" at the right end of the leg's line, named by its title "Google Maps
   directions"; on a phone, "Live times in Google Maps" in the leg's sheet. Rides are no
-  longer listed on screen; they still go to the PDF behind the "Distance of each leg"
-  switch.
+  longer listed on screen; they still go to the PDF behind the "Travel" switch ("Travel
+  between stops" on a phone).
 
 ## The pane's width
 
