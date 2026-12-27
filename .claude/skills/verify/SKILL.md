@@ -228,7 +228,7 @@ labelled `<name> is on Day N` and titled `On Day N`. An empty day offers
 `button:has-text("Find a place")`, which focuses the search field; a reader without the
 edit key gets no such button.
 
-Either way the card and the tick are there at once, before anything is saved (DESIGN.md,
+Either way the card and the tick are there at once, before anything is saved (docs/design/saving.md,
 "Shown before it is saved"). The leg to it says "Working out how to get there" and its
 times are missing until the page drawn from the save arrives; wait for those words to go
 before reading times, and for `[aria-busy="true"]` to go from the list before reloading.

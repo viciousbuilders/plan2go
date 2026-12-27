@@ -444,7 +444,7 @@
 }
 
 /*
- * The printed page, from DESIGN.md: a first class target rather than a
+ * The printed page, from docs/design/print.md: a first class target rather than a
  * fallback. What prints is not the planner but the sheets it keeps for the
  * purpose, drawn by printed-trip.tsx and styled in printed-trip.css. Without
  * this an export would hand somebody a screenshot of an application, map and

@@ -6,7 +6,7 @@
  * foot of the window: a sheet that appeared over the map in one frame read as the
  * map being replaced, where one that slides in over it reads as something
  * laid on top, which is what it is, and sliding out is how it says where it
- * went. Transform only, no opacity, at the timing DESIGN.md gives the other
+ * went. Transform only, no opacity, at the timing docs/design/motion.md gives the other
  * two: the arrival at 200ms easing out, the leaving quicker, at 160ms
  * easing in, because a thing going away does not need to be watched go.
  *

@@ -7,8 +7,9 @@ paths:
 
 # UI
 
-Defer to `DESIGN.md`. It holds the palette, the type scale, the radius system, the two
-layouts, the motion policy, the print rules, and the banned list. Where it disagrees
+Defer to `DESIGN.md`. It holds the palette, the type scale, the radius system and the
+banned list, and links to its parts in `docs/design/`: the two layouts, the components,
+saving, a place and the map, the motion policy and the print rules. Where it disagrees
 with any general design guidance, including the `design-taste-frontend` skill,
 `DESIGN.md` wins.
 
