@@ -417,6 +417,13 @@ export function ExportDialog({
    * the days are wanted again.
    */
   const [coverOnly, setCoverOnly] = useState(false);
+  /**
+   * The one of the two the preview is drawn for, which takes up the switch's
+   * once what the switch sets aside has slid (see below).
+   */
+  const [drawnCoverOnly, setDrawnCoverOnly] = useState(false);
+  /** What the cover alone sets aside on a desk: the days and what the file includes. */
+  const setAside = useRef<HTMLDivElement | null>(null);
   /** The dialog's switch between the two, whose pill slides to the one chosen. */
   const modes = useSlidingPill<HTMLDivElement>(
     MODES.findIndex((mode) => mode.coverOnly === coverOnly),
@@ -517,12 +524,15 @@ export function ExportDialog({
   const allPicked = picked.length === printable.length && printable.length > 0;
   /** Nothing to put on paper: no day chosen, and not the cover alone either. */
   const nothing = !coverOnly && picked.length === 0;
+  /** Nothing for the preview to draw, which follows the switch once it is still. */
+  const nothingDrawn = !drawnCoverOnly && picked.length === 0;
   /** More days chosen than one file holds, which the server would refuse. */
   const tooMany = !coverOnly && picked.length > MOST_DAYS;
 
-  const request: ExportRequest = {
-    dayIds: coverOnly ? [] : picked.map((day) => day.plan.id),
-    cover: coverOnly || cover,
+  /** Everything chosen, with the cover alone or with the days chosen. */
+  const requestFor = (alone: boolean): ExportRequest => ({
+    dayIds: alone ? [] : picked.map((day) => day.plan.id),
+    cover: alone || cover,
     map,
     mapSize,
     notes,
@@ -535,11 +545,15 @@ export function ExportDialog({
     orientation,
     text,
     ink,
-  };
-  const requestKey = exportRequestKey(request);
+  });
+  /** What the file is asked for with. */
+  const request = requestFor(coverOnly);
+  /** What the preview is drawn for: the same, but for the switch while it slides. */
+  const drawnRequest = requestFor(drawnCoverOnly);
+  const drawnKey = exportRequestKey(drawnRequest);
   /** How wide a sheet is drawn, which is what the preview scales down from. */
   const sheetWidth = sheetGeometry(paper, orientation).widthPx;
-  const sheets = sheetsFor?.key === requestKey ? sheetsFor.count : null;
+  const sheets = sheetsFor?.key === drawnKey ? sheetsFor.count : null;
   /** Where the preview fetches each day's map from: our own map route. */
   const maps = useMemo(() => dayMapSources(slug, days), [slug, days]);
 
@@ -658,7 +672,36 @@ export function ExportDialog({
       keptPlace.current = null;
     }
     placeOnPage();
-  }, [placeOnPage, requestKey, sheets]);
+  }, [placeOnPage, drawnKey, sheets]);
+
+  /**
+   * The preview drawn for the switch's choice once the switch is still. The
+   * sheets are laid out and dealt in one go, which holds the page up for 50
+   * to 90ms, and drawn as the switch was pressed they held up the start of
+   * its slide, and in Safari lost the first part of it, the pill's with it.
+   * So the press moves the switch alone, and the sheets are drawn for it as
+   * what it sets aside comes to rest, the pill's 250ms on, with the place in
+   * them kept from that moment. Turned back before then, they are drawn
+   * for what they already are, so not drawn again. Under reduced motion
+   * nothing slides, and they are drawn at once.
+   */
+  useLayoutEffect(() => {
+    const aside = setAside.current;
+    // The room closing or opening and the slide, begun by the stylesheet
+    // as the switch is turned; none under reduced motion.
+    const sliding = aside === null ? [] : [aside, ...aside.children].flatMap((part) => part.getAnimations());
+    let shut = false;
+    // Done once it is done, or once the switch turned back has stopped it.
+    void Promise.allSettled(sliding.map((motion) => motion.finished)).then(() => {
+      if (!shut && drawnCoverOnly !== coverOnly) {
+        keepPlace();
+        setDrawnCoverOnly(coverOnly);
+      }
+    });
+    return () => {
+      shut = true;
+    };
+  }, [coverOnly, drawnCoverOnly, keepPlace]);
 
   /**
    * A phone's preview fits a page to the column it scrolls down: as wide as
@@ -1412,16 +1455,16 @@ export function ExportDialog({
                 : "contents"
             }
           >
-            {nothing ? null : (
+            {nothingDrawn ? null : (
               <PrintedTrip
-                key={requestKey}
+                key={drawnKey}
                 title={title}
                 days={days}
                 maps={maps}
-                request={request}
+                request={drawnRequest}
                 visible={previewOpen}
                 onSheets={(count) => {
-                  setSheetsFor({ key: requestKey, count });
+                  setSheetsFor({ key: drawnKey, count });
                 }}
               />
             )}
@@ -1502,8 +1545,10 @@ export function ExportDialog({
                       type="button"
                       role="radio"
                       aria-checked={on}
+                      // The place in the preview is kept as it is drawn
+                      // for the choice, once the switch is still.
                       onClick={() => {
-                        choose(setCoverOnly)(mode.coverOnly);
+                        setCoverOnly(mode.coverOnly);
                       }}
                       className={`${MODE} relative ${FOCUS} ${
                         on
@@ -1530,7 +1575,12 @@ export function ExportDialog({
               {/* The full trip's own: the cover alone chosen, they slide out
                   to the left as their room closes up, and back in as the
                   full trip is chosen again (see export-dialog.css). */}
-              <div className="export-set-aside" data-set-aside={coverOnly ? "" : undefined} inert={coverOnly}>
+              <div
+                ref={setAside}
+                className="export-set-aside"
+                data-set-aside={coverOnly ? "" : undefined}
+                inert={coverOnly}
+              >
                 <div>
                   <div className="mt-[26px]">
                     <div className="flex items-baseline gap-2">
@@ -1811,7 +1861,7 @@ export function ExportDialog({
                 <p className={HEADING}>Preview</p>
                 <span aria-hidden="true" className="h-px flex-1 bg-rule-strong/60" />
                 <p className="text-meta/none text-ink-muted">
-                  {coverOnly
+                  {drawnCoverOnly
                     ? `Cover only${pageCount === null ? "" : ` · ${pageCount}`}`
                     : picked.length === 0
                       ? "No days chosen"
@@ -1821,7 +1871,7 @@ export function ExportDialog({
               {/* Its height is kept while there is nothing to say, so the sheets
                   do not shift when the first name arrives. */}
               <p className="mt-[10px] ml-[2px] min-h-[10.5px] text-label font-semibold text-ink-faint">
-                {nothing ? "" : (onPage ?? "")}
+                {nothingDrawn ? "" : (onPage ?? "")}
               </p>
             </div>
 
@@ -1830,21 +1880,21 @@ export function ExportDialog({
               onScroll={placeOnPage}
               className="export-scroll scroll-quiet min-h-0 flex-1 overflow-y-auto px-6 pb-7"
             >
-              {nothing ? (
+              {nothingDrawn ? (
                 <p id={emptyId} className="py-10 text-center text-small text-ink-muted">
                   Nothing to show until a day is chosen.
                 </p>
               ) : (
                 <div ref={preview} className="export-sheets relative">
                   <PrintedTrip
-                    key={requestKey}
+                    key={drawnKey}
                     title={title}
                     days={days}
                     maps={maps}
-                    request={request}
+                    request={drawnRequest}
                     visible={true}
                     onSheets={(count) => {
-                      setSheetsFor({ key: requestKey, count });
+                      setSheetsFor({ key: drawnKey, count });
                     }}
                   />
                 </div>

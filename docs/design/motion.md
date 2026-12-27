@@ -155,7 +155,10 @@ from `1fr` to `0fr`, over the pill's 250ms on its curve, so the switch and what 
 changes move as one, and turned back on the way, from wherever they have got to. Cut to
 their room, but for a focus ring's reach, and at the column's edge as they go. Set aside,
 they stay in the page out of sight and out of reach, as the page setup's rows do folded.
-A phone's export has no such switch.
+The sheets are drawn for the choice once all of it is still, the pill's 250ms on: laying
+them out holds the page up for as long as 90ms, and drawn as the switch was pressed it
+held up the start of the slide, and in Safari lost the first part of it. Turned back on
+the way, the sheets are left as they were. A phone's export has no such switch.
 
 A leg's ways on a desk: the panel unfolds from the leg's line the way the export's page
 setup does, the height from nothing to all of it over 200ms `ease-out`, by the grid row

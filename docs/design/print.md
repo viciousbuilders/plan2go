@@ -124,7 +124,8 @@ the cover page, the notes on stops and the ruled pages off; one that is on is
 that is off is a `neutral-200` outline with its words in `neutral-500`. For the cover
 alone, neither the days nor what is included is shown: the switch turned to it slides
 them out to the left as the page setup comes up into their place, and turned back slides
-them in again (see Motion). Last in the column is the page
+them in again, the sheets drawn for it once the slide is done (see Motion). Last in the
+column is the page
 setup, folded to a line saying the paper, which way up and the ink, A4 · Portrait ·
 Colour, and unfolding to a track of pills for each of those and for the size of the map
 and of the words, the one in force raised on `sheet`, the raised pill sliding to the one
