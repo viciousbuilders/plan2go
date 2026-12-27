@@ -5,7 +5,8 @@ import lockup from "../../../../logo/logo-text.png";
 
 const TITLE = "Privacy and terms";
 
-const DESCRIPTION = "What plan2go keeps, who can see it, and how to have it deleted.";
+const DESCRIPTION =
+  "What plan2go keeps, who can see it, how to have it deleted, and the terms of using it.";
 
 export const metadata: Metadata = {
   title: `${TITLE} | plan2go`,
@@ -26,16 +27,34 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** A page of somebody else's, opened beside this one. */
+function ElsewhereLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK}>
+      {children}
+    </a>
+  );
+}
+
+/** Points in a row, read as part of the sentence before them. */
+function Points({ children }: { children: React.ReactNode }) {
+  return <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-ink-faint">{children}</ul>;
+}
+
 /**
  * What plan2go keeps and who can see it, in the words somebody about to type
- * in a family holiday would use.
+ * in a family holiday would use, and the terms of using it.
  *
  * Every sentence is about something the code does, so a change there can make
  * one of them untrue: how long an answer is kept, what the daily clean-up
- * deletes, what a request is counted by, what is put in the browser. The
- * section on Google Maps is the one their agreement asks a site for, that it
- * uses Google Maps and that using it is subject to those two pages, and it
- * links to both.
+ * deletes, what a request is counted by, what is put in the browser, which
+ * company is sent what. The section on Google Maps is the one their agreement
+ * asks a site's terms for: that it uses Google Maps, that using it is subject
+ * to those two pages, linked, and that anything built on plan2go says the
+ * same. The section on using plan2go holds what the providers hold us to,
+ * nothing of Google's copied out in bulk or used to train a model and no email
+ * to anyone but whoever asked for it, and the right to act on a breach, which
+ * the same agreement asks a site to keep.
  *
  * One column at a width that reads, as the site's other plain pages are, with
  * the lockup at its head as the way back.
@@ -55,7 +74,7 @@ export default function PrivacyPage() {
         </h1>
         <p className="text-[17px]">
           plan2go has no accounts, no ads and no analytics. This page says what it keeps, who can
-          see it, and how to have it deleted.
+          see it and how to have it deleted, and the terms you agree to by using it.
         </p>
       </header>
 
@@ -84,9 +103,10 @@ export default function PrivacyPage() {
           days.
         </p>
         <p>
-          Travel times from Google are kept for up to a month, and what it says about a place for a
-          day or two, so that the same question is not asked twice. Then they are deleted. Its
-          photos and map pictures are passed on to you and not kept.
+          Travel times from Google are kept for up to a month. What you search for, and what Google
+          says about the places it finds, are kept for a day or two. Both are kept so that the same
+          question is not asked twice, and then deleted. Google&apos;s photos and map pictures are
+          passed on to you and not kept.
         </p>
       </Section>
 
@@ -95,7 +115,8 @@ export default function PrivacyPage() {
           To keep one visitor from using plan2go up for everyone, requests are counted by the
           internet address they come from. The address is scrambled before it is stored, and the
           count is deleted within two days. Vercel, which hosts plan2go, keeps records of requests
-          of its own.
+          of its own. If Google cannot say what time zone a new trip&apos;s city is in, the trip
+          takes the one Vercel works out from your internet address.
         </p>
       </Section>
 
@@ -119,44 +140,84 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="Companies plan2go uses">
+        <p>Each of these has a privacy policy of its own, linked from its name.</p>
+        <Points>
+          <li>
+            <ElsewhereLink href="https://vercel.com/legal/privacy-notice">Vercel</ElsewhereLink>{" "}
+            hosts plan2go, so every request passes through it.
+          </li>
+          <li>
+            <ElsewhereLink href="https://neon.com/privacy-policy">Neon</ElsewhereLink> keeps
+            plan2go&apos;s database: the trips, and the answers and counts above.
+          </li>
+          <li>
+            <ElsewhereLink href="https://policies.google.com/privacy">Google</ElsewhereLink> draws
+            the map and answers searches, places and travel times, as the next part says.
+          </li>
+          <li>
+            <ElsewhereLink href="https://resend.com/legal/privacy-policy">Resend</ElsewhereLink>{" "}
+            sends a trip&apos;s editing link when you ask for it by email.
+          </li>
+          <li>
+            <ElsewhereLink href="https://discord.com/privacy">Discord</ElsewhereLink> is where we
+            may be told that something on plan2go failed. The note says what failed, and never has
+            a trip&apos;s link or an email address in it.
+          </li>
+        </Points>
+      </Section>
+
       <Section title="Google Maps">
         <p>
           plan2go includes Google Maps features and content: the map, the search, the places and
           their photos, and the travel times. To get them, what you search for and where a trip
-          goes are sent to Google. Using them is subject to the{" "}
-          <a
-            href="https://maps.google.com/help/terms_maps/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={LINK}
-          >
+          goes are sent to Google. Using them is subject to the current versions of the{" "}
+          <ElsewhereLink href="https://maps.google.com/help/terms_maps/">
             Google Maps End User Additional Terms of Service
-          </a>{" "}
+          </ElsewhereLink>{" "}
           and the{" "}
-          <a
-            href="https://policies.google.com/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={LINK}
-          >
-            Google Privacy Policy
-          </a>
+          <ElsewhereLink href="https://policies.google.com/privacy">Google Privacy Policy</ElsewhereLink>
           .
+        </p>
+        <p>
+          If you build plan2go into an app or site of your own, by way of its AI connection or
+          otherwise, the terms of your app or site have to say the same: that it includes Google
+          Maps features and content, and that using them is subject to those two pages.
         </p>
       </Section>
 
       <Section title="AI assistants">
         <p>
           An AI assistant you connect can read any trip whose link you give it, and change any trip
-          whose editing link you give it. What happens to what it reads is up to the company that
-          makes it.
+          whose editing link you give it. What it is told about places comes from Google, so the
+          Google terms above apply to that too. What happens to what it reads is up to the company
+          that makes it.
+        </p>
+      </Section>
+
+      <Section title="Using plan2go">
+        <p>Using plan2go means agreeing to this page. Do not use it to:</p>
+        <Points>
+          <li>copy places, reviews, photos, travel times or maps out of it in bulk</li>
+          <li>train, test or improve an AI model with anything it shows you from Google</li>
+          <li>email a trip&apos;s link to anyone but yourself</li>
+          <li>get around its limits, or slow it down for everyone else</li>
+          <li>
+            put someone else&apos;s personal details in a trip without asking them, or anything
+            against the law
+          </li>
+        </Points>
+        <p>
+          We may delete a trip, or stop a connection from using plan2go, that goes against this
+          page or Google&apos;s terms.
         </p>
       </Section>
 
       <Section title="Check before you go">
         <p>
           Opening hours, travel times and places come from Google and can be wrong or out of date.
-          Check anything your trip depends on. plan2go is free, and is offered as it is.
+          plan2go is for planning, so check anything your trip depends on before you go. plan2go is
+          free, and is offered as it is.
         </p>
       </Section>
 
@@ -164,17 +225,10 @@ export default function PrivacyPage() {
         <p>
           plan2go is made by viciousbuilders. To ask about any of this, or to have something taken
           down, write to us through{" "}
-          <a
-            href="https://viciousbuilders.com/#contact"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={LINK}
-          >
-            viciousbuilders.com
-          </a>
+          <ElsewhereLink href="https://viciousbuilders.com/#contact">viciousbuilders.com</ElsewhereLink>
           .
         </p>
-        <p className="mt-4 text-[14px]">Last changed on 16 December 2026.</p>
+        <p className="mt-4 text-[14px]">Last changed on 27 December 2026.</p>
       </Section>
     </div>
   );
