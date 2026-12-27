@@ -66,6 +66,7 @@ colors:
   lagoon-ramp:
     200: "#CEF0ED"
     700: "#196B67"
+    800: "#0E4C49"
 typography:
   headline:
     fontFamily: Baloo 2
@@ -253,8 +254,9 @@ paper and ink.
   a walk. Nothing else on the day is drawn in them, so a way is never taken for an
   end's sage, for the accent, or for a leg's ink on the map, which says which leg and
   not which way. The map, a phone's map view and a desk keep the legs' inks. In a
-  phone's trip menu, plum and denim are the discs of **Edit trip** and **Share trip**,
-  their glyphs in 800, beside **New trip** on sage and **Delete trip** on the accent, so
+  phone's trip menu, plum, denim and lagoon are the discs of **Edit trip**, **Share
+  trip** and **Add to Home Screen**, their glyphs in 800, beside **New trip** on sage and
+  **Delete trip** on the accent, so
   the rows are told apart before their names are read. They are not an accent and not a
   status, and what each stands for is still said in words beside its glyph. Cut at
   OKLCH hue 255, 330 and 190 on the shared scale, at chroma 0.035 for 200, 0.075 for 700

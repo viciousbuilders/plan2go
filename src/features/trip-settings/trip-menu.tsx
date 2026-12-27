@@ -379,8 +379,12 @@ export function TripMenu({ label, children }: TripMenuProps) {
             // Close under the button, so the menu reads as what the button
             // opened rather than as a panel that appeared near it. Wider and
             // more padded as a page, the way the panels off this menu were.
+            // The rows' panel is 172 across, or as wide as its longest row
+            // where that is more, which only an iPad's Add to Home Screen is.
             className={`trip-menu-panel absolute top-full right-0 z-40 mt-[6px] origin-top-right rounded-panel border border-rule bg-paper-raised shadow-lg ${
-              page === null ? "w-[172px] p-[6px]" : "w-[min(320px,calc(100vw-2rem))] p-[14px]"
+              page === null
+                ? "w-max min-w-[172px] p-[6px]"
+                : "w-[min(320px,calc(100vw-2rem))] p-[14px]"
             } ${SHEET} ${sheet.sheetClass}`}
           >
             <div

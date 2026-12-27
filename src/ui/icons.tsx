@@ -163,6 +163,39 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
+/** The three dots stood one over another, as Chrome on Android draws its menu. */
+export function MoreUprightIcon(props: IconProps) {
+  return (
+    <Glyph {...props}>
+      <circle cx="12" cy="5" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="19" r="1" fill="currentColor" />
+    </Glyph>
+  );
+}
+
+/** An arrow up out of a tray, as Safari draws its Share button, for the steps that send a reader to it. */
+export function ShareIcon(props: IconProps) {
+  return (
+    <Glyph {...props}>
+      <path d="M12 2v13" />
+      <path d="m16 6-4-4-4 4" />
+      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+    </Glyph>
+  );
+}
+
+/** A plus in a rounded square, as an iPhone draws Add to Home Screen. */
+export function SquarePlusIcon(props: IconProps) {
+  return (
+    <Glyph {...props}>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M8 12h8" />
+      <path d="M12 8v8" />
+    </Glyph>
+  );
+}
+
 /** The plus without its upright: less of something. */
 export function MinusIcon(props: IconProps) {
   return (

@@ -136,7 +136,10 @@ export default function PrivacyPage() {
           yet, such as one made with the connection down. That change is kept in the tab you made
           it in, until it has been sent or you close the tab, and never with your editing link.
           The map itself comes to you straight from Google, which sees your internet address and
-          the part of the map you look at, and may set cookies of its own.
+          the part of the map you look at, and may set cookies of its own. A trip you put on your
+          Home Screen keeps its link on your phone, the editing link if that is the page you put
+          there, and Chrome on Android sends that link to Google to make the app, as it does for
+          any site.
         </p>
       </Section>
 
@@ -228,7 +231,7 @@ export default function PrivacyPage() {
           <ElsewhereLink href="https://viciousbuilders.com/#contact">viciousbuilders.com</ElsewhereLink>
           .
         </p>
-        <p className="mt-4 text-[14px]">Last changed on 27 December 2026.</p>
+        <p className="mt-4 text-[14px]">Last changed on 28 December 2026.</p>
       </Section>
     </div>
   );

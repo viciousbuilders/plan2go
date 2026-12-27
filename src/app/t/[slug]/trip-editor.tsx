@@ -64,6 +64,7 @@ import { searchBias } from "@/features/place-search/search-bias";
 import { citiesOf } from "@/core/model/day-city";
 import { TripMenu, useMenuPages } from "@/features/trip-settings/trip-menu";
 import { TripExport } from "@/features/day-planner/export/trip-export";
+import { AddToHomeScreen } from "@/features/trip-settings/add-to-home-screen";
 import { EditTrip } from "@/features/trip-settings/edit-trip";
 import { KeepLink } from "@/features/trip-settings/keep-link";
 import { ShareLinks } from "@/features/trip-settings/share-links";
@@ -76,6 +77,7 @@ import { TripSettings } from "@/features/trip-settings/trip-settings";
 import { MAP_NOT_LOADED, MapNotice } from "@/features/trip-map/map-notice";
 import { Contained } from "@/ui/contained";
 import { useBrowserOffline } from "@/ui/use-browser-offline";
+import { useHomeScreen } from "@/ui/use-home-screen";
 import { useHydrated } from "@/ui/use-hydrated";
 import { holdKeyboard } from "@/ui/keyboard-stand-in";
 import { addDayAction } from "./add-day-action";
@@ -429,6 +431,13 @@ export function TripEditor({
   const nextOffline = useOffline();
   const browserOffline = useBrowserOffline();
   const offline = hydrated && (nextOffline || browserOffline);
+  /**
+   * How this phone puts the trip on its Home Screen, for the row in the
+   * trip's menu. Heard from the moment the page is up, since Chrome offers to
+   * install it once and only then. Not for a reader, who has no menu to put
+   * the row in, so their browser keeps its own offer.
+   */
+  const homeScreen = useHomeScreen(editKey !== null);
   /**
    * The days as they are on the screen, with every change made to them since
    * the server last drew them. `drawnDays`, as it drew them, are what is
@@ -1917,6 +1926,7 @@ export function TripEditor({
                       }}
                     />
                     <ShareLinks slug={slug} editKey={editKey} />
+                    <AddToHomeScreen way={homeScreen} />
                     <MenuExport disabled={nothingToExport} onOpen={openExport} />
                     <TripActions
                       onDelete={() => {

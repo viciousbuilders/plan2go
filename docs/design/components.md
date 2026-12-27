@@ -230,6 +230,7 @@ search, a phone's plus and minus either side of a stay, and the chevrons of the 
 pill and the quick searches. A way of travelling is 2.4, as are the glyphs of a phone's trip menu and
 of **Save your editing link**; the bar of views, a stay's hourglass and the quick
 searches' own glyphs are 2.5; the arrows of the dates field are 1.75. What stands in a
-line of text, the clock before opening hours, the place sheet's pin, site and phone, and
-a notice's warning, is drawn at the default, 2.6, as are the map's expand and shrink.
-The grip and the star are filled.
+line of text, the clock before opening hours, the place sheet's pin, site and phone, a
+notice's warning, and the browser's own buttons in the steps of **Add to Home Screen**,
+is drawn at the default, 2.6, as are the map's expand and shrink. The grip and the star
+are filled, as are the dots of ⋯ and of Chrome's menu.

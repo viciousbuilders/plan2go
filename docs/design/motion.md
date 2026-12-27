@@ -217,7 +217,8 @@ is one of them on a phone too (below). On a desk the trip's menu is a panel unde
 button and the calendar a panel under its field, and both drop open from under them
 (below); the steps are a card over the page, and appear at once.
 
-The trip's menu on a desk, turning to a page, **Share**, and back: the panel grows from
+The trip's menu on a desk, turning to a page, **Share**, or **Add to Home Screen** on an
+iPad, and back: the panel grows from
 its corner under the button to the page's size, or shrinks back to the rows', its
 width and height over the 250ms on the curve a day slides on, while what it holds
 slides across inside it, cut to it as it goes: going on, the rows go out to the left as
@@ -229,7 +230,8 @@ radius and shadow, so it is never stretched, and the rows and the page pictures 
 their own nested in it, so it cuts them (`menu-slide.css`); a browser whose view
 transitions cannot nest one picture in another turns the page at once. No opacity.
 
-The trip's menu on a phone, turning to **Edit trip** or **Share trip** and back, slides
+The trip's menu on a phone, turning to **Edit trip**, **Share trip** or **Add to Home
+Screen** and back, slides
 the same way inside its sheet, over the same 250ms on the same curve: going on, the
 cards go out to the left as the page comes in from the right; going back, by the arrow
 or Escape, the page goes out to the right as the cards come in from the left. The sheet

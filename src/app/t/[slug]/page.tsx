@@ -4,7 +4,7 @@ import { tripBySlug, tripMetadata } from "./trip-lookup";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  return tripMetadata(slug);
+  return tripMetadata(slug, null);
 }
 
 /**

@@ -43,13 +43,22 @@ trip, 8px apart: on `sheet` inside a 2px `rule` edge, rounded at the `panel` rad
 glyph on a 38px disc of a colour of its own, and its name in bold at the body step over
 what it does at the meta step in `ink-muted`. **Edit trip**, "Name, start date and
 duration", on plum 200 with its glyph in plum 800; **Share trip**, "View-only and edit
-links", on denim 200 and 800; **New trip**, "Start planning another trip", on sage 200
+links", on denim 200 and 800; **Add to Home Screen**, "Open this trip from an icon", on
+lagoon 200 and 800, only on a phone or tablet with a Home Screen and not on a trip
+opened from one; **New trip**, "Start planning another trip", on sage 200
 and 800; and **Delete trip**, "Remove this trip and all its days", its disc in
 terracotta 200 and its name in `terracotta-800`. The last card stands 24px over the
 sheet's foot, as every sheet up from a phone's foot ends, the leg's, the calendar's and
 this one's, or clear of the phone's own edge there where that is more. Export is not one of them, since it is a view in
 the bar. Edit trip and Share trip turn the sheet into their page, under the page's name
-and an arrow back to the cards: "Plan your trip" and "Share this trip". Share this trip,
+and an arrow back to the cards: "Plan your trip" and "Share this trip". Add to Home
+Screen turns it into "Add to Home Screen", three steps saying where the browser's own
+menu is, since on an iPhone only Safari's Share adds a page: each step's number in
+`ink-muted` in a narrow column, as the front page's steps have it, the words at the
+body step, ten apart, and a name on the browser's screen in semibold with the
+browser's glyph beside it at the default weight. Where Chrome on Android has offered to
+install the trip, the card calls up Chrome's own dialog instead, the sheet put away
+first. Share this trip,
 on a phone's sheet as in a desk's menu, gives each link a sunken pill, the read only
 one first, the link in `ink-muted` and at the pill's end a 32px round button that
 copies it, drawn as the starter page's copy boxes draw theirs: a pair of sheets in

@@ -85,8 +85,8 @@
    * transport and lagoon a walk. Nothing else on the day is drawn in them,
    * so a way's colour is never taken for a leg's ink on the map, which says
    * which leg and not which way, nor for an end's sage or the accent. In a
-   * phone's trip menu, denim and plum are two of the rows' discs, the glyph
-   * in 800, telling the rows apart beside sage and the accent.
+   * phone's trip menu, denim, plum and lagoon are three of the rows' discs,
+   * the glyph in 800, telling the rows apart beside sage and the accent.
    *
    * Cut from the shared lightness scale at OKLCH hue 255 for denim, 330 for
    * plum and 190 for lagoon, chroma 0.035 at 200, 0.075 at 700 and 0.06 at
@@ -102,6 +102,7 @@
   --color-plum-800: #543652;
   --color-lagoon-200: #cef0ed;
   --color-lagoon-700: #196b67;
+  --color-lagoon-800: #0e4c49;
 
   /*
    * The map has no hues of its own any more.
